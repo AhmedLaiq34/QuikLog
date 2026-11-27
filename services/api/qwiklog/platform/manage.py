@@ -1,0 +1,183 @@
+"""Provision the dedicated PostgreSQL roles, apply migrations, and seed a demo shop."""
+
+import argparse
+from hashlib import sha256
+import os
+from pathlib import Path
+import re
+import sys
+from uuid import UUID, uuid5
+
+import psycopg
+from psycopg import sql
+from psycopg.conninfo import conninfo_to_dict
+
+
+# Editable checkouts keep SQL at the repository root. Wheels carry a copy.
+MIGRATIONS = Path(__file__).resolve().with_name("migrations")
+if not MIGRATIONS.is_dir():
+    MIGRATIONS = Path(__file__).resolve().parents[4] / "db" / "migrations"
+SETUP_LOCK = 309545819499  # Shared transaction lock for setup commands in this database.
+DEMO_SHOP_ID = UUID("10000000-0000-0000-0000-000000000001")
+DEMO_ACTOR_ID = UUID("20000000-0000-0000-0000-000000000001")
+
+
+def required_env(name: str) -> str:
+    value = os.environ.get(name)
+    if not value:
+        raise ValueError(f"Set {name} before running this command")
+    return value
+
+
+def provision(conn: psycopg.Connection) -> None:
+    database, administrator = conn.execute("SELECT current_database(), current_user").fetchone()
+    for role in ("qwiklog_writer", "qwiklog_reader"):
+        env_name = f"QWIKLOG_{role.split('_')[1].upper()}_DSN"
+        try:
+            params = conninfo_to_dict(required_env(env_name))
+        except psycopg.ProgrammingError:
+            raise ValueError(f"Invalid PostgreSQL connection string in {env_name}") from None
+        if params.get("user") != role or not params.get("password"):
+            raise ValueError(f"{env_name} must explicitly specify user {role} and its password")
+        if params.get("dbname") != database:
+            raise ValueError(f"{env_name} must explicitly specify the migrator's database")
+        if administrator in ("qwiklog_writer", "qwiklog_reader"):
+            raise ValueError("The migrator must use a separate administrator role")
+        if conn.execute(
+            "SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member "
+            "WHERE r.rolname = %s LIMIT 1", (role,),
+        ).fetchone():
+            raise ValueError(f"{role} belongs to other roles. Use a dedicated application role")
+        exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
+        role_id = sql.Identifier(role)
+        # Send only a salted SCRAM verifier in the role DDL.
+        verifier = conn.pgconn.encrypt_password(
+            params["password"].encode(conn.info.encoding), role.encode(), b"scram-sha-256",
+        ).decode("ascii")
+        conn.execute(
+            sql.SQL("{} ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
+                    "NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD {}").format(
+                sql.SQL("ALTER" if exists else "CREATE"), role_id, sql.Literal(verifier)
+            )
+        )
+        db_id = sql.Identifier(database)
+        conn.execute(sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(db_id, role_id))
+        conn.execute(
+            sql.SQL("ALTER ROLE {} IN DATABASE {} SET default_transaction_read_only = {}").format(
+                role_id, db_id, sql.SQL("on" if role == "qwiklog_reader" else "off")
+            )
+        )
+
+
+def migrate(conn: psycopg.Connection) -> list[str]:
+    files = {}
+    for path in MIGRATIONS.glob("*.sql"):
+        match = re.fullmatch(r"(\d+)_([A-Za-z0-9_]+)\.sql", path.name)
+        if not match:
+            raise ValueError(f"Expected a numbered migration file, found {path.name}")
+        version = int(match[1])
+        if version in files:
+            raise ValueError(f"Multiple migration files for version {version}")
+        files[version] = path
+    if not files:
+        raise ValueError(f"No migrations in {MIGRATIONS}")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS public.qwiklog_migrations (
+            version integer PRIMARY KEY,
+            filename text NOT NULL,
+            sha256 text NOT NULL,
+            applied_at timestamptz NOT NULL DEFAULT now()
+        )
+    """)
+    applied = conn.execute(
+        "SELECT version, filename, sha256 FROM public.qwiklog_migrations ORDER BY version"
+    ).fetchall()
+    versions = sorted(files)
+    if [row[0] for row in applied] != versions[:len(applied)]:
+        raise ValueError("Migration history diverged. Restore the applied files in order")
+    changes = []
+    for index, version in enumerate(versions):
+        path = files[version]
+        source = path.read_bytes()
+        digest = sha256(source).hexdigest()
+        if index < len(applied):
+            if applied[index][1:] != (path.name, digest):
+                raise ValueError(f"Applied migration {version} changed. Restore its original file")
+            continue
+        conn.execute(source.decode("utf-8"))
+        conn.execute(
+            "INSERT INTO public.qwiklog_migrations (version, filename, sha256) VALUES (%s, %s, %s)",
+            (version, path.name, digest),
+        )
+        changes.append(path.name)
+    return changes
+
+
+def seed(conn: psycopg.Connection, shop_id: UUID, actor_id: UUID, shop_name: str) -> None:
+    token = os.environ.get("QWIKLOG_DEMO_TOKEN", "qwiklog-demo-token")
+    if not token.strip() or token != token.strip():
+        raise ValueError("QWIKLOG_DEMO_TOKEN must be nonblank without surrounding whitespace")
+    if shop_id != DEMO_SHOP_ID and token == "qwiklog-demo-token":
+        raise ValueError("Set a distinct QWIKLOG_DEMO_TOKEN for the additional shop")
+    digest = sha256(token.encode("utf-8")).hexdigest()
+    conn.execute("SELECT set_config('app.shop_id', %s, true)", (str(shop_id),))
+    conn.execute(
+        "INSERT INTO public.shops (id, name, opening_cash_paisa) VALUES (%s, %s, 100000) "
+        "ON CONFLICT (id) DO NOTHING", (shop_id, shop_name),
+    )
+    conn.execute(
+        "INSERT INTO public.shop_credentials (token_hash, shop_id, actor_id) VALUES (%s, %s, %s) "
+        "ON CONFLICT (token_hash) DO NOTHING", (digest, shop_id, actor_id),
+    )
+    scope = conn.execute(
+        "SELECT shop_id, actor_id FROM public.shop_credentials WHERE token_hash = %s", (digest,),
+    ).fetchone()
+    if scope != (shop_id, actor_id):
+        raise ValueError("This token already belongs to another shop or actor")
+    conn.execute(
+        "INSERT INTO public.products (id, shop_id, name, unit, sale_price_paisa, aliases) "
+        "VALUES (%s, %s, 'Full Cream Milk 1 L', 'bottle', 15000, %s) ON CONFLICT DO NOTHING",
+        (uuid5(shop_id, "milk"), shop_id, ["doodh", "milk", "full cream doodh", "دودھ"]),
+    )
+    for name, role, aliases in [
+        ("Aslam", "customer", ["Aslam bhai", "اسلم"]),
+        ("Noor", "supplier", ["Noor supplier", "نور"]),
+    ]:
+        conn.execute(
+            "INSERT INTO public.parties (id, shop_id, name, role, aliases) "
+            "VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+            (uuid5(shop_id, role + ":" + name), shop_id, name, role, aliases),
+        )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("provision", help="Create or configure dedicated application roles")
+    commands.add_parser("migrate", help="Verify migration history and apply pending files")
+    demo = commands.add_parser("seed", help="Add fictional shop records and a bearer credential")
+    demo.add_argument("--shop-id", type=UUID, default=DEMO_SHOP_ID)
+    demo.add_argument("--actor-id", type=UUID, default=DEMO_ACTOR_ID)
+    demo.add_argument("--shop-name", default="Qwiklog Demo")
+    args = parser.parse_args()
+    try:
+        with psycopg.connect(required_env("QWIKLOG_MIGRATOR_DSN")) as conn:
+            conn.execute("SELECT pg_advisory_xact_lock(%s)", (SETUP_LOCK,))
+            if args.command == "provision":
+                provision(conn)
+                message = "Application roles provisioned."
+            elif args.command == "migrate":
+                changes = migrate(conn)
+                message = "Applied " + ", ".join(changes) if changes else "Migrations up to date."
+            else:
+                seed(conn, args.shop_id, args.actor_id, args.shop_name)
+                message = f"Seeded shop {args.shop_id}."
+    except (ValueError, psycopg.Error, OSError) as exc:
+        print(f"Setup failed: {exc}", file=sys.stderr)
+        return 1
+    print(message)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

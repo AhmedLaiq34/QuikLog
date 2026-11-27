@@ -1,0 +1,8 @@
+{
+  "name": "qwiklog-local-postgres",
+  "private": true,
+  "description": "Optional loopback PostgreSQL for Linux x86-64 development without Docker",
+  "dependencies": {
+    "@embedded-postgres/linux-x64": "16.16.0-beta.19"
+  }
+}

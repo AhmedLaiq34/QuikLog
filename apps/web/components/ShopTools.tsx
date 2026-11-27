@@ -1,0 +1,761 @@
+"use client";
+
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
+import {
+  ArrowRight,
+  BookOpen,
+  Boxes,
+  CheckCircle2,
+  ListChecks,
+  MessageCircleQuestion,
+  Package,
+  Plus,
+  Users,
+  ExternalLink,
+  X,
+} from "lucide-react";
+import {
+  api,
+  fromPkr,
+  money,
+  sendJson,
+  type AskResult,
+  type Catalog,
+  type Summary,
+} from "../lib/api";
+
+type CatalogueKind = "product" | "party";
+
+function errorMessage(error: unknown) {
+  return error instanceof Error
+    ? error.message
+    : "Something went wrong. Please try again.";
+}
+
+function CataloguePanel({
+  kind,
+  token,
+  catalog,
+  onChanged,
+}: {
+  kind: CatalogueKind;
+  token: string;
+  catalog: Catalog;
+  onChanged: () => Promise<void>;
+}) {
+  const isProduct = kind === "product";
+  const [busy, setBusy] = useState(false);
+  const [success, setSuccess] = useState("");
+  const [error, setError] = useState("");
+  const count = isProduct ? catalog.products.length : catalog.parties.length;
+  const label = isProduct ? "product" : "party";
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    const value = (name: string) => String(fields.get(name) ?? "").trim();
+    const name = value("name");
+    const aliases = value("aliases")
+      .split(",")
+      .map((alias) => alias.trim())
+      .filter(Boolean);
+    setSuccess("");
+    setError("");
+    if (!name || (isProduct && !value("unit"))) {
+      setError(
+        isProduct ? "Enter a product name and a unit." : "Enter a party name.",
+      );
+      return;
+    }
+    const price = isProduct ? fromPkr(value("price")) : null;
+    if (isProduct && price === null) {
+      setError(
+        "Enter a nonnegative sale price in PKR with up to two decimal places.",
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      const body = isProduct
+        ? { name, aliases, unit: value("unit"), sale_price_paisa: price }
+        : { name, aliases, role: value("role") };
+      await api(
+        token,
+        isProduct ? "/api/products" : "/api/parties",
+        sendJson("POST", body),
+      );
+      form.reset();
+      setSuccess(`Added ${name} to the catalogue.`);
+      try {
+        await onChanged();
+      } catch (refreshError) {
+        setError(
+          `The catalogue could not refresh. ${errorMessage(refreshError)}`,
+        );
+      }
+    } catch (createError) {
+      setError(errorMessage(createError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="tool-grid">
+      <section className="card">
+        <div className="card-head">
+          <div>
+            <p className="eyebrow">Shop setup</p>
+            <h2 className="section-title">Add a {label}</h2>
+          </div>
+          {isProduct ? (
+            <Package size={22} aria-hidden="true" />
+          ) : (
+            <Users size={22} aria-hidden="true" />
+          )}
+        </div>
+        <form className="stack" onSubmit={create}>
+          <label className="field">
+            {isProduct ? "Product name" : "Party name"}
+            <input
+              name="name"
+              placeholder={
+                isProduct ? "e.g. Full Cream Milk 1 L" : "e.g. Aslam"
+              }
+              required
+              disabled={busy}
+            />
+          </label>
+          {isProduct ? (
+            <div className="fields">
+              <label className="field">
+                Base unit
+                <input
+                  name="unit"
+                  placeholder="e.g. bottle"
+                  required
+                  disabled={busy}
+                />
+              </label>
+              <label className="field">
+                Sale price (PKR)
+                <input
+                  name="price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  required
+                  disabled={busy}
+                />
+              </label>
+            </div>
+          ) : (
+            <label className="field">
+              Party role
+              <select name="role" disabled={busy}>
+                <option value="customer">Customer</option>
+                <option value="supplier">Supplier</option>
+              </select>
+            </label>
+          )}
+          <label className="field">
+            Aliases (optional)
+            <input
+              name="aliases"
+              placeholder={
+                isProduct ? "e.g. milk, doodh" : "Other names used in the shop"
+              }
+              disabled={busy}
+            />
+            <small>Separate multiple names with commas.</small>
+          </label>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {success && (
+            <p className="notice" role="status">
+              {success}
+            </p>
+          )}
+          <div>
+            <button className="btn primary" type="submit" disabled={busy}>
+              <Plus size={16} aria-hidden="true" />
+              {busy ? "Adding…" : `Add ${label}`}
+            </button>
+          </div>
+        </form>
+      </section>
+      <section className="card">
+        <div className="card-head">
+          <h2 className="section-title">
+            {isProduct ? "Product list" : "Party list"}
+          </h2>
+          <span className="badge">{count}</span>
+        </div>
+        {count === 0 ? (
+          <p className="empty">
+            {isProduct
+              ? "Your products will appear here."
+              : "Your customers and suppliers will appear here."}
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  {isProduct ? (
+                    <>
+                      <th scope="col">Unit</th>
+                      <th scope="col">Sale price</th>
+                    </>
+                  ) : (
+                    <th scope="col">Role</th>
+                  )}
+                  <th scope="col">Aliases</th>
+                </tr>
+              </thead>
+              <tbody>
+                {isProduct
+                  ? catalog.products.map((product) => (
+                      <tr key={product.id}>
+                        <th scope="row">{product.name}</th>
+                        <td>{product.unit}</td>
+                        <td>{money(product.sale_price_paisa)}</td>
+                        <td>{product.aliases.join(", ") || "—"}</td>
+                      </tr>
+                    ))
+                  : catalog.parties.map((party) => (
+                      <tr key={party.id}>
+                        <th scope="row">{party.name}</th>
+                        <td>
+                          {party.role === "supplier" ? "Supplier" : "Customer"}
+                        </td>
+                        <td>{party.aliases.join(", ") || "—"}</td>
+                      </tr>
+                    ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export function Catalogue({
+  token,
+  catalog,
+  onChanged,
+}: {
+  token: string;
+  catalog: Catalog;
+  onChanged: () => Promise<void>;
+}) {
+  const [kind, setKind] = useState<CatalogueKind>("product");
+  return (
+    <div className="stack">
+      <div
+        className="toolbar catalog-tabs"
+        role="group"
+        aria-label="Catalogue section"
+      >
+        <button
+          className={`btn ${kind === "product" ? "primary" : "secondary"}`}
+          aria-pressed={kind === "product"}
+          onClick={() => setKind("product")}
+        >
+          <Package size={16} aria-hidden="true" />
+          Products
+        </button>
+        <button
+          className={`btn ${kind === "party" ? "primary" : "secondary"}`}
+          aria-pressed={kind === "party"}
+          onClick={() => setKind("party")}
+        >
+          <Users size={16} aria-hidden="true" />
+          Customers &amp; suppliers
+        </button>
+      </div>
+      {(["product", "party"] as const).map((section) => (
+        <div hidden={kind !== section} key={section}>
+          <CataloguePanel
+            kind={section}
+            token={token}
+            catalog={catalog}
+            onChanged={onChanged}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const metrics = [
+  ["cash_paisa", "Cash on hand"],
+  ["net_sales_paisa", "Net sales"],
+  ["cogs_paisa", "Cost of goods sold"],
+  ["inventory_paisa", "Inventory value"],
+  ["receivable_paisa", "Customer receivables"],
+  ["payable_paisa", "Supplier payables"],
+] as const;
+
+interface PostedReceipt {
+  event_id: string;
+  kind: "sale" | "purchase";
+  business_date: string;
+  total_paisa: number;
+  due_paisa: number;
+  paid_paisa: number;
+  discount_paisa: number;
+  text: string;
+  original_transcript: string | null;
+  party_name: string | null;
+  lines: {
+    name: string;
+    quantity: string;
+    unit: string;
+    unit_price_paisa: number;
+    discount_paisa: number;
+    net_paisa: number;
+  }[];
+}
+
+function ReceiptDialog({
+  eventId,
+  token,
+  onClose,
+}: {
+  eventId: string;
+  token: string;
+  onClose: () => void;
+}) {
+  const titleId = useId();
+  const [receipt, setReceipt] = useState<PostedReceipt | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const openDialog = useCallback((dialog: HTMLDialogElement | null) => {
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api<PostedReceipt>(token, `/api/events/${encodeURIComponent(eventId)}`, {
+      signal: controller.signal,
+    })
+      .then((data) => {
+        if (!controller.signal.aborted) setReceipt(data);
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted) setError(errorMessage(cause));
+      });
+    return () => controller.abort();
+  }, [eventId, token, attempt]);
+
+  return createPortal(
+    <dialog
+      ref={openDialog}
+      className="card receipt-dialog"
+      aria-labelledby={titleId}
+      onClose={onClose}
+    >
+      <div className="card-head">
+        <h2 id={titleId} className="section-title">
+          Posted receipt
+        </h2>
+        <form method="dialog">
+          <button
+            type="submit"
+            className="btn quiet"
+            aria-label="Close receipt"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </form>
+      </div>
+      <p>
+        <code className="mono">{eventId}</code>
+      </p>
+      {error ? (
+        <div className="stack">
+          <p role="alert" className="error">
+            {error}
+          </p>
+          <div>
+            <button
+              className="btn secondary"
+              type="button"
+              onClick={() => {
+                setError("");
+                setAttempt((value) => value + 1);
+              }}
+            >
+              Retry receipt
+            </button>
+          </div>
+        </div>
+      ) : receipt ? (
+        <div className="stack">
+          <div className="toolbar">
+            <span className="badge">
+              {receipt.kind === "sale" ? "Sale" : "Purchase"}
+            </span>
+            <time dateTime={receipt.business_date}>
+              {receipt.business_date}
+            </time>
+          </div>
+          {receipt.party_name && (
+            <p>
+              {receipt.kind === "sale" ? "Customer" : "Supplier"} ·{" "}
+              {receipt.party_name}
+            </p>
+          )}
+          <div>
+            <h3>
+              {receipt.original_transcript
+                ? "Original transcript"
+                : "Original entry"}
+            </h3>
+            <p className="receipt-transcript" dir="auto">
+              {receipt.original_transcript || receipt.text}
+            </p>
+          </div>
+          {receipt.original_transcript &&
+            receipt.original_transcript !== receipt.text && (
+              <div>
+                <h3>Reviewed entry text</h3>
+                <p className="receipt-transcript" dir="auto">
+                  {receipt.text}
+                </p>
+              </div>
+            )}
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Product</th>
+                  <th scope="col">Quantity</th>
+                  <th scope="col">Unit price</th>
+                  <th scope="col">Discount</th>
+                  <th scope="col">Net amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {receipt.lines.map((line, index) => (
+                  <tr key={index}>
+                    <th scope="row">{line.name}</th>
+                    <td>
+                      {line.quantity} {line.unit}
+                    </td>
+                    <td>{money(line.unit_price_paisa)}</td>
+                    <td>{money(line.discount_paisa)}</td>
+                    <td>{money(line.net_paisa)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <dl className="receipt-totals">
+            <div>
+              <dt>Discount</dt>
+              <dd>{money(receipt.discount_paisa)}</dd>
+            </div>
+            <div>
+              <dt>Entry total</dt>
+              <dd>{money(receipt.total_paisa)}</dd>
+            </div>
+            <div>
+              <dt>{receipt.kind === "sale" ? "Cash received" : "Cash paid"}</dt>
+              <dd>{money(receipt.paid_paisa)}</dd>
+            </div>
+            <div>
+              <dt>Amount due</dt>
+              <dd>{money(receipt.due_paisa)}</dd>
+            </div>
+          </dl>
+        </div>
+      ) : (
+        <p role="status">Loading receipt…</p>
+      )}
+    </dialog>,
+    document.body,
+  );
+}
+
+function ReceiptButton({ token, eventId }: { token: string; eventId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="text-btn receipt-trigger"
+        aria-haspopup="dialog"
+        aria-label={`View receipt for event ${eventId}`}
+        onClick={() => setOpen(true)}
+      >
+        <code className="mono">{eventId}</code>
+        <ExternalLink size={14} aria-hidden="true" />
+      </button>
+      {open && (
+        <ReceiptDialog
+          key={`${token}/${eventId}`}
+          eventId={eventId}
+          token={token}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+export function Balances({
+  token,
+  summary,
+}: {
+  token: string;
+  summary: Summary;
+}) {
+  return (
+    <div className="stack">
+      <div className="metric-grid">
+        {metrics.map(([key, label]) => (
+          <article className="card metric-card" key={key}>
+            <h3>{label}</h3>
+            <strong>{money(summary[key])}</strong>
+          </article>
+        ))}
+      </div>
+      <section className="card">
+        <div className="card-head">
+          <h2 className="section-title">Stock on hand</h2>
+          <Boxes size={22} aria-hidden="true" />
+        </div>
+        {summary.stock.length === 0 ? (
+          <p className="empty">
+            Stock quantities will appear here as products are recorded.
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Product</th>
+                  <th scope="col">Quantity</th>
+                  <th scope="col">Base unit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summary.stock.map((item) => (
+                  <tr key={item.product_id}>
+                    <th scope="row">{item.name}</th>
+                    <td>{item.quantity}</td>
+                    <td>{item.unit}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <section className="card">
+        <div className="card-head">
+          <h2 className="section-title">Recent posted entries</h2>
+          <BookOpen size={22} aria-hidden="true" />
+        </div>
+        {summary.recent.length === 0 ? (
+          <p className="empty">
+            Confirmed purchases and sales will appear here with their event IDs.
+          </p>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Business date</th>
+                  <th scope="col">Entry</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Event ID</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summary.recent.map((entry) => (
+                  <tr key={entry.event_id}>
+                    <td>
+                      <time dateTime={entry.business_date}>
+                        {entry.business_date}
+                      </time>
+                    </td>
+                    <td>{entry.kind === "sale" ? "Sale" : "Purchase"}</td>
+                    <td>{money(entry.total_paisa)}</td>
+                    <td>
+                      <ReceiptButton token={token} eventId={entry.event_id} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+const examples = [
+  "Aslam ka kitna udhaar baqi hai?",
+  "Doodh ka stock kitna hai?",
+  "How many bottles of milk were sold today?",
+];
+const statuses = {
+  answered: "Answered",
+  clarify: "Clarification needed",
+  partial: "Partial answer",
+  unsupported: "Unsupported question",
+};
+
+function periodLabel(start?: string | null, end?: string | null) {
+  if (!end) return start ? `From ${start}` : "";
+  // Reporting intervals end at the start of the following business date.
+  const lastDay = new Date(`${end}T00:00:00Z`);
+  lastDay.setUTCDate(lastDay.getUTCDate() - 1);
+  const through = lastDay.toISOString().slice(0, 10);
+  if (!start) return `Through ${through}`;
+  return start === through ? `On ${start}` : `From ${start} through ${through}`;
+}
+
+export function Questions({ token }: { token: string }) {
+  const [question, setQuestion] = useState("");
+  const [result, setResult] = useState<{
+    question: string;
+    data: AskResult;
+  } | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function ask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const submitted = question.trim();
+    if (busy || !submitted) return;
+    setBusy(true);
+    setError("");
+    setResult(null);
+    try {
+      const data = await api<AskResult>(
+        token,
+        "/api/ask",
+        sendJson("POST", { question: submitted }),
+      );
+      setResult({ question: submitted, data });
+    } catch (askError) {
+      setError(errorMessage(askError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <div className="card-head">
+          <h2 className="section-title">Ask about your books</h2>
+          <MessageCircleQuestion size={22} aria-hidden="true" />
+        </div>
+        <form className="stack" onSubmit={ask}>
+          <label className="field">
+            Your question
+            <textarea
+              rows={3}
+              value={question}
+              disabled={busy}
+              placeholder="Ask about stock, item sales or a customer’s balance…"
+              onChange={(event) => setQuestion(event.target.value)}
+              required
+            />
+          </label>
+          <div
+            className="question-examples"
+            role="group"
+            aria-label="Example questions"
+          >
+            {examples.map((example) => (
+              <button
+                className="btn quiet"
+                type="button"
+                key={example}
+                disabled={busy}
+                onClick={() => setQuestion(example)}
+              >
+                {example}
+              </button>
+            ))}
+          </div>
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div>
+            <button
+              className="btn primary"
+              type="submit"
+              disabled={busy || !question.trim()}
+            >
+              {busy ? "Checking entries…" : "Ask question"}
+              <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </form>
+      </section>
+      {result && (
+        <section className="card stack" aria-live="polite">
+          <div className="card-head">
+            <h2 className="section-title">{statuses[result.data.status]}</h2>
+            {result.data.status === "answered" ? (
+              <CheckCircle2 size={22} aria-hidden="true" />
+            ) : (
+              <ListChecks size={22} aria-hidden="true" />
+            )}
+          </div>
+          <p className="eyebrow">{result.question}</p>
+          <p dir="auto">{result.data.answer}</p>
+          <div className="toolbar">
+            {result.data.mode && (
+              <span className="badge">
+                {result.data.mode === "offline"
+                  ? "Offline · deterministic"
+                  : "Model generation"}
+              </span>
+            )}
+            {result.data.as_of && (
+              <span className="badge">
+                Shop date{" "}
+                <time dateTime={result.data.as_of}>{result.data.as_of}</time>
+              </span>
+            )}
+          </div>
+          {(result.data.start || result.data.end) && (
+            <p>{periodLabel(result.data.start, result.data.end)}</p>
+          )}
+          {result.data.evidence.length > 0 && (
+            <div>
+              <h3>Supporting event IDs</h3>
+              <ul className="evidence-list">
+                {result.data.evidence.map((item) => (
+                  <li key={item}>
+                    <ReceiptButton token={token} eventId={item} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

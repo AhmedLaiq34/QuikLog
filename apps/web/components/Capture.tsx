@@ -1,0 +1,689 @@
+"use client";
+
+import { useRef, useState } from "react";
+import {
+  ArrowRight,
+  Check,
+  CircleCheck,
+  FilePenLine,
+  ListChecks,
+  Plus,
+  ReceiptText,
+  RotateCcw,
+  Save,
+  Trash2,
+} from "lucide-react";
+import {
+  api,
+  fromPkr,
+  money,
+  sendJson,
+  toPkr,
+  type Catalog,
+  type Draft,
+  type Payload,
+  type Receipt,
+} from "../lib/api";
+import AudioCapture from "./AudioCapture";
+
+interface Props {
+  token: string;
+  catalog: Catalog;
+  onPosted: () => void;
+}
+
+type EditableLine = { product: string; quantity: string; price: string };
+type EditableFields = {
+  kind: Payload["kind"];
+  party: string;
+  cash: string;
+  discount: string;
+  lines: EditableLine[];
+};
+
+function toFields(payload: Payload): EditableFields {
+  return {
+    kind: payload.kind,
+    party: payload.party_id ?? "",
+    cash: toPkr(payload.paid_paisa),
+    discount: toPkr(payload.discount_paisa),
+    lines: payload.lines.map((line) => ({
+      product: line.product_id ?? "",
+      quantity: line.quantity ?? "",
+      price: toPkr(line.unit_price_paisa),
+    })),
+  };
+}
+
+function readPkr(value: string, label: string) {
+  if (value.trim() === "") return null;
+  const paisa = fromPkr(value);
+  if (paisa === null || !Number.isSafeInteger(paisa) || paisa < 0) {
+    throw new Error(`Enter ${label} in PKR with up to two decimal places.`);
+  }
+  return paisa;
+}
+
+function lineAmount({ quantity, price }: EditableLine) {
+  const paisa = fromPkr(price);
+  if (
+    paisa === null ||
+    !Number.isSafeInteger(paisa) ||
+    paisa < 0 ||
+    !/^(?:\d{1,12}(?:\.\d{1,6})?|\.\d{1,6})$/.test(quantity)
+  )
+    return null;
+  const [whole, fraction = ""] = quantity.split(".");
+  const scale = BigInt(10) ** BigInt(fraction.length);
+  const exact = BigInt((whole || "0") + fraction) * BigInt(paisa);
+  const rounded = Number((BigInt(2) * exact + scale) / (BigInt(2) * scale));
+  return Number.isSafeInteger(rounded) ? rounded : null;
+}
+
+function errorText(cause: unknown) {
+  return cause instanceof Error
+    ? cause.message
+    : "The request failed. Try again.";
+}
+
+function Source({ title, value }: { title: string; value: string }) {
+  return (
+    <div className="source-text">
+      <strong>{title}</strong>
+      <p
+        dir="auto"
+        style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+      >
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function Review({
+  token,
+  catalog,
+  onPosted,
+  initial,
+  transcript,
+  onNew,
+}: Props & {
+  initial: Draft;
+  transcript: string;
+  onNew: () => void;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const [fields, setFields] = useState(() => toFields(initial.payload));
+  const [resolved, setResolved] = useState<string[]>([]);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [busy, setBusy] = useState<"save" | "post" | null>(null);
+  const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+  const [failedPost, setFailedPost] = useState(false);
+  const lock = useRef(false);
+  const issues = Array.from(
+    new Set([...draft.payload.issues, ...draft.issues]),
+  );
+  const changed =
+    JSON.stringify(fields) !== JSON.stringify(toFields(draft.payload));
+  const dirty = changed || resolved.length > 0;
+  const role =
+    fields.kind === "sale"
+      ? "customer"
+      : fields.kind === "purchase"
+        ? "supplier"
+        : null;
+  const eligibleParties = catalog.parties.filter(
+    (p) => !role || p.role === role || p.id === fields.party,
+  );
+
+  function edit(patch: Partial<EditableFields>) {
+    setFields((current) => ({ ...current, ...patch }));
+    setInfo("");
+    setError("");
+  }
+
+  function editLine(index: number, patch: Partial<EditableLine>) {
+    edit({
+      lines: fields.lines.map((line, i) =>
+        i === index ? { ...line, ...patch } : line,
+      ),
+    });
+  }
+
+  async function save() {
+    if (lock.current || !dirty) return;
+    lock.current = true;
+    setBusy("save");
+    setError("");
+    setInfo("");
+    try {
+      const discount = readPkr(fields.discount, "the invoice discount");
+      if (discount === null)
+        throw new Error(
+          "Enter an invoice discount in PKR, or zero for no discount.",
+        );
+      const payload: Payload = {
+        kind: fields.kind,
+        party_id: fields.party || null,
+        paid_paisa: readPkr(fields.cash, "the cash amount"),
+        discount_paisa: discount,
+        issues: issues.filter((issue) => !resolved.includes(issue)),
+        lines: fields.lines.map((line, i) => ({
+          product_id: line.product || null,
+          quantity: line.quantity.trim() || null,
+          unit_price_paisa: readPkr(
+            line.price,
+            `the unit price for line ${i + 1}`,
+          ),
+        })),
+      };
+      const next = await api<Draft>(
+        token,
+        `/api/drafts/${draft.id}`,
+        sendJson("PUT", { version: draft.version, payload }),
+      );
+      setDraft(next);
+      setFields(toFields(next.payload));
+      setResolved([]);
+      setFailedPost(false);
+      setInfo(`Revision ${next.version} saved.`);
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      lock.current = false;
+      setBusy(null);
+    }
+  }
+
+  async function post() {
+    if (
+      lock.current ||
+      dirty ||
+      issues.length ||
+      draft.total_paisa === null ||
+      draft.due_paisa === null
+    )
+      return;
+    lock.current = true;
+    setBusy("post");
+    setError("");
+    setInfo("");
+    try {
+      const key = `${draft.id}:${draft.version}`;
+      const result = await api<Receipt>(
+        token,
+        `/api/drafts/${draft.id}/confirm`,
+        sendJson("POST", { version: draft.version, key }),
+      );
+      if (receipt && receipt.event_id !== result.event_id)
+        throw new Error(
+          "The receipt has a different event ID. Check the ledger before continuing.",
+        );
+      setReceipt(result);
+      setFailedPost(false);
+      if (receipt) setInfo("Confirmed the same posted receipt.");
+      else onPosted();
+    } catch (cause) {
+      setError(errorText(cause));
+      setFailedPost(true);
+    } finally {
+      lock.current = false;
+      setBusy(null);
+    }
+  }
+
+  if (receipt)
+    return (
+      <section className="card stack" aria-label="Posted receipt">
+        <div className="card-head">
+          <div>
+            <p className="eyebrow">Posted receipt</p>
+            <h2 className="section-title">
+              {draft.payload.kind === "purchase" ? "Purchase" : "Sale"} recorded
+            </h2>
+          </div>
+          <CircleCheck size={25} aria-hidden />
+        </div>
+        <dl className="capture-totals">
+          <div>
+            <dt>Total</dt>
+            <dd>{money(receipt.total_paisa)}</dd>
+          </div>
+          <div>
+            <dt>Cash</dt>
+            <dd>{money(draft.payload.paid_paisa)}</dd>
+          </div>
+          <div>
+            <dt>Amount due</dt>
+            <dd>{money(receipt.due_paisa)}</dd>
+          </div>
+        </dl>
+        <div className="source-text">
+          <strong>Ledger event ID</strong>
+          <p className="receipt-id">{receipt.event_id}</p>
+        </div>
+        <Source
+          title={transcript ? "Original transcript" : "Original entry"}
+          value={transcript || draft.text}
+        />
+        {transcript && transcript !== draft.text && (
+          <Source title="Reviewed entry text" value={draft.text} />
+        )}
+        {info && (
+          <p className="notice" role="status">
+            {info}
+          </p>
+        )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="toolbar">
+          <button className="btn primary" disabled={!!busy} onClick={onNew}>
+            <Plus size={16} aria-hidden /> Start new entry
+          </button>
+          <button className="btn secondary" disabled={!!busy} onClick={post}>
+            <RotateCcw size={15} aria-hidden />
+            {busy ? "Checking…" : "Retry confirmation"}
+          </button>
+        </div>
+      </section>
+    );
+
+  return (
+    <section className="card stack">
+      <div className="card-head">
+        <div>
+          <p className="eyebrow">Entry review</p>
+          <h2 className="section-title">Review draft</h2>
+        </div>
+        <span className="badge">Revision {draft.version}</span>
+      </div>
+      <Source
+        title={transcript ? "Original transcript" : "Original entry"}
+        value={transcript || draft.text}
+      />
+      {transcript && transcript !== draft.text && (
+        <Source title="Reviewed entry text" value={draft.text} />
+      )}
+      <div className="fields">
+        <label className="field">
+          Transaction type
+          <select
+            aria-label="Transaction type"
+            disabled={!!busy}
+            value={fields.kind ?? ""}
+            onChange={(e) =>
+              edit({
+                kind:
+                  e.target.value === "sale" || e.target.value === "purchase"
+                    ? e.target.value
+                    : null,
+              })
+            }
+          >
+            <option value="">Choose type</option>
+            <option value="sale">Sale</option>
+            <option value="purchase">Purchase</option>
+          </select>
+        </label>
+        <label className="field">
+          {role === "customer"
+            ? "Customer"
+            : role === "supplier"
+              ? "Supplier"
+              : "Party"}
+          <select
+            aria-label={
+              role === "customer"
+                ? "Customer"
+                : role === "supplier"
+                  ? "Supplier"
+                  : "Party"
+            }
+            disabled={!!busy}
+            value={fields.party}
+            onChange={(e) => edit({ party: e.target.value })}
+          >
+            <option value="">Choose an account (optional for cash)</option>
+            {eligibleParties.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+                {role && p.role !== role ? ` (${p.role})` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="capture-lines stack">
+        {fields.lines.map((line, i) => {
+          const product = catalog.products.find((p) => p.id === line.product);
+          return (
+            <fieldset className="capture-line" key={i} disabled={!!busy}>
+              <legend>Item {i + 1}</legend>
+              <label className="field">
+                Product
+                <select
+                  aria-label="Product"
+                  value={line.product}
+                  onChange={(e) => editLine(i, { product: e.target.value })}
+                >
+                  <option value="">Choose a product</option>
+                  {catalog.products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="fields">
+                <label className="field">
+                  Quantity{product && ` (${product.unit})`}
+                  <input
+                    inputMode="decimal"
+                    value={line.quantity}
+                    onChange={(e) => editLine(i, { quantity: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  Unit price (PKR)
+                  <input
+                    inputMode="decimal"
+                    value={line.price}
+                    onChange={(e) => editLine(i, { price: e.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="toolbar">
+                <span>
+                  Line amount <strong>{money(lineAmount(line))}</strong>
+                </span>
+                <button
+                  className="btn quiet"
+                  aria-label={`Remove item ${i + 1}`}
+                  onClick={() =>
+                    edit({
+                      lines: fields.lines.filter((_, index) => index !== i),
+                    })
+                  }
+                >
+                  <Trash2 size={15} aria-hidden /> Remove
+                </button>
+              </div>
+            </fieldset>
+          );
+        })}
+        <div>
+          <button
+            className="btn secondary"
+            disabled={!!busy || fields.lines.length >= 100}
+            onClick={() =>
+              edit({
+                lines: [
+                  ...fields.lines,
+                  { product: "", quantity: "", price: "" },
+                ],
+              })
+            }
+          >
+            <Plus size={15} aria-hidden /> Add item
+          </button>
+        </div>
+      </div>
+      <div className="fields">
+        <label className="field">
+          Invoice discount (PKR)
+          <input
+            inputMode="decimal"
+            disabled={!!busy}
+            value={fields.discount}
+            onChange={(e) => edit({ discount: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          Cash {fields.kind === "sale" ? "received" : "paid"} (PKR)
+          <input
+            inputMode="decimal"
+            disabled={!!busy}
+            value={fields.cash}
+            onChange={(e) => edit({ cash: e.target.value })}
+            placeholder="Enter 0 for credit"
+          />
+        </label>
+      </div>
+      {issues.length > 0 && (
+        <div className="capture-issues notice">
+          <strong>
+            <ListChecks size={16} aria-hidden /> Resolve before posting
+          </strong>
+          <p>Correct the fields, then check each issue you have resolved.</p>
+          {issues.map((issue) => (
+            <label key={issue}>
+              <input
+                type="checkbox"
+                disabled={!!busy}
+                checked={resolved.includes(issue)}
+                onChange={(e) => {
+                  setResolved(
+                    e.target.checked
+                      ? [...resolved, issue]
+                      : resolved.filter((item) => item !== issue),
+                  );
+                  setInfo("");
+                }}
+              />{" "}
+              {issue}
+            </label>
+          ))}
+        </div>
+      )}
+      {dirty ? (
+        <p className="notice" role="status">
+          Save your changes to review the revised total and amount due.
+        </p>
+      ) : (
+        <dl className="capture-totals">
+          <div>
+            <dt>Invoice total</dt>
+            <dd>{money(draft.total_paisa)}</dd>
+          </div>
+          <div>
+            <dt>
+              {fields.kind === "purchase"
+                ? "Owed to supplier"
+                : fields.kind === "sale"
+                  ? "Due from customer"
+                  : "Amount due"}
+            </dt>
+            <dd>{money(draft.due_paisa)}</dd>
+          </div>
+        </dl>
+      )}
+      {info && (
+        <p className="notice" role="status">
+          {info}
+        </p>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="toolbar">
+        <button
+          className={`btn ${dirty ? "primary" : "secondary"}`}
+          disabled={!!busy || !dirty}
+          onClick={save}
+        >
+          <Save size={16} aria-hidden />
+          {busy === "save" ? "Saving…" : "Save revision"}
+        </button>
+        <button
+          className={`btn ${dirty ? "secondary" : "primary"}`}
+          disabled={
+            !!busy ||
+            dirty ||
+            !!issues.length ||
+            draft.total_paisa === null ||
+            draft.due_paisa === null
+          }
+          onClick={post}
+        >
+          <Check size={16} aria-hidden />
+          {busy === "post"
+            ? "Posting…"
+            : failedPost
+              ? "Retry confirmation"
+              : `Approve revision ${draft.version}`}
+        </button>
+        <button className="btn quiet" onClick={onNew} disabled={!!busy}>
+          Leave draft
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export default function Capture({
+  token,
+  catalog,
+  onPosted,
+  active = true,
+}: Props & { active?: boolean }) {
+  const [mode, setMode] = useState<"text" | "audio">("text");
+  const [typed, setTyped] = useState("");
+  const [transcript, setTranscript] = useState("");
+  const [voiceText, setVoiceText] = useState("");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [audioBusy, setAudioBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+  const creatingRef = useRef(false);
+  const words = mode === "text" ? typed : voiceText;
+  const textLabel = mode === "text" ? "Entry text" : "Edit transcript";
+
+  async function create() {
+    if (creatingRef.current || audioBusy || !words.trim()) return;
+    creatingRef.current = true;
+    setCreating(true);
+    setError("");
+    try {
+      const source =
+        mode === "audio"
+          ? { text: words, original_transcript: transcript }
+          : { text: words };
+      const next = await api<Draft>(
+        token,
+        "/api/drafts",
+        sendJson("POST", source),
+      );
+      setDraft(next);
+    } catch (cause) {
+      setError(errorText(cause));
+    } finally {
+      setCreating(false);
+      creatingRef.current = false;
+    }
+  }
+
+  function newEntry() {
+    setDraft(null);
+    setTyped("");
+    setVoiceText("");
+    setTranscript("");
+    setError("");
+    setMode("text");
+  }
+
+  if (draft)
+    return (
+      <Review
+        token={token}
+        catalog={catalog}
+        onPosted={onPosted}
+        initial={draft}
+        transcript={mode === "audio" ? transcript : ""}
+        onNew={newEntry}
+      />
+    );
+
+  return (
+    <section className="card stack">
+      <div className="card-head">
+        <div>
+          <p className="eyebrow">Sales &amp; purchases</p>
+          <h2 className="section-title">Record an entry</h2>
+        </div>
+        <FilePenLine size={23} aria-hidden />
+      </div>
+      <div className="toolbar" role="group" aria-label="Entry method">
+        {(["text", "audio"] as const).map((source) => (
+          <button
+            key={source}
+            className={`btn ${mode === source ? "primary" : "secondary"}`}
+            disabled={creating || audioBusy}
+            aria-pressed={mode === source}
+            onClick={() => {
+              setMode(source);
+              setError("");
+            }}
+          >
+            {source === "text" ? "Type entry" : "Voice entry"}
+          </button>
+        ))}
+      </div>
+      <div hidden={mode !== "audio"}>
+        <AudioCapture
+          active={active && mode === "audio"}
+          token={token}
+          disabled={creating}
+          onBusy={setAudioBusy}
+          onTranscript={(text) => {
+            setTranscript(text);
+            setVoiceText(text);
+            setError("");
+          }}
+        />
+      </div>
+      {mode === "audio" && transcript && (
+        <Source title="Original transcript" value={transcript} />
+      )}
+      {(mode === "text" || transcript) && (
+        <label className="field">
+          {textLabel}
+          <textarea
+            aria-label={textLabel}
+            rows={4}
+            dir="auto"
+            disabled={creating || audioBusy}
+            value={words}
+            placeholder="Bought 10 milk bottles at 100 rupees per bottle."
+            onChange={(e) =>
+              mode === "text"
+                ? setTyped(e.target.value)
+                : setVoiceText(e.target.value)
+            }
+          />
+        </label>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div>
+        <button
+          className="btn primary"
+          onClick={create}
+          disabled={creating || audioBusy || !words.trim()}
+        >
+          <ReceiptText size={16} aria-hidden />
+          {creating ? "Creating draft…" : "Create draft"}
+          <ArrowRight size={15} aria-hidden />
+        </button>
+      </div>
+    </section>
+  );
+}

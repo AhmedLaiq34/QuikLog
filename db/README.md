@@ -1,0 +1,36 @@
+# Local PostgreSQL setup
+
+Start a dedicated PostgreSQL 16+ instance and create a database for Qwiklog. Run the commands below from the repository root in the API's Python environment. The example assumes a database named `qwiklog` on port 5432. Set the host, port, database and passwords to match your instance.
+
+```bash
+export PYTHONPATH=services/api
+export QWIKLOG_MIGRATOR_DSN='postgresql://postgres:local-admin-password@127.0.0.1:5432/qwiklog'
+export QWIKLOG_WRITER_DSN='postgresql://qwiklog_writer:local-writer-password@127.0.0.1:5432/qwiklog'
+export QWIKLOG_READER_DSN='postgresql://qwiklog_reader:local-reader-password@127.0.0.1:5432/qwiklog'
+python -m qwiklog.platform.manage provision
+python -m qwiklog.platform.manage migrate
+python -m qwiklog.platform.manage seed
+```
+
+**Use the example passwords and the default bearer token `qwiklog-demo-token` only for local development.** Set `QWIKLOG_DEMO_TOKEN` before the first seed to choose your own token. The browser uses this bearer token. The API needs only the writer and reader DSNs.
+
+## Roles and migration history
+
+Use a separate local PostgreSQL superuser for setup. Provisioning configures cluster-wide role attributes and passwords, migrations create objects in `public`, and seeding needs to insert records subject to forced row-level security. Keep the administrator DSN out of the API runtime.
+
+`provision` reads both application DSNs. Each must explicitly include the corresponding username, password and database. Use dedicated roles that own no objects and have no memberships or unrelated grants. Provisioning creates or reconfigures the two login roles with SCRAM passwords, direct database connection privileges, and no superuser, database creation, role creation, inheritance, replication or row-security bypass privileges. The reader defaults to read-only transactions. Migrations grant access to individual application objects. Re-running provision applies the passwords currently in the two DSNs.
+
+`migrate` applies numbered files from `db/migrations` in numeric order and records each filename and SHA-256 digest in `public.qwiklog_migrations`. A second invocation verifies existing entries and skips them. Add changes in a new, higher-numbered file. A modified, missing, renamed or reordered applied file stops the command. Each setup command uses a transaction and a database advisory lock. A failed command rolls back its own changes.
+
+## Seeded records
+
+The default shop ID is `10000000-0000-0000-0000-000000000001` and its actor ID is `20000000-0000-0000-0000-000000000001`. The shop opens with 100,000 paisa (PKR 1,000) and no stock. Its catalogue contains Full Cream Milk 1 L at 15,000 paisa per bottle, customer Aslam and supplier Noor. Fresh catalogue rows include the Urdu aliases دودھ, اسلم and نور respectively. Seed uses stable identifiers and preserves existing catalogue rows, opening cash and transactions on repeat runs. Credentials are stored as SHA-256 hex digests. Seeding with a new token adds a credential and keeps the previous token active.
+
+To create another fictional shop for tenant-isolation checks, supply distinct IDs and a distinct bearer token. This example token is also for local use.
+
+```bash
+QWIKLOG_DEMO_TOKEN=qwiklog-second-demo-token python -m qwiklog.platform.manage seed \
+  --shop-id 10000000-0000-0000-0000-000000000002 \
+  --actor-id 20000000-0000-0000-0000-000000000002 \
+  --shop-name 'Second shop'
+```

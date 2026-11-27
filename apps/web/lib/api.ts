@@ -1,0 +1,131 @@
+export interface Product {
+  id: string;
+  name: string;
+  unit: string;
+  sale_price_paisa: number;
+  aliases: string[];
+}
+export interface Party {
+  id: string;
+  name: string;
+  role: "customer" | "supplier";
+  aliases: string[];
+}
+export interface Catalog {
+  products: Product[];
+  parties: Party[];
+}
+export interface Line {
+  product_id: string | null;
+  quantity: string | null;
+  unit_price_paisa: number | null;
+}
+export interface Payload {
+  kind: "sale" | "purchase" | null;
+  lines: Line[];
+  party_id: string | null;
+  paid_paisa: number | null;
+  discount_paisa: number | null;
+  issues: string[];
+}
+export interface Draft {
+  id: string;
+  version: number;
+  text: string;
+  payload: Payload;
+  total_paisa: number | null;
+  due_paisa: number | null;
+  issues: string[];
+  status: string;
+}
+export interface Receipt {
+  event_id: string;
+  draft_id: string;
+  total_paisa: number;
+  due_paisa: number;
+}
+export interface Summary {
+  cash_paisa: number;
+  net_sales_paisa: number;
+  cogs_paisa: number;
+  inventory_paisa: number;
+  receivable_paisa: number;
+  payable_paisa: number;
+  stock: { product_id: string; name: string; quantity: string; unit: string }[];
+  recent: {
+    event_id: string;
+    kind: "sale" | "purchase";
+    total_paisa: number;
+    business_date: string;
+  }[];
+}
+export interface AskResult {
+  status: "answered" | "clarify" | "partial" | "unsupported";
+  answer: string;
+  evidence: string[];
+  mode?: "offline" | "model";
+  arm?: string;
+  as_of?: string;
+  start?: string | null;
+  end?: string | null;
+}
+
+export function sendJson(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
+export async function api<T>(
+  token: string,
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  headers.set("Accept", "application/json");
+  const response = await fetch(path, {
+    ...options,
+    headers,
+    cache: "no-store",
+  });
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(
+      `Shop service unavailable (HTTP ${response.status}). Check the API connection and try again.`,
+    );
+  }
+  if (!response.ok) {
+    const detail = data.detail ?? data.message;
+    const message = Array.isArray(detail)
+      ? detail.map((item) => item.msg).join(". ")
+      : detail;
+    throw new Error(
+      typeof message === "string"
+        ? message
+        : `The request failed (HTTP ${response.status}).`,
+    );
+  }
+  return data as T;
+}
+
+const currency = new Intl.NumberFormat("en-PK", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+export function money(paisa: number | null): string {
+  return paisa === null ? "—" : `PKR ${currency.format(paisa / 100)}`;
+}
+export function fromPkr(value: string): number | null {
+  const match = /^(\d+)(?:\.(\d{0,2}))?$/.exec(value.trim());
+  if (!match) return null;
+  const paisa = Number(match[1] + (match[2] ?? "").padEnd(2, "0"));
+  return Number.isSafeInteger(paisa) ? paisa : null;
+}
+export function toPkr(paisa: number | null): string {
+  return paisa === null ? "" : (paisa / 100).toFixed(2);
+}

@@ -1,0 +1,185 @@
+{
+  "split": "development",
+  "manifest": "dev-pilot-1",
+  "mode": "offline",
+  "as_of": "2026-11-27",
+  "timezone": "Asia/Karachi",
+  "families": 12,
+  "utterances": 48,
+  "review": "pending independent bilingual and prediction review",
+  "attempted": 144,
+  "matched_both": 144,
+  "failed_attempts": 0,
+  "fixture_interpretations": 288,
+  "fixture_errors": {},
+  "by_family": {
+    "s1": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "s2": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "s3": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "v1": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "v2": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "v3": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "b1": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "b2": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "a1": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "a2": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "p1": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "u1": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    }
+  },
+  "by_arm": {
+    "plain": {
+      "attempted": 48,
+      "matched_both": 48,
+      "failed_attempts": 0,
+      "fixture_interpretations": 96,
+      "fixture_errors": {}
+    },
+    "value": {
+      "attempted": 48,
+      "matched_both": 48,
+      "failed_attempts": 0,
+      "fixture_interpretations": 96,
+      "fixture_errors": {}
+    },
+    "graph": {
+      "attempted": 48,
+      "matched_both": 48,
+      "failed_attempts": 0,
+      "fixture_interpretations": 96,
+      "fixture_errors": {}
+    }
+  },
+  "by_form": {
+    "en": {
+      "attempted": 36,
+      "matched_both": 36,
+      "failed_attempts": 0,
+      "fixture_interpretations": 72,
+      "fixture_errors": {}
+    },
+    "ru": {
+      "attempted": 36,
+      "matched_both": 36,
+      "failed_attempts": 0,
+      "fixture_interpretations": 72,
+      "fixture_errors": {}
+    },
+    "ur": {
+      "attempted": 36,
+      "matched_both": 36,
+      "failed_attempts": 0,
+      "fixture_interpretations": 72,
+      "fixture_errors": {}
+    },
+    "mix": {
+      "attempted": 36,
+      "matched_both": 36,
+      "failed_attempts": 0,
+      "fixture_interpretations": 72,
+      "fixture_errors": {}
+    }
+  },
+  "by_expected_status": {
+    "answered": {
+      "attempted": 96,
+      "matched_both": 96,
+      "failed_attempts": 0,
+      "fixture_interpretations": 192,
+      "fixture_errors": {}
+    },
+    "clarify": {
+      "attempted": 24,
+      "matched_both": 24,
+      "failed_attempts": 0,
+      "fixture_interpretations": 48,
+      "fixture_errors": {}
+    },
+    "partial": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    },
+    "unsupported": {
+      "attempted": 12,
+      "matched_both": 12,
+      "failed_attempts": 0,
+      "fixture_interpretations": 24,
+      "fixture_errors": {}
+    }
+  },
+  "pricing_usd_per_million": null
+}
