@@ -31,3 +31,24 @@ After an interruption, the platform lead resumed the module handoff. The schema,
 | Platform team | Try a valid and an invalid SCRAM password for each PostgreSQL runtime login. | Both reader and writer accepted their valid passwords and rejected the invalid passwords. |
 
 These checks cover the local PostgreSQL deployment. The integration plan assigns HTTP and browser acceptance to the orchestrator.
+
+## Second increment · Customer receipts and supplier payments · 27 November 2026
+
+The platform lead owns migration 004 and the database constraint tests. Existing credit sales and purchases must remain available as allocation targets after upgrade. The bookkeeping annex requires each cash instalment to identify which documents it settles. [Increment plan](../PLAN.md#second-increment--customer-receipts-and-supplier-payments) · [Posting contracts](../../../refinement/bookkeeping.md#posting-contracts)
+
+| Platform lead decision | Reason |
+| --- | --- |
+| Give each allocation a primary key covering the shop, payment event and original document. Include the shop in both event foreign keys. | A payment can allocate once to each of several documents. Both ends of every allocation must belong to the same shop. |
+| Accept allocation inserts only while the payment draft is open, and make posted allocations immutable. | A later write cannot change the documents shown on a confirmed receipt. |
+| Use the same per-shop posting lock for settlements and merchandise. | Concurrent posts must see the preceding writer’s cash and outstanding debt before committing a payment. |
+| Use a separate deferred validator for settlement events and retain the original merchandise invariants. | The database can check the completed payment journal and its allocations at transaction end while sales and purchases still have to reconcile their lines, stock and journal. |
+
+Migration 004 grants the writer permission to read and insert allocations under the shop’s row-level policy. Each receipt needs one cash debit and an equal credit to the customer’s receivable. Each supplier payment reverses the cash direction and debits that supplier’s payable. Allocations must sum to the payment and cannot exceed each original document’s debt across all payments. A deferred cash check also covers paid purchases, which can compete with a supplier payment for the same cash. [Migration 004](../../../db/migrations/004_settlements.sql)
+
+The schema worker limited the cash calculation to journals whose drafts are posted and checked the running balance at every affected posting sequence. Settlement writers need a fresh statement snapshot after waiting for the shop lock. The platform lead froze migration 004 with SHA-256 `47aeb95c6d5e7989c67d4f87b0e7f831d87bd0a18ac65711af857e4082ef0795`. [Database upgrade guide](../../../db/README.md)
+
+The database test worker exercised partial and split payments in both directions. Two competing receipts of 60 paisa against a 100-paisa sale left one allocation of 60 and 40 paisa receivable. PostgreSQL rejected a foreign invoice, a wrong party, malformed journal entries, insufficient supplier cash and edits to posted allocations. The lead added two timing cases. Checking cash immediately, before journal insertion, could not authorize an unfunded payment. A receipt later in the same transaction could not fund an earlier payment. Both attempts rolled back. [Database constraint tests](../../../tests/platform/test_settlement_constraints.py)
+
+The upgrade test created a purchase draft under migrations 001–003 and applied 004. A second migration run had nothing to apply, and the three previous migration records matched their original rows. The shop then confirmed the pre-upgrade draft for PKR 100. Replaying its confirmation returned the same receipt, and the merchandise posting created zero allocations. [In-flight draft upgrade test](../../../tests/platform/test_settlement_upgrade.py)
+
+With the configured PostgreSQL credentials, the platform logger ran `.venv/bin/python -m pytest -q -p no:cacheprovider tests/platform`. All 44 cases passed in 2.40 seconds, covering 16 existing platform cases, 27 direct-writer settlement cases and the upgrade. The platform lead ran `.venv/bin/pytest -q tests/platform tests/ledger` and observed 82 passes in 6.13 seconds, including all 38 ledger cases. [Platform tests](../../../tests/platform/) · [Ledger tests](../../../tests/ledger/)

@@ -9,7 +9,8 @@ import {
   Plus,
   Users,
 } from "lucide-react";
-import { money, type Summary } from "../lib/api";
+import { eventLabel, money, type Summary } from "../lib/api";
+import { postedAmount } from "./ShopTools";
 
 const metrics = [
   { key: "cash_paisa", label: "Cash on hand", icon: Banknote, color: "mint" },
@@ -110,7 +111,7 @@ export default function Overview({
             </span>
             <div>
               <h3>No posted entries yet</h3>
-              <p>Confirmed purchases and sales will appear here.</p>
+              <p>Your five most recent posted entries will appear here.</p>
             </div>
             <button
               type="button"
@@ -135,14 +136,14 @@ export default function Overview({
                 {summary.recent.slice(0, 5).map((entry) => (
                   <tr key={entry.event_id}>
                     <th scope="row">
-                      {entry.kind === "sale" ? "Sale" : "Purchase"}
+                      {eventLabel(entry.kind)}
                     </th>
                     <td>
                       <time dateTime={entry.business_date}>
                         {entry.business_date}
                       </time>
                     </td>
-                    <td>{money(entry.total_paisa)}</td>
+                    <td>{postedAmount(entry.kind, entry.total_paisa)}</td>
                   </tr>
                 ))}
               </tbody>

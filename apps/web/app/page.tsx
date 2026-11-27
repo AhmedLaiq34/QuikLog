@@ -16,9 +16,11 @@ import {
   ReceiptText,
   Store,
   Wallet,
+  BookOpenText,
 } from "lucide-react";
 import Capture from "../components/Capture";
 import Overview from "../components/Overview";
+import Statements from "../components/Statements";
 import { Balances, Catalogue, Questions } from "../components/ShopTools";
 import { api, type Catalog, type Summary } from "../lib/api";
 
@@ -41,6 +43,12 @@ const pages = [
     name: "Balances",
     heading: "Ledger balances",
     icon: Wallet,
+  },
+  {
+    id: "statements",
+    name: "Statements",
+    heading: "Party statements",
+    icon: BookOpenText,
   },
   {
     id: "questions",
@@ -354,6 +362,14 @@ function Workspace({
           </div>
           <div hidden={view !== "balances"}>
             <Balances token={data.token} summary={data.summary} />
+          </div>
+          <div hidden={view !== "statements"}>
+            <Statements
+              active={view === "statements"}
+              token={data.token}
+              parties={data.catalog.parties}
+              onChanged={refresh}
+            />
           </div>
           <div hidden={view !== "questions"}>
             <Questions token={data.token} />

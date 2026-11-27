@@ -42,3 +42,25 @@ To rerun the suite, provision the PostgreSQL cluster and configure the writer, r
 ## Later scope
 
 Subsequent increments add customer payment receipts, supplier settlements, document allocations, original-cost returns, expenses, stock counts, reversals and replacements. The full PKR 10 profit fixture belongs to that lifecycle work. [Delivery sequence](../PLAN.md)
+
+## Second increment · Customer receipts and supplier payments · 27 November 2026
+
+The two-party fixture passed through the ledger service. Receiving PKR 100 from Aslam against a PKR 300 sale and paying Noor PKR 400 against a PKR 1,000 purchase left PKR 200 receivable, PKR 600 payable and PKR 700 cash. Eight bottles remained, worth PKR 800. Net sales were PKR 300 and cost of goods sold was PKR 200. [Acceptance fixture](../PLAN.md#payment-contracts) · [Regression cases](../../../tests/ledger/test_settlements.py)
+
+The ledger lead implemented payment draft creation and edits. Each revision records the party's balance before and after payment and the exact invoice IDs, business dates and amounts reviewed. The owner's invoice selection takes precedence over oldest-first allocation. A separate posting worker added confirmation under the same shop lock as purchases and sales. Customer receipts debit cash and credit receivables. Supplier payments debit payables and credit cash. Platform owns the database constraints in migration 004. [Draft review](../../../services/api/qwiklog/ledger/settlements.py) · [Posting](../../../services/api/qwiklog/ledger/posting.py) · [Migration](../../../db/migrations/004_settlements.sql)
+
+The statement query orders credit documents and payments by business date, then posting sequence. It shows the running party balance after each entry and the current unpaid amount on each invoice, including zero for fully settled invoices. Payment receipts list each original invoice's event ID, business date and amount applied. [Statement query](../../../services/api/qwiklog/ledger/statements.py) · [Receipt detail](../../../services/api/qwiklog/ledger/reporting.py)
+
+### Ledger verification
+
+The ledger logger ran `set -a && source .env && set +a && .venv/bin/python -m pytest -q tests/ledger`. All 38 cases passed in 3.81 seconds, including 21 payment cases. The ledger lead and tests worker independently reported 38 passes after confirmation began sharing revision and shop locks with the draft services.
+
+The ledger lead also ran `set -a && . ./.env && set +a && .venv/bin/python -m pytest -q tests/ledger tests/system/test_payments.py`. All 44 cases passed in 4.62 seconds, including the orchestrator's six HTTP payment cases. [HTTP scenarios](../../../tests/system/test_payments.py)
+
+| Case | Observed result |
+| --- | --- |
+| Invoice selection and receipt history | A targeted PKR 10 payment went to the second of two supplier bills. The next PKR 110 payment applied PKR 50 to the oldest bill and PKR 60 to the second. The statement showed PKR 0 and PKR 20 outstanding, and both payment receipts identified the source bills. Replaying the first confirmation returned its original receipt and allocations. |
+| Changed preview | Changing only the invoice allocations, changing only the displayed party balance, or spending the available supplier cash after review produced a 409 conflict. The old revision had no financial effect. Refreshing created a new revision that could post. |
+| Blocked review | Excess supplier cash outflow, payment above party debt and payment above the selected invoice's residual each blocked confirmation with 422. A previously blocked preview still required a new revision after the party incurred enough debt. |
+| Concurrent receipts | Two independent reviews attempted to settle the same PKR 30 customer invoice in full. One posted and one returned 409. The statement showed a single payment and zero outstanding. |
+| Shop isolation and reporting | Another shop's document, draft and payment receipt were inaccessible by ID. In the two-party fixture, the reader's customer evidence contained the sale event at +PKR 300 and the receipt event at −PKR 100. |

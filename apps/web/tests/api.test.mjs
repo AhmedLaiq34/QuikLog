@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { api, sendJson, money, fromPkr, toPkr } from "../lib/api.ts";
+import { api, ApiError, sendJson, money, fromPkr, toPkr } from "../lib/api.ts";
 
 test("PKR entry preserves paisa and distinguishes unknown from cash zero", () => {
   assert.equal(fromPkr("1000.09"), 100009);
@@ -26,6 +26,21 @@ test("requests send the shop credential and surface API validation details", asy
   });
   await assert.rejects(
     api("test-token", "/api/drafts", sendJson("POST", { text: "purchase" })),
-    /Unknown unit/,
+    (error) =>
+      error instanceof ApiError &&
+      error.status === 422 &&
+      error.message === "Unknown unit",
+  );
+});
+
+test("payments retain a gateway failure status even without a JSON body", async (t) => {
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("Gateway timeout", { status: 504 }),
+  );
+  await assert.rejects(
+    api("test-token", "/api/drafts/example/confirm", sendJson("POST", {})),
+    (error) => error instanceof ApiError && error.status === 504,
   );
 });

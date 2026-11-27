@@ -43,3 +43,42 @@ The orchestrator exercised Chromium through Next.js and FastAPI against PostgreS
 At 390 pixels wide, Chrome returned PKR 300 for “aaj Aslam ka kitna udhaar baqi hai?” The linked receipt showed two bottles at PKR 150 each with zero cash paid. Escape dismissed the receipt. The item-sales question returned two bottles sold today. The live speech assessment still needs a configured transcription provider and consented recordings. [Integration evidence](../LOG.md)
 
 The web lead added the typed `evidence_truncated` flag to the questions client. When the API sets it, the evidence list explains that the total includes all matching receipts and shows links to the eight most recent. Chromium verified the notice appeared and disappeared with mocked true and false responses containing the same eight IDs. The production build and both client tests passed after the change.
+
+## Customer receipts and supplier payments · 27 November 2026
+
+The team chose the party statement as the starting point for a cash settlement. The server derives the payment direction from the party's role. The operator reviews the server's proposed allocations, either oldest first or against a selected invoice or bill, before explicitly confirming a draft revision. The existing confirmation and posted-receipt endpoints serve both kinds of payment. [Payment contracts and acceptance fixture](../PLAN.md#payment-contracts)
+
+| Owner | Assignment |
+| --- | --- |
+| Web lead | Implement the payment editor, integrate the statement into the authenticated workspace, maintain the API types and styles, and run the production build and accessibility checks. |
+| Payment review worker | Help design the editor interface and recovery of confirmations with a missing response. |
+| Statement worker | Display the selected party's role, running balance, open and settled documents and linked receipts. |
+| Event display worker | Label all four event kinds and show payment direction and linked allocations in posted receipts. |
+| Browser check worker | Exercise the payment workflow in Chromium and identify which checks use HTTP fixtures. |
+| Web logger | Record verified changes and their evidence here and relay results to the web lead and master logger. |
+
+The lead added Statements to the workspace navigation in `apps/web/app/page.tsx`. In `apps/web/lib/api.ts`, settlement previews carry typed invoice allocations and balances, while merchandise drafts retain their product lines. The API client now preserves the HTTP status on errors so the reviewer can distinguish a stale allocation from a service failure.
+
+The statement lists each dated event's signed change and running balance alongside the original document's current unpaid amount. Fully paid documents display “Settled.” Each row opens its source receipt. After posting, the statement and workspace totals both refresh. [Statements component](../../../apps/web/components/Statements.tsx)
+
+The web lead's payment editor sends the cash amount in integer paisa and shows the server's dated invoice allocations and balances before and after payment. Edits and allocation conflicts require another preview. Before posting, the editor saves the reviewed revision and confirmation key in tab storage so the same request can recover a receipt after an interrupted response or reload. If storage is unavailable, the reviewer can still retry while the tab stays open. [Payment review component](../../../apps/web/components/PaymentReview.tsx)
+
+The dashboard and balances view label customer receipts as cash received and supplier payments as cash paid. The payment receipt shows the counterparty, date, cash amount and amount applied to each original invoice. The operator can inspect a linked sale or purchase and return to the payment in the same dialog. [Overview](../../../apps/web/components/Overview.tsx) · [Balances and receipts](../../../apps/web/components/ShopTools.tsx)
+
+The web logger ran `npm test` in `apps/web` on Node 22.23.5. Three tests passed, covering PKR input, authenticated requests, validation errors and preservation of a gateway timeout's HTTP 504 status when its body is plain text. The HTTP tests used mocked responses. [Client tests](../../../apps/web/tests/api.test.mjs)
+
+The statement worker used Chromium with controlled API responses and a stub payment editor. Switching from Aslam to Noor before Aslam's response arrived showed only Noor's bill and payment. The check covered signed changes, settled documents, receipt links, the party selector lock, pending editor state across refresh and navigation, refresh after posting and restoring the selected party on reload.
+
+The event display worker's strict TypeScript check passed for Overview and ShopTools. In a 390 × 844 Chromium viewport with controlled HTTP responses, both recent-event lists showed PKR 100 received from Aslam and PKR 400 paid to Noor. The worker verified the dated allocations, source invoice and transcript, receipt links from questions, retry after an HTTP 503, returning to the payment and restoring focus on close. Chromium recorded zero uncaught page errors.
+
+The browser check worker ran the [payment retry smoke test](../../../apps/web/tests/payment-retry.smoke.mjs) against an isolated Next.js development server, using Chrome 156.0.8078.79 and Playwright Core 1.65.1 with intercepted HTTP. The fixture recorded Aslam's PKR 50.30 before dropping the response. After a hard reload, retry sent the original draft, revision and key. The fixture recorded one cash entry.
+
+In the same environment, an additional browser workflow rejected zero, negative, sub-paisa, exponential and unsafe integer amounts. With PKR 150 and PKR 200 outstanding on two invoices, a competing PKR 75 receipt made the original preview stale. After HTTP 409, the operator refreshed the same draft, reviewed revision 2 applying PKR 75 and PKR 105.50, and confirmed. Replay preserved the PKR 94.50 balance. A supplier preview for PKR 101 exceeded the available PKR 100 cash. Editing it to PKR 50.25 against a selected PKR 400 bill left PKR 349.75 due. The worker observed zero uncaught JavaScript errors or horizontal page overflow at 320 pixels for the customer and 390 pixels for the supplier.
+
+The worker also checked a one-paisa overpayment against a selected PKR 150 sale while the customer owed PKR 350 across two sales. The selected sale blocked confirmation. Switching to oldest first and refreshing produced a new preview applying PKR 150 and PKR 0.01 to the two sales. The browser sent no confirmation while the operator reviewed the change.
+
+The web lead forced tab storage writes and removals to fail during a browser check. When the approval response was lost, the open tab retained the key in memory and recovered the receipt with one posting. At 390 pixels wide, axe-core's WCAG 2.0 and 2.1 A and AA checks reported zero violations on the statement, payment preview and original invoice receipt. The lead also verified that Escape restored focus.
+
+After the storage recovery change, the lead ran `NEXT_TELEMETRY_DISABLED=1 npm run build && npm test` in `apps/web`. The production build and all three tests passed. The committed-response-loss and reload smoke test also passed against the final code served on port 3000. [Browser regression](../../../apps/web/tests/payment-retry.smoke.mjs)
+
+The orchestrator also drove Chromium against the API and an upgraded PostgreSQL fixture. After the customer receipt committed, the browser lost the approval response. Retrying after reload used the identical key and revision, and the balance question returned PKR 200 with links to the sale and the receipt. The supplier payment posted at a viewport width of 390 pixels with zero horizontal page overflow. [Integration evidence](../LOG.md#second-increment--party-statements-and-payments)

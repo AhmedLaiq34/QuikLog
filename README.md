@@ -2,7 +2,7 @@
 
 Qwiklog is a kiryana shop ledger with a Next.js dashboard, a FastAPI service and PostgreSQL. An owner can turn an English, Roman Urdu or Urdu entry into a draft, correct its fields, confirm a purchase or sale, and ask a question about the posted records. Each balance answer links to the receipts used to compute it.
 
-The initial release covers cash and party credit, multi-line review, invoice discounts, moving-average inventory valuation and customer balances. The default language and question paths run locally without a model key. The bounded offline entry grammar recognizes single-item statements. The editor accepts multiple lines, and the optional structured model can propose them from one utterance.
+The ledger covers cash and credit purchases and sales, multi-line review, invoice discounts and moving-average inventory valuation. Party statements show customer receipts, supplier payments and the remaining amount on each credit document. The default language and question paths run locally without a model key. The bounded offline entry grammar recognizes single-item statements. The editor accepts multiple lines, and the optional structured model can propose them from one utterance.
 
 ## Run the shop
 
@@ -32,6 +32,16 @@ The seeded shop starts with PKR 1,000 cash, zero stock, one milk product, custom
 
 The figures assume the fresh seeded shop. Additional products, aliases and customer or supplier accounts can be created under **Catalogue**. Each receipt retains the confirmed draft version. A stale approval, an oversale or an unresolved credit party prevents posting.
 
+## Receive a customer payment or pay a supplier
+
+After the two-bottle sale above, open **Statements** and choose Aslam. Enter PKR 100 as cash received and preview it. The preview identifies the credit sale and shows how the payment will reduce his balance from PKR 300 to PKR 200. Confirm the revision, then open the dated payment receipt from the statement. Asking the same udhaar question now returns PKR 200, with links to both the sale and the receipt.
+
+For a supplier with an open credit purchase, choose their statement and enter the cash amount paid. Review how much will go against each bill. For either role, the default applies cash to the oldest outstanding documents first. Selecting one document limits the payment to its outstanding amount. If another posting changes the reviewed party balance or allocation, refresh the preview before confirming.
+
+To reproduce the two-party example on a fresh shop, enter `Bought 10 bottles of milk from Noor at PKR 100 each on credit`, confirm the same credit sale to Aslam, receive PKR 100 from Aslam and pay Noor PKR 400. The ledger ends with PKR 700 cash, PKR 200 receivable and PKR 600 payable. The eight bottles still carry PKR 800 of inventory value.
+
+For an existing checkout, run `make init-db` and restart the API after updating the code. Migration 004 makes earlier credit sales and purchases available for settlement. Cash payments are entered through the structured statement form.
+
 ## Model and voice settings
 
 Add settings to the untracked `.env` and restart the API. The web client needs only the shop token.
@@ -55,6 +65,8 @@ npm run build --prefix apps/web
 
 Run the database setup first to exercise the PostgreSQL integration tests. The test runner creates temporary databases or unique test shops. The pilot scores 12 development families in four language forms across three retrieval conditions, replaying each decision on two synthetic snapshots. It can also write per-attempt traces. The [pilot protocol and commands](research/README.md) distinguish the deterministic regression check from model inference.
 
+The [browser retry check](apps/web/tests/payment-retry.smoke.mjs) exercises a lost payment confirmation response followed by a page reload. It uses a running dashboard, Chromium, Playwright and synthetic API responses. The script header documents how to run it with a local browser installation.
+
 ## Repository map
 
 | Path | Ownership |
@@ -66,4 +78,4 @@ Run the database setup first to exercise the PostgreSQL integration tests. The t
 | [tests](tests) | Module tests and the public HTTP purchase-to-evidence workflow |
 | [docs/implementation](docs/implementation/PLAN.md) | Implementation plan, team ownership, acceptance criteria and later release work |
 
-The [refined proposal](Qwiklog_Refined_Proposal.md) defines the full product. Later milestones include payment allocation, returns, expenses, correction entries, Telegram linking and the held-out research study. The [master log](docs/implementation/LOG.md) links the five team logs and records what has been verified.
+The [refined proposal](Qwiklog_Refined_Proposal.md) defines the full product. Later milestones include returns, expenses, correction entries, natural-language settlement capture, Telegram linking and the held-out research study. The [master log](docs/implementation/LOG.md) links the team logs and records what has been verified.

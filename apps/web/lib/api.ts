@@ -44,6 +44,49 @@ export interface Receipt {
   total_paisa: number;
   due_paisa: number;
 }
+export type PaymentKind = "customer_receipt" | "supplier_payment";
+export type EventKind = "sale" | "purchase" | PaymentKind;
+const eventLabels: Record<EventKind, string> = {
+  sale: "Sale",
+  purchase: "Purchase",
+  customer_receipt: "Customer receipt",
+  supplier_payment: "Supplier payment",
+};
+export function eventLabel(kind: EventKind): string {
+  return eventLabels[kind];
+}
+export interface Statement {
+  party_id: string;
+  name: string;
+  role: Party["role"];
+  balance_paisa: number;
+  entries: {
+    event_id: string;
+    kind: EventKind;
+    business_date: string;
+    delta_paisa: number;
+    balance_paisa: number;
+    outstanding_paisa: number | null;
+  }[];
+}
+export interface Allocation {
+  invoice_id: string;
+  business_date: string;
+  amount_paisa: number;
+}
+export interface SettlementPreview {
+  id: string;
+  version: number;
+  kind: PaymentKind;
+  party_id: string;
+  amount_paisa: number;
+  invoice_id: string | null;
+  balance_before_paisa: number;
+  balance_after_paisa: number;
+  allocations: Allocation[];
+  issues: string[];
+  status: string;
+}
 export interface Summary {
   cash_paisa: number;
   net_sales_paisa: number;
@@ -54,7 +97,7 @@ export interface Summary {
   stock: { product_id: string; name: string; quantity: string; unit: string }[];
   recent: {
     event_id: string;
-    kind: "sale" | "purchase";
+    kind: EventKind;
     total_paisa: number;
     business_date: string;
   }[];
@@ -79,6 +122,16 @@ export function sendJson(method: string, body: unknown): RequestInit {
   };
 }
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export async function api<T>(
   token: string,
   path: string,
@@ -96,7 +149,8 @@ export async function api<T>(
   try {
     data = await response.json();
   } catch {
-    throw new Error(
+    throw new ApiError(
+      response.status,
       `Shop service unavailable (HTTP ${response.status}). Check the API connection and try again.`,
     );
   }
@@ -105,7 +159,8 @@ export async function api<T>(
     const message = Array.isArray(detail)
       ? detail.map((item) => item.msg).join(". ")
       : detail;
-    throw new Error(
+    throw new ApiError(
+      response.status,
       typeof message === "string"
         ? message
         : `The request failed (HTTP ${response.status}).`,
