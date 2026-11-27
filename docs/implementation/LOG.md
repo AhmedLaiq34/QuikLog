@@ -2,6 +2,12 @@
 
 A reviewer used the browser to post a purchase and a credit sale against PostgreSQL. The resulting stock and customer balance matched the ledger fixture. This log links the observed workflow to the decisions and checks behind it.
 
+## Fresh checkout and repository handoff
+
+The orchestrator cloned commit `bc53223` into a fresh directory, ran `make setup` with the Python and npm lockfiles, and started native PostgreSQL on a second port. The first `make init-db` applied the migrations. The second reported that they were up to date. All 188 Python tests and both web tests passed, and the web production build succeeded. The offline pilot reproduced the checked-in result byte for byte. [Reference result](../../research/results/dev-pilot-1-offline.json)
+
+The orchestrator created the private GitHub repository and pushed `main`. [Qwiklog repository](https://github.com/AhmedLaiq34/qwiklog)
+
 ## Integrated workflow
 
 The orchestrator ran the complete Python suite against PostgreSQL and observed 188 passing tests. In Chrome, the Next.js workflow reached FastAPI and PostgreSQL. The reviewer entered ten bottles at PKR 100 each, supplied the missing cash payment and approved the purchase. A two-bottle Roman Urdu credit sale to Aslam posted once. A repeated confirmation returned the same event. The browser showed eight bottles and PKR 300 due. [System test](../../tests/system/test_shop.py) · [Web evidence](teams/web.md)

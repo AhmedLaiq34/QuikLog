@@ -745,6 +745,12 @@ export function Questions({ token }: { token: string }) {
           {result.data.evidence.length > 0 && (
             <div>
               <h3>Supporting event IDs</h3>
+              {result.data.evidence_truncated && (
+                <p className="notice">
+                  The total includes all matching receipts. The list shows the
+                  eight most recent.
+                </p>
+              )}
               <ul className="evidence-list">
                 {result.data.evidence.map((item) => (
                   <li key={item}>

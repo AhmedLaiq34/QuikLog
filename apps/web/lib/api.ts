@@ -63,6 +63,7 @@ export interface AskResult {
   status: "answered" | "clarify" | "partial" | "unsupported";
   answer: string;
   evidence: string[];
+  evidence_truncated?: boolean;
   mode?: "offline" | "model";
   arm?: string;
   as_of?: string;
