@@ -62,6 +62,18 @@ def receipt_detail(conn, shop_id, event_id):
     ).fetchone()
     if event is None:
         raise Problem(404, "Receipt not found.")
+    if event["kind"] in ("customer_receipt", "supplier_payment"):
+        allocations = conn.execute(
+            """
+            SELECT a.invoice_id::text, invoice.business_date::text, a.amount_paisa
+            FROM ledger_allocations a
+            JOIN ledger_events invoice ON (invoice.shop_id, invoice.id) = (a.shop_id, a.invoice_id)
+            WHERE a.shop_id = %s AND a.event_id = %s
+            ORDER BY invoice.business_date, invoice.posting_seq
+            """,
+            (shop_id, event_id),
+        ).fetchall()
+        return {**event, "discount_paisa": 0, "lines": [], "allocations": allocations}
     lines = conn.execute(
         """
         SELECT p.name, trim_scale(l.quantity)::text AS quantity, p.unit, l.unit_price_paisa,

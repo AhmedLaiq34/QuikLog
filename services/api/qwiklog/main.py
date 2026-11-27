@@ -1,6 +1,6 @@
 """HTTP entry points for a shop's catalogue, draft review, posting and reporting."""
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -8,75 +8,19 @@ import psycopg
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from . import capture, ledger, research
+from .api_models import (
+    ConfirmInput, DraftInput, EditInput, PartyInput, PartyStatement, ProductInput,
+    QuestionInput, SettlementEdit, SettlementInput, SettlementPreview,
+)
 from .errors import Problem
 from .platform import catalog as catalogue
 from .platform.db import session
 
 app = FastAPI(title="Qwiklog", version="0.1.0")
-ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 MAX_AUDIO = 10 * 1024 * 1024
 SHOP_ZONE = ZoneInfo("Asia/Karachi")
-
-
-class Body(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-
-    @model_validator(mode="before")
-    @classmethod
-    def check_text(cls, data):
-        pending = [data]
-        while pending:
-            value = pending.pop()
-            if isinstance(value, str):
-                if "\x00" in value:
-                    raise ValueError("Text cannot contain a null character.")
-                try:
-                    value.encode("utf-8")
-                except UnicodeEncodeError as exc:
-                    raise ValueError("Enter valid Unicode text.") from exc
-            elif isinstance(value, dict):
-                pending.extend(value.keys())
-                pending.extend(value.values())
-            elif isinstance(value, list):
-                pending.extend(value)
-        return data
-
-
-class ProductInput(Body):
-    name: ShortText
-    unit: ShortText
-    sale_price_paisa: int = Field(ge=0, le=2**53 - 1)
-    aliases: list[ShortText] = Field(default_factory=list, max_length=32)
-
-
-class PartyInput(Body):
-    name: ShortText
-    role: Literal["customer", "supplier"]
-    aliases: list[ShortText] = Field(default_factory=list, max_length=32)
-
-
-class DraftInput(Body):
-    text: str = Field(min_length=1, max_length=4000)
-    original_transcript: str | None = Field(default=None, min_length=1, max_length=4000)
-
-
-class EditInput(Body):
-    version: int = Field(ge=1)
-    payload: dict[str, Any]
-
-
-class ConfirmInput(Body):
-    version: int = Field(ge=1)
-    key: str = Field(min_length=1, max_length=128)
-
-
-class QuestionInput(Body):
-    question: str = Field(min_length=1, max_length=2000)
-    arm: Literal["plain", "value", "graph"] = "graph"
 
 
 class RequestBounds:
@@ -158,6 +102,26 @@ def add_product(body: ProductInput, token: Token):
 def add_party(body: PartyInput, token: Token):
     with session(token) as (conn, shop, _):
         return catalogue.add_party(conn, shop, body.model_dump())
+
+
+@app.get("/api/parties/{party_id}/statement", response_model=PartyStatement)
+def party_statement(party_id: UUID, token: Token):
+    with session(token) as (conn, shop, _):
+        return ledger.party_statement(conn, shop, str(party_id))
+
+
+@app.post("/api/settlements", status_code=201, response_model=SettlementPreview)
+def create_settlement(body: SettlementInput, token: Token):
+    with session(token) as (conn, shop, actor):
+        return ledger.create_settlement(conn, shop, actor, body.model_dump(mode="json"))
+
+
+@app.put("/api/settlements/{draft_id}", response_model=SettlementPreview)
+def edit_settlement(draft_id: UUID, body: SettlementEdit, token: Token):
+    with session(token) as (conn, shop, actor):
+        return ledger.edit_settlement(
+            conn, shop, actor, str(draft_id), body.version, body.model_dump(mode="json", exclude={"version"})
+        )
 
 
 @app.post("/api/transcribe")

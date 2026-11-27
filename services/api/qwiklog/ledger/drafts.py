@@ -1,4 +1,4 @@
-"""Persist reviewable input and each owner-approved edit before any posting."""
+"""Persist reviewable input and the immutable revisions of each draft."""
 
 from uuid import uuid4
 
@@ -8,30 +8,30 @@ from qwiklog.errors import Problem
 from .review import inspect_payload, valid_id
 
 
-def _save_revision(conn, shop_id, actor_id, draft_id, text, version, payload):
-    issues, _, total, due = inspect_payload(conn, shop_id, payload)
-    conn.execute(
-        """INSERT INTO ledger_revisions (shop_id, draft_id, version, actor_id, payload)
-           VALUES (%s,%s,%s,%s,%s)""",
-        (shop_id, draft_id, version, actor_id, Jsonb(payload)),
-    )
-    return {"id": draft_id, "version": version, "text": text, "payload": payload,
-            "total_paisa": total, "due_paisa": due, "issues": issues, "status": "draft"}
-
-
-def create_draft(conn, shop_id, actor_id, text, payload, *, original_transcript=None):
-    if not isinstance(text, str) or not text.strip():
-        raise Problem(422, "Enter the original transaction text.")
+def insert_draft(conn, shop_id, actor_id, text, original_transcript=None):
     draft_id = str(uuid4())
     conn.execute(
         """INSERT INTO ledger_drafts (shop_id, id, text, version, status, actor_id, original_transcript)
            VALUES (%s,%s,%s,1,'draft',%s,%s)""",
         (shop_id, draft_id, text, actor_id, original_transcript),
     )
-    return _save_revision(conn, shop_id, actor_id, draft_id, text, 1, payload)
+    return draft_id
 
 
-def edit_draft(conn, shop_id, actor_id, draft_id, version, payload):
+def save_revision(conn, shop_id, actor_id, draft_id, version, payload):
+    conn.execute(
+        """INSERT INTO ledger_revisions (shop_id, draft_id, version, actor_id, payload)
+           VALUES (%s,%s,%s,%s,%s)""",
+        (shop_id, draft_id, version, actor_id, Jsonb(payload)),
+    )
+    if version > 1:
+        conn.execute(
+            "UPDATE ledger_drafts SET version = %s WHERE shop_id = %s AND id = %s",
+            (version, shop_id, draft_id),
+        )
+
+
+def lock_revision(conn, shop_id, draft_id, version, *, settlement=None):
     draft_id = valid_id(draft_id)
     if draft_id is None:
         raise Problem(404, "Draft not found.")
@@ -45,17 +45,32 @@ def edit_draft(conn, shop_id, actor_id, draft_id, version, payload):
         raise Problem(404, "Draft not found.")
     if draft["status"] != "draft" or draft["version"] != version:
         raise Problem(409, "This draft was already posted or a newer version exists.")
+    previous = conn.execute(
+        """SELECT payload FROM ledger_revisions
+           WHERE shop_id = %s AND draft_id = %s AND version = %s""",
+        (shop_id, draft_id, version),
+    ).fetchone()["payload"]
+    if settlement is not None and (previous.get("draft_type") == "settlement") != settlement:
+        raise Problem(409, "Use the editor for this draft's transaction type.")
+    return draft_id, draft["text"], previous
+
+
+def _save_merchandise(conn, shop_id, actor_id, draft_id, text, version, payload):
+    issues, _, total, due = inspect_payload(conn, shop_id, payload)
+    save_revision(conn, shop_id, actor_id, draft_id, version, payload)
+    return {"id": draft_id, "version": version, "text": text, "payload": payload,
+            "total_paisa": total, "due_paisa": due, "issues": issues, "status": "draft"}
+
+
+def create_draft(conn, shop_id, actor_id, text, payload, *, original_transcript=None):
+    if not isinstance(text, str) or not text.strip():
+        raise Problem(422, "Enter the original transaction text.")
+    draft_id = insert_draft(conn, shop_id, actor_id, text, original_transcript)
+    return _save_merchandise(conn, shop_id, actor_id, draft_id, text, 1, payload)
+
+
+def edit_draft(conn, shop_id, actor_id, draft_id, version, payload):
+    draft_id, text, previous = lock_revision(conn, shop_id, draft_id, version, settlement=False)
     if isinstance(payload, dict) and "issues" not in payload:
-        previous = conn.execute(
-            """SELECT payload FROM ledger_revisions
-               WHERE shop_id = %s AND draft_id = %s AND version = %s""",
-            (shop_id, draft_id, version),
-        ).fetchone()["payload"]
         payload = {**payload, "issues": previous.get("issues", [])}
-    next_version = version + 1
-    result = _save_revision(conn, shop_id, actor_id, draft_id, draft["text"], next_version, payload)
-    conn.execute(
-        "UPDATE ledger_drafts SET version = %s WHERE shop_id = %s AND id = %s",
-        (next_version, shop_id, draft_id),
-    )
-    return result
+    return _save_merchandise(conn, shop_id, actor_id, draft_id, text, version + 1, payload)

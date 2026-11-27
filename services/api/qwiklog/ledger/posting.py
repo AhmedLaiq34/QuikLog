@@ -6,7 +6,10 @@ from fractions import Fraction
 from uuid import uuid4
 
 from qwiklog.errors import Problem
+from .balances import available_cash, lock_shop
+from .drafts import lock_revision
 from .review import MAX_PAISA, inspect_payload, round_paisa, valid_id
+from .settlements import validate_settlement
 
 
 def _receipt(row):
@@ -37,17 +40,7 @@ def _stock_values(conn, shop_id, lines):
     return values
 
 
-def _check_cash(conn, shop_id, paid):
-    cash = conn.execute(
-        """SELECT opening_cash_paisa + COALESCE(
-              (SELECT SUM(delta_paisa) FROM ledger_journal WHERE shop_id = %s AND account = 'cash'), 0
-           ) AS available FROM shops WHERE id = %s""", (shop_id, shop_id),
-    ).fetchone()["available"]
-    if paid > cash:
-        raise Problem(409, "The purchase payment exceeds the cash available.")
-
-
-def _journal(kind, total, paid, due, party, values):
+def _invoice_journal(kind, total, paid, due, party, values):
     sale = kind == "sale"
     entries = [("cash", paid if sale else -paid, None)]
     if sale:
@@ -69,8 +62,7 @@ def confirm(conn, shop_id, actor_id, draft_id, version, key):
         raise Problem(422, "Supply a positive draft version.")
     if not isinstance(key, str) or not key.strip() or len(key) > 200 or chr(0) in key:
         raise Problem(422, "Supply an idempotency key between 1 and 200 characters.")
-    # At READ COMMITTED, reads after this lock see the previous holder's commit.
-    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s::text, 0))", (str(shop_id),))
+    lock_shop(conn, shop_id)
     previous = conn.execute(
         """SELECT id, draft_id, draft_version, total_paisa, due_paisa FROM ledger_events
            WHERE shop_id = %s AND idempotency_key = %s""", (shop_id, key),
@@ -80,29 +72,30 @@ def confirm(conn, shop_id, actor_id, draft_id, version, key):
             raise Problem(409, "This confirmation key belongs to a different draft or revision.")
         return _receipt(previous)
 
-    draft = conn.execute(
-        """SELECT version, status FROM ledger_drafts
-           WHERE shop_id = %s AND id = %s FOR UPDATE""", (shop_id, draft_id),
-    ).fetchone()
-    if not draft:
-        raise Problem(404, "Draft not found.")
-    if draft["version"] != version or draft["status"] != "draft":
-        raise Problem(409, "This draft was already posted or a newer version exists.")
-    payload = conn.execute(
-        "SELECT payload FROM ledger_revisions WHERE shop_id = %s AND draft_id = %s AND version = %s",
-        (shop_id, draft_id, version),
-    ).fetchone()["payload"]
-    issues, lines, total, due = inspect_payload(conn, shop_id, payload)
-    if issues:
-        raise Problem(422, " ".join(issues))
-    kind = payload["kind"]
-    paid = payload["paid_paisa"]
+    _, _, payload = lock_revision(conn, shop_id, draft_id, version)
+    settlement = payload.get("draft_type") == "settlement"
+    kind = payload.get("kind")
     party = valid_id(payload.get("party_id"))
-    if kind == "purchase":
-        _check_cash(conn, shop_id, paid)
-        values = [line["net_paisa"] for line in lines]
+    if settlement:
+        validate_settlement(conn, shop_id, payload)
+        paid = total = payload["amount_paisa"]
+        due = 0
+        if kind == "customer_receipt":
+            entries = [("cash", paid, None), ("receivable", -paid, party)]
+        else:
+            entries = [("payable", paid, party), ("cash", -paid, None)]
     else:
-        values = _stock_values(conn, shop_id, lines)
+        issues, lines, total, due = inspect_payload(conn, shop_id, payload)
+        if issues:
+            raise Problem(422, " ".join(issues))
+        paid = payload["paid_paisa"]
+        if kind == "purchase":
+            if paid > available_cash(conn, shop_id):
+                raise Problem(409, "The purchase payment exceeds the cash available.")
+            values = [line["net_paisa"] for line in lines]
+        else:
+            values = _stock_values(conn, shop_id, lines)
+        entries = _invoice_journal(kind, total, paid, due, party, values)
     event_id = str(uuid4())
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     event = conn.execute(
@@ -114,17 +107,24 @@ def confirm(conn, shop_id, actor_id, draft_id, version, key):
         (shop_id, event_id, draft_id, version, key, digest, actor_id, kind, total, due, paid, party),
     ).fetchone()
     with conn.cursor() as cursor:
-        cursor.executemany(
-            """INSERT INTO ledger_lines
-               (shop_id,event_id,line_no,product_id,quantity,unit_price_paisa,gross_paisa,
-                discount_paisa,net_paisa,stock_delta,stock_value_delta_paisa)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-            [(shop_id, event_id, n, line["product_id"], line["quantity"], line["unit_price_paisa"],
-              line["gross_paisa"], line["discount_paisa"], line["net_paisa"],
-              line["quantity"] if kind == "purchase" else -line["quantity"], value)
-             for n, (line, value) in enumerate(zip(lines, values), 1)],
-        )
-        entries = _journal(kind, total, paid, due, party, values)
+        if settlement:
+            cursor.executemany(
+                """INSERT INTO ledger_allocations (shop_id,event_id,invoice_id,amount_paisa)
+                   VALUES (%s,%s,%s,%s)""",
+                [(shop_id, event_id, allocation["invoice_id"], allocation["amount_paisa"])
+                 for allocation in payload["allocations"]],
+            )
+        else:
+            cursor.executemany(
+                """INSERT INTO ledger_lines
+                   (shop_id,event_id,line_no,product_id,quantity,unit_price_paisa,gross_paisa,
+                    discount_paisa,net_paisa,stock_delta,stock_value_delta_paisa)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                [(shop_id, event_id, n, line["product_id"], line["quantity"], line["unit_price_paisa"],
+                  line["gross_paisa"], line["discount_paisa"], line["net_paisa"],
+                  line["quantity"] if kind == "purchase" else -line["quantity"], value)
+                 for n, (line, value) in enumerate(zip(lines, values), 1)],
+            )
         cursor.executemany(
             """INSERT INTO ledger_journal (shop_id,event_id,line_no,account,delta_paisa,party_id)
                VALUES (%s,%s,%s,%s,%s,%s)""",

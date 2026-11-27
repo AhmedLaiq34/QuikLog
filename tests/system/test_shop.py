@@ -1,35 +1,9 @@
 """Exercise the public HTTP contract against a fresh PostgreSQL shop."""
-import os
 from uuid import uuid4
 
-import psycopg
 import pytest
-from httpx import ASGITransport, AsyncClient
-
-from qwiklog.main import app
-from qwiklog.platform.manage import seed
-
 
 pytestmark = pytest.mark.anyio
-
-
-@pytest.fixture
-def anyio_backend():
-    return "asyncio"
-
-
-@pytest.fixture
-async def client(disposable_database, monkeypatch):
-    token = uuid4().hex
-    monkeypatch.setenv("QWIKLOG_DEMO_TOKEN", token)
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "offline")
-    monkeypatch.setenv("QWIKLOG_QUERY_MODE", "offline")
-    monkeypatch.setenv("QWIKLOG_TRANSCRIPTION_MODE", "disabled")
-    with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
-        seed(conn, uuid4(), uuid4(), "HTTP acceptance fixture")
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test",
-                           headers={"Authorization": f"Bearer {token}"}) as client:
-        yield client
 
 
 def ok(response):
