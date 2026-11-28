@@ -2,7 +2,7 @@
 
 *AI-4009 Generative AI · R&D Product · 25 November 2026*
 
-Assignment 3 delivers a working web workflow for a kiryana shop. The owner adds products, records purchases and sales by voice or text, sees stock and customer credit update, and asks a bounded set of questions about the entries. The team runs an initial quantitative evaluation on that workflow. Assignment 4 completes the bookkeeping cycle, expands the evidence and reports, and adds a linked Telegram bot. Graph-guided text-to-SQL is the research contribution. Speech transcription and transaction extraction support the product. [Supervisor feedback](../Dr.Akhtar_Analysis.md) · [Initial proposal](../Qwiklog_Initial_Proposal.pdf)
+Assignment 3 delivers a working web workflow for a kiryana shop. The owner adds products, records purchases and sales by voice or text, sees stock and customer credit update, and asks a bounded set of questions about the entries. The team runs an initial quantitative evaluation on that workflow. Assignment 4 completes the bookkeeping cycle, expands the evidence and reports, and adds a linked Telegram bot. Graph-guided text-to-SQL is the research contribution. Speech transcription and transaction extraction support the product. [Supervisor feedback](../docs/proposals/Dr.Akhtar_Analysis.md) · [Initial proposal](../docs/proposals/Qwiklog_Initial_Proposal.pdf)
 
 ## Scope and completion evidence
 

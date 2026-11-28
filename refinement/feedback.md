@@ -2,7 +2,7 @@
 
 25 November 2026
 
-The revised proposal makes multilingual bookkeeping question answering the primary research contribution and uses voice and text transaction entry to support a complete kiryana workflow. The table follows the 20 recommendations in Dr. Akhtar’s original order. The original gaps refer to the initial proposal as assessed in that review. The final column defines evidence to collect during implementation and evaluation. All of that evidence is pending. [Supervisor feedback](../Dr.Akhtar_Analysis.md) · [Initial proposal](../Qwiklog_Initial_Proposal.pdf)
+The revised proposal makes multilingual bookkeeping question answering the primary research contribution and uses voice and text transaction entry to support a complete kiryana workflow. The table follows the 20 recommendations in Dr. Akhtar’s original order. The original gaps refer to the initial proposal as assessed in that review. The final column defines evidence to collect during implementation and evaluation. All of that evidence is pending. [Supervisor feedback](../docs/proposals/Dr.Akhtar_Analysis.md) · [Initial proposal](../docs/proposals/Qwiklog_Initial_Proposal.pdf)
 
 | ID and recommendation | Original gap | Proposed revision | Acceptance evidence to collect |
 | --- | --- | --- | --- |

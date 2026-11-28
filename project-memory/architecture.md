@@ -1,6 +1,6 @@
 # Architecture and AI components
 
-The router chooses a typed tool. On the record path, the owner approves what the tool will save. On the ask path, generated SQL passes through a guard and executes under the current shop’s permissions. Both paths use the same shop-specific vocabulary. Arithmetic, date boundaries, stock and credit belong to deterministic code. [§§4.1–4.4, pp. 3–4](../Qwiklog_Initial_Proposal.pdf#page=3)
+The router chooses a typed tool. On the record path, the owner approves what the tool will save. On the ask path, generated SQL passes through a guard and executes under the current shop’s permissions. Both paths use the same shop-specific vocabulary. Arithmetic, date boundaries, stock and credit belong to deterministic code. [§§4.1–4.4, pp. 3–4](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=3)
 
 ## Five layers in Figure 1
 
@@ -12,7 +12,7 @@ The router chooses a typed tool. On the record path, the owner approves what the
 | 4. Deterministic core | Validate structured inputs, retry or fall back, resolve units and dates, apply price × quantity and business rules, perform confirmed writes, guard SQL, and expose fixed analytics views. |
 | 5. Data | PostgreSQL business tables include shops, products, customers, suppliers, transactions, items and stock movements, with JSONB custom fields. SQL views derive udhaar balances, profit and stock. PostgreSQL with pgvector also holds the shop graph, embeddings, solved-example bank and audit records. |
 
-The proposal calls for Docker containers, with the dashboard on Vercel and the backend and database on a cloud host. Langfuse traces measure per-call latency and cost. [§§5–6, p. 4](../Qwiklog_Initial_Proposal.pdf#page=4) · [Figure 1, p. 5](../Qwiklog_Initial_Proposal.pdf#page=5)
+The proposal calls for Docker containers, with the dashboard on Vercel and the backend and database on a cloud host. Langfuse traces measure per-call latency and cost. [§§5–6, p. 4](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=4) · [Figure 1, p. 5](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=5)
 
 ## Record path
 
@@ -21,7 +21,7 @@ The proposal calls for Docker containers, with the dashboard on Vercel and the b
 3. Code applies match thresholds to accept a link, ask for clarification or propose a new product. It resolves units, computes monetary amounts and applies stock and credit rules.
 4. Show the proposed entry and any voice transcript. The owner may fix, clarify or confirm. On approval, a typed tool saves the entry in one database transaction. A confirmed new alias can be stored for later messages from this shop.
 
-[§§4.3–4.4, pp. 3–4](../Qwiklog_Initial_Proposal.pdf#page=3) · [Figure 2A, p. 6](../Qwiklog_Initial_Proposal.pdf#page=6)
+[§§4.3–4.4, pp. 3–4](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=3) · [Figure 2A, p. 6](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=6)
 
 ## Ask path
 
@@ -31,11 +31,11 @@ The proposal calls for Docker containers, with the dashboard on Vercel and the b
 4. The SQL guard parses each candidate, permits SELECT-only reads, enforces shop-scoped row-level security (RLS) and executes with a read-only role and a timeout. Treat shop values as data even when they contain instruction-like text.
 5. In the full R4 condition, G9 votes by **execution result**. Distinct SQL strings can support the same result. G10 checks whether it covers all parts of the question. G11 writes the Roman Urdu answer with evidence, and code checks every numeric claim against the result. The verifier can trigger a partial answer or abstention.
 
-The full pipeline describes the proposed product. For example, experimental condition R1 answers directly from row chunks. See the [condition definitions](research.md) before comparing methods. [§4.1, p. 3](../Qwiklog_Initial_Proposal.pdf#page=3) · [Table 7 and Figure 2B, p. 6](../Qwiklog_Initial_Proposal.pdf#page=6)
+The full pipeline describes the proposed product. For example, experimental condition R1 answers directly from row chunks. See the [condition definitions](research.md) before comparing methods. [§4.1, p. 3](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=3) · [Table 7 and Figure 2B, p. 6](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=6)
 
 ## Component lookup
 
-The proposal counts 12 components (G1–G12) spanning 11 of the assignment’s 13 technique categories. Tool and model names below retain their proposed or candidate status. [Table 4, pp. 2–3](../Qwiklog_Initial_Proposal.pdf#page=2)
+The proposal counts 12 components (G1–G12) spanning 11 of the assignment’s 13 technique categories. Tool and model names below retain their proposed or candidate status. [Table 4, pp. 2–3](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=2)
 
 | ID | Component | Technique and role |
 | --- | --- | --- |
@@ -54,4 +54,4 @@ The proposal counts 12 components (G1–G12) spanning 11 of the assignment’s 1
 
 ## Privacy and audit
 
-The proposal specifies synthetic business data for experiments, consent for team voice recordings, and isolation of each shop’s rows through PostgreSQL RLS. It excludes real customer data from the public repository. The audit trail covers messages, extractions, queries and decisions. Owner confirmation gates business writes, and sending a customer reminder requires explicit approval. [Table 6 and §5, p. 4](../Qwiklog_Initial_Proposal.pdf#page=4) · [§8, p. 7](../Qwiklog_Initial_Proposal.pdf#page=7)
+The proposal specifies synthetic business data for experiments, consent for team voice recordings, and isolation of each shop’s rows through PostgreSQL RLS. It excludes real customer data from the public repository. The audit trail covers messages, extractions, queries and decisions. Owner confirmation gates business writes, and sending a customer reminder requires explicit approval. [Table 6 and §5, p. 4](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=4) · [§8, p. 7](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=7)

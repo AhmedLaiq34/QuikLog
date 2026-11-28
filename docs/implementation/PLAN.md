@@ -1,6 +1,6 @@
 # Qwiklog initial implementation · 27 November 2026
 
-A shop owner should be able to review and post a purchase, sell part of the stock on credit, and reproduce the amount owed from the recorded sale. The first increment will make that workflow executable from a clean checkout. It also establishes the interfaces needed to compare three query conditions on the same synthetic data. The [refined proposal](../../Qwiklog_Refined_Proposal.md) and its annexes govern later releases.
+A shop owner should be able to review and post a purchase, sell part of the stock on credit, and reproduce the amount owed from the recorded sale. The first increment will make that workflow executable from a clean checkout. It also establishes the interfaces needed to compare three query conditions on the same synthetic data. The [refined proposal](../proposals/Qwiklog_Refined_Proposal.md) and its annexes govern later releases.
 
 ## Delivery sequence and ownership
 

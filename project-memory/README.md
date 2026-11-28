@@ -21,7 +21,7 @@ The main experiment asks whether linking informal Roman Urdu, Urdu-script and co
 | Course and track | AI-4009 Generative AI · R&D Product |
 | Supervisor | Dr. Akhtar Jamil |
 | Team | Haris Azhar (23I-2535), Syed Ashher Majid (23I-0007), Ahmed Laiq (23I-0657) |
-| Source | [Project Approval Request: Qwiklog](../Qwiklog_Initial_Proposal.pdf), eight pages |
+| Source | [Project Approval Request: Qwiklog](../docs/proposals/Qwiklog_Initial_Proposal.pdf), eight pages |
 
 ## Using this memory over time
 

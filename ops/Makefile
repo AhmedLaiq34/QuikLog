@@ -1,0 +1,39 @@
+# Run targets with "make -C ops <target>" from the repository root.
+ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/..)
+UV ?= $(if $(wildcard $(ROOT)/.venv/bin/uv),$(ROOT)/.venv/bin/uv,uv)
+PY := .venv/bin/python
+# Use the checkout name for the Compose project and retain its existing volumes.
+COMPOSE := docker compose --project-directory . --env-file .env -f ops/compose.yaml
+
+.PHONY: setup local-db stop-local-db compose-db stop-compose-db init-db api web test shop-token
+setup:
+	cd "$(ROOT)" && python3 scripts/configure.py
+	cd "$(ROOT)" && UV_PROJECT_ENVIRONMENT="$(ROOT)/.venv" "$(UV)" sync --project services/api --locked
+	cd "$(ROOT)" && npm ci --prefix apps/web
+
+local-db:
+	@cd "$(ROOT)" && set -a && . ./.env && set +a && $(PY) scripts/local_postgres.py start
+
+stop-local-db:
+	@cd "$(ROOT)" && set -a && . ./.env && set +a && $(PY) scripts/local_postgres.py stop
+
+compose-db:
+	cd "$(ROOT)" && $(COMPOSE) up -d --wait db
+
+stop-compose-db:
+	cd "$(ROOT)" && $(COMPOSE) stop db
+
+init-db:
+	@cd "$(ROOT)" && set -a && . ./.env && set +a && for action in provision migrate seed; do $(PY) -m qwiklog.platform.manage $$action || exit 1; done
+
+api:
+	@cd "$(ROOT)" && set -a && . ./.env && set +a && unset POSTGRES_PASSWORD QWIKLOG_MIGRATOR_DSN QWIKLOG_DEMO_TOKEN && exec $(PY) -m uvicorn qwiklog.main:app --host 127.0.0.1 --port 8000
+
+web:
+	cd "$(ROOT)" && npm run dev --prefix apps/web -- --hostname 127.0.0.1
+
+test:
+	@cd "$(ROOT)" && set -a && . ./.env && set +a && $(PY) -m pytest --rootdir=. -c services/api/pyproject.toml tests
+
+shop-token:
+	@cd "$(ROOT)" && . ./.env && printf '%s\n' "$$QWIKLOG_DEMO_TOKEN"

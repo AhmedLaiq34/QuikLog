@@ -1,6 +1,6 @@
 # Qwiklog kiryana bookkeeping design
 
-Proposed implementation, 25 November 2026. A confirmed entry should explain three things to the owner independently. What changed hands? What remains on the shelf? Who still owes whom? One posting service records the answers together. The web form, voice confirmation card and messaging integration call the same service. The dashboard and question-answering system read its posted records. These are product design assumptions for a single-location, PKR kiryana prototype. [Supervisor feedback](../Dr.Akhtar_Analysis.md) · [Initial product scope](../project-memory/product.md)
+Proposed implementation, 25 November 2026. A confirmed entry should explain three things to the owner independently. What changed hands? What remains on the shelf? Who still owes whom? One posting service records the answers together. The web form, voice confirmation card and messaging integration call the same service. The dashboard and question-answering system read its posted records. These are product design assumptions for a single-location, PKR kiryana prototype. [Supervisor feedback](../docs/proposals/Dr.Akhtar_Analysis.md) · [Initial product scope](../project-memory/product.md)
 
 ## Records and ownership
 

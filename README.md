@@ -6,20 +6,20 @@ The ledger covers cash and credit purchases and sales, multi-line review, invoic
 
 ## Run the shop
 
-Use Python 3.12, uv, Node.js 22.13+ and npm. From the repository root:
+Use Python 3.12, uv, Node.js 22.13+ and npm. Run these commands from the repository root. Setup uses the API lockfile in `services/api/` and installs Python packages in the root `.venv/`.
 
 ```bash
-make setup
-make local-db       # Linux x86-64, downloads pinned PostgreSQL binaries on first use
-make init-db
-make api
+make -C ops setup
+make -C ops local-db       # Linux x86-64, downloads pinned PostgreSQL binaries on first use
+make -C ops init-db
+make -C ops api
 ```
 
-On other platforms, or to use Docker on Linux, run `docker compose up -d --wait db` in place of `make local-db`. Both options use port 55432 on loopback. For an existing PostgreSQL 16+ installation, configure a dedicated database and roles using the [database guide](db/README.md).
+On other platforms, or to use Docker on Linux, run `make -C ops compose-db` in place of `make -C ops local-db`. Both options use port 55432 on loopback. For an existing PostgreSQL 16+ installation, configure a dedicated database and roles using the [database guide](db/README.md).
 
-In a second terminal, run `make web`. Open [the shop dashboard](http://127.0.0.1:3000) and enter the token printed by `make shop-token` in your local terminal. The [local API reference](http://127.0.0.1:8000/docs) lists the routes. Credentials and database files stay outside Git.
+In a second terminal, run `make -C ops web`. Open [the shop dashboard](http://127.0.0.1:3000) and enter the token printed by `make -s -C ops shop-token` in your local terminal. The [local API reference](http://127.0.0.1:8000/docs) lists the routes. Credentials and database files stay outside Git.
 
-The seeded shop starts with PKR 1,000 cash, zero stock, one milk product, customer Aslam and supplier Noor. Re-running setup, migrations or the seed preserves posted entries. The native database stores its files under `.local/pgdata`. Use `make stop-local-db` and `make local-db` to stop and restart it. Compose stores data in its named volume and can be stopped with `docker compose stop db`.
+The seeded shop starts with PKR 1,000 cash, zero stock, one milk product, customer Aslam and supplier Noor. Re-running setup, migrations or the seed preserves posted entries. The native database stores its files under `.local/pgdata`. Use `make -C ops stop-local-db` and `make -C ops local-db` to stop and restart it. Compose stores data in its named volume and can be stopped with `make -C ops stop-compose-db`.
 
 ## Reconcile a purchase and a credit sale
 
@@ -40,7 +40,7 @@ For a supplier with an open credit purchase, choose their statement and enter th
 
 To reproduce the two-party example on a fresh shop, enter `Bought 10 bottles of milk from Noor at PKR 100 each on credit`, confirm the same credit sale to Aslam, receive PKR 100 from Aslam and pay Noor PKR 400. The ledger ends with PKR 700 cash, PKR 200 receivable and PKR 600 payable. The eight bottles still carry PKR 800 of inventory value.
 
-For an existing checkout, run `make init-db` and restart the API after updating the code. Migration 004 makes earlier credit sales and purchases available for settlement. Cash payments are entered through the structured statement form.
+For an existing checkout, run `make -C ops init-db` and restart the API after updating the code. Migration 004 makes earlier credit sales and purchases available for settlement. Cash payments are entered through the structured statement form.
 
 ## Model and voice settings
 
@@ -57,7 +57,7 @@ The setup is for local development with fictional shops. The shop token identifi
 ## Verification and research
 
 ```bash
-make test
+make -C ops test
 npm test --prefix apps/web
 npm run build --prefix apps/web
 .venv/bin/python -m research.pilot
@@ -71,11 +71,16 @@ The [browser retry check](apps/web/tests/payment-retry.smoke.mjs) exercises a lo
 
 | Path | Ownership |
 | --- | --- |
+| [ops](ops) | Local development commands and Docker Compose configuration |
+| [services/api](services/api) | Python project manifest, dependency lockfile and API package |
 | [apps/web](apps/web) | Dashboard, entry review, audio capture, receipt inspection and questions |
 | [services/api/qwiklog](services/api/qwiklog) | FastAPI routes and the platform, capture, ledger and research packages |
 | [db/migrations](db/migrations) | Ordered database schema, tenant policies, ledger constraints and reporting views |
 | [research](research) | Frozen development questions, synthetic fixtures, reference results and pilot runner |
 | [tests](tests) | Module tests and the public HTTP purchase-to-evidence workflow |
+| [docs/proposals](docs/proposals) | Initial and refined proposals, plus supervisor feedback |
+| [docs/course/assignment-3](docs/course/assignment-3) | Official assignment brief and evaluation rubric |
+| [docs/assessment](docs/assessment) | Milestone readiness guide and narrated project overview |
 | [docs/implementation](docs/implementation/PLAN.md) | Implementation plan, team ownership, acceptance criteria and later release work |
 
-The [refined proposal](Qwiklog_Refined_Proposal.md) defines the full product. Later milestones include returns, expenses, correction entries, natural-language settlement capture, Telegram linking and the held-out research study. The [master log](docs/implementation/LOG.md) links the team logs and records what has been verified.
+The [refined proposal](docs/proposals/Qwiklog_Refined_Proposal.md) defines the full product. Later milestones include returns, expenses, correction entries, natural-language settlement capture, Telegram linking and the held-out research study. The [master log](docs/implementation/LOG.md) links the team logs and records what has been verified.

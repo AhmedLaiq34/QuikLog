@@ -1,6 +1,6 @@
 # How to run a Qwiklog proposal refinement
 
-Use this workflow when the team requests a proposal revision. The lead owns the integrated proposal and decisions. The logger owns the [decision log](REFINEMENT_LOG.md). The original [approval request](../Qwiklog_Initial_Proposal.pdf) and [supervisor feedback](../Dr.Akhtar_Analysis.md) identify the starting position. New feedback should enter a later run with its source and date.
+Use this workflow when the team requests a proposal revision. The lead owns the integrated proposal and decisions. The logger owns the [decision log](REFINEMENT_LOG.md). The original [approval request](../docs/proposals/Qwiklog_Initial_Proposal.pdf) and [supervisor feedback](../docs/proposals/Dr.Akhtar_Analysis.md) identify the starting position. New feedback should enter a later run with its source and date.
 
 1. **Establish the review basis.** Read the source and feedback together. Number comments in their original order. Identify which details the supervisor actually requested and which decisions the team must make. Give each specialist the source paths, scope, expected artifact and acceptance question below.
 2. **Commission independent designs.** Use a separate context per specialist. Each owns one document, may read the others, and returns its key decisions, uncertainties and dependencies to the lead. Where a claim about prior work matters, inspect the primary publication and link the particular comparison.

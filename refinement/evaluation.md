@@ -54,4 +54,4 @@ Use the same generator version, schema and business-rule documentation, referenc
 
 An optional Assignment 4 ablation replaces role- and aggregation-grain-aware traversal with ordinary shortest foreign-key paths. Keep the metadata, candidate values and every other component fixed. Running it once on the 32 fully answerable final Roman Urdu questions costs 32 additional generations. Declare the decision before opening the test set and report it as exploratory.
 
-The original plan called for around 300 underlying intents, model sweeps and multiple candidates. This smaller design reserves review time for independent semantic checks and financial consequences. The targets above describe future work. [Original evaluation](../project-memory/research.md) · [Supervisor feedback](../Dr.Akhtar_Analysis.md)
+The original plan called for around 300 underlying intents, model sweeps and multiple candidates. This smaller design reserves review time for independent semantic checks and financial consequences. The targets above describe future work. [Original evaluation](../project-memory/research.md) · [Supervisor feedback](../docs/proposals/Dr.Akhtar_Analysis.md)
