@@ -242,6 +242,8 @@ function Workspace({
 }) {
   const [data, setData] = useState(initial);
   const [view, setView] = useState<View>("overview");
+  const [returnToDraft, setReturnToDraft] = useState(false);
+  const [catalogueKind, setCatalogueKind] = useState<"product" | "party">("product");
   const [refreshError, setRefreshError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const refreshId = useRef(0);
@@ -268,6 +270,7 @@ function Workspace({
   const selected = pages.find((page) => page.id === view)!;
   const mainHeading = useRef<HTMLHeadingElement>(null);
   function navigate(target: View) {
+    if (target !== "catalogue") setReturnToDraft(false);
     setView(target);
     window.scrollTo({ top: 0 });
     requestAnimationFrame(() =>
@@ -350,11 +353,23 @@ function Workspace({
               active={view === "capture"}
               token={data.token}
               catalog={data.catalog}
+              onOpenCatalogue={() => {
+                setCatalogueKind("product");
+                setReturnToDraft(true);
+                navigate("catalogue");
+              }}
               onPosted={() => void refresh().catch(() => {})}
             />
           </div>
           <div hidden={view !== "catalogue"}>
+            {returnToDraft && (
+              <button type="button" className="btn secondary" onClick={() => navigate("capture")}>
+                Return to draft
+              </button>
+            )}
             <Catalogue
+              kind={catalogueKind}
+              setKind={setCatalogueKind}
               token={data.token}
               catalog={data.catalog}
               onChanged={refresh}

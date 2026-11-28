@@ -2,6 +2,8 @@
 
 import os
 
+from qwiklog import gateway
+from qwiklog import audio_gateway
 from qwiklog.errors import Problem
 
 from . import provider
@@ -16,12 +18,15 @@ def _resolve(mention: str | None, rows: list[dict], label: str, issues: list[str
     if not mention:
         return None
     matches = candidates(mention, rows, role=role)
+    gateway.audit("entry.lookup", tool=label, candidate_count=len(matches),
+                  entity_id=matches[0]["id"] if len(matches) == 1 else None)
     if len(matches) == 1:
         return matches[0]
     if matches:
-        issues.append(f"Several {label} records match “{mention}”. Choose one.")
+        choices = ", ".join(row["name"] for row in matches[:4])
+        issues.append(f"Several {label} records match “{mention}”. Choose the correct record ({choices}).")
     else:
-        issues.append(f"Choose the {label} for “{mention}” from this shop's catalogue.")
+        issues.append(f"Choose the {label} for “{mention}” or add a new record in this shop's catalogue.")
     return None
 
 
@@ -42,7 +47,10 @@ def _resolve_mentions(mentions: dict, catalog: dict) -> dict:
         if product and base_unit(line["unit"] or "") != base_unit(product["unit"]):
             issues.append(f"Line {position}: enter the quantity and unit price in {product['unit']}.")
             quantity = price = None
+        if not line["product"]:
+            issues.append(f"Line {position}: which product did you buy or sell? Select it or add it to the catalogue.")
         lines.append({
+            **({"quoted_unit": base_unit(line["unit"])} if not product and line["unit"] else {}),
             "product_id": str(product["id"]) if product else None,
             "quantity": quantity,
             "unit_price_paisa": price,
@@ -62,9 +70,9 @@ def extract(text: str, catalog: dict) -> dict:
     mode = os.getenv("QWIKLOG_CAPTURE_MODE", "offline")
     if mode == "offline":
         return extract_offline(text, catalog)
-    if mode == "openai":
+    if mode == "groq":
         return _resolve_mentions(provider.extract_mentions(text), catalog)
-    raise Problem(503, "Set QWIKLOG_CAPTURE_MODE to offline or openai.")
+    raise Problem(503, "Set QWIKLOG_CAPTURE_MODE to offline or groq.")
 
 
 def transcribe(audio_bytes: bytes, content_type: str) -> str:
@@ -78,12 +86,6 @@ def transcribe(audio_bytes: bytes, content_type: str) -> str:
     mime = aliases.get(mime, mime)
     if mime not in provider.AUDIO_SUFFIXES:
         raise Problem(415, "Choose a WebM, Ogg, MP4, MP3, WAV or FLAC audio recording.")
-    mode = os.getenv("QWIKLOG_TRANSCRIPTION_MODE", "disabled")
-    if mode == "disabled":
-        raise Problem(503, "Voice transcription is disabled for this installation. Type the entry instead.")
-    if mode != "openai":
-        raise Problem(503, "Set QWIKLOG_TRANSCRIPTION_MODE to disabled or openai.")
-    text = provider.transcribe_openai(audio_bytes, mime)
-    if len(text) > MAX_TEXT_LENGTH:
-        raise Problem(422, "The transcript is too long for one entry. Record a shorter clip.")
-    return text
+    if os.getenv("QWIKLOG_TRANSCRIPTION_MODE", "disabled") != "groq":
+        raise Problem(503, "Voice transcription is disabled. Type the entry or configure Groq speech.")
+    return audio_gateway.transcribe(audio_bytes, mime)

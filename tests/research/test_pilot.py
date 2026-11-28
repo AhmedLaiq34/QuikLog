@@ -81,7 +81,7 @@ def test_wrong_date_source_or_display_fails_even_if_value_matches():
 
 
 def test_model_mode_requires_config_before_starting(monkeypatch, tmp_path):
-    for key in ("QWIKLOG_QUERY_API_KEY", "QWIKLOG_QUERY_MODEL"):
+    for key in ("GROQ_API_KEY", "QWIKLOG_GROQ_FREE_PLAN_CONFIRMED"):
         monkeypatch.delenv(key, raising=False)
     path = tmp_path / "run.jsonl"
     with pytest.raises(SystemExit) as exc:

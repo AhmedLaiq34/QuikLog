@@ -42,17 +42,26 @@ To reproduce the two-party example on a fresh shop, enter `Bought 10 bottles of 
 
 For an existing checkout, run `make -C ops init-db` and restart the API after updating the code. Migration 004 makes earlier credit sales and purchases available for settlement. Cash payments are entered through the structured statement form.
 
-## Model and voice settings
+## Interactive workflows and model settings
 
-Add settings to the untracked `.env` and restart the API. The web client needs only the shop token.
+Local rules are the default. To enable Groq, use a key from a Groq **Free** organization, put it in the untracked root environment file as `GROQ_API_KEY`, set the following modes and restart the API. The confirmation flag records the operator’s account check. It cannot change the provider’s billing plan. The dashboard needs only its shop token.
 
-| Capability | Configuration |
-| --- | --- |
-| Structured extraction | Set `QWIKLOG_CAPTURE_MODE=openai` and `OPENAI_API_KEY`. The default model is `gpt-4o-mini`; override it with `QWIKLOG_CAPTURE_MODEL`. Extracted mentions are matched to local catalogue IDs and the owner reviews the result. |
-| Voice entry | Set `QWIKLOG_TRANSCRIPTION_MODE=openai` and `OPENAI_API_KEY`. The default transcription model is `whisper-1`; override it with `QWIKLOG_TRANSCRIPTION_MODEL`. Record or upload a consented clip, transcribe it, edit the text and create a draft. The receipt preserves the source transcript and reviewed wording. |
-| Model-generated questions | Set `QWIKLOG_QUERY_MODE=model`, `QWIKLOG_QUERY_MODEL` and `QWIKLOG_QUERY_API_KEY`. An optional `QWIKLOG_QUERY_BASE_URL` selects a compatible endpoint. Values and graph paths supplied to that endpoint depend on the selected arm. |
+```dotenv
+QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1
+QWIKLOG_CAPTURE_MODE=groq
+QWIKLOG_QUERY_MODE=groq
+QWIKLOG_GROQ_MODEL=openai/gpt-oss-20b
+```
 
-The setup is for local development with fictional shops. The shop token identifies the tenant and actor. PostgreSQL enforces tenant scope. A separate read-only account, a reporting registry, parameter binding, query limits and semantic checks constrain answers. Live providers receive the inputs needed for their enabled operation. The consented speech study and independent bilingual review remain outstanding.
+The entry model extracts facts from the supplied words. Python resolves catalogue records and preserves partial lines for human review. Ask Qwiklog interprets a question into a supported measure, then reads the figure and its receipts from PostgreSQL. Choosing an offered customer or product resumes the question without another model call. If the measure or time period is unclear, the shopkeeper can type a short reply. Each typed follow-up in Groq mode uses one call. Both options use a signed continuation that expires after 15 minutes. In Groq mode the UI retains the input when quota or the provider is unavailable.
+
+To enable speech, set `QWIKLOG_TRANSCRIPTION_MODE=groq` and restart the API. Recorded browser audio uses local FFmpeg to convert the clip to mono PCM before Groq transcription. A 16 kHz mono PCM WAV works directly. Keep clips within 10 MiB and two minutes. Audio budgets use `QWIKLOG_GROQ_AUDIO_RPM`, `QWIKLOG_GROQ_AUDIO_RPD`, `QWIKLOG_GROQ_AUDIO_ASH` and `QWIKLOG_GROQ_AUDIO_ASD`. Review the transcript before creating an entry.
+
+Every model call uses the local gateway. Set `QWIKLOG_GROQ_RPM`, `QWIKLOG_GROQ_RPD`, `QWIKLOG_GROQ_TPM`, and `QWIKLOG_GROQ_TPD` at or below the organization’s actual limits. All API and experiment workers share `QWIKLOG_GATEWAY_DB` (default `.local/groq-gateway.sqlite3`). API workers also share `QWIKLOG_CONTINUATION_KEY_FILE` (default `.local/continuation.key`). Keep these files private. SQLite stores model-call reservations, cooldowns and redacted audit events.
+
+Migration 005 gives each shop actor an owner or viewer role. Run `make -C ops init-db` then restart the API after upgrading. Existing actors retain owner rights. A viewer may inspect the shop’s books and ask questions. Drafting, adding catalogue records, and confirming payments or invoices require owner permission. Administrators manage these roles in `shop_actors`.
+
+Submitting only `question` selects the interactive workflow. An explicit `arm` selects the research experiment. See the [research guide](research/README.md) and the [illustrated design and implementation guide](docs/guides/groq-workflows.pdf).
 
 ## Verification and research
 

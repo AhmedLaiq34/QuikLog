@@ -95,21 +95,22 @@ def test_three_arms_share_base_and_exact_candidate_evidence():
     assert all(p["trace"]["usage"] is None and p["mode"] == "offline" for p in prepared)
 
 
-def test_mocked_generator_plain_can_bind_a_name(monkeypatch):
+def test_mocked_generator_plain_can_bind_a_name(monkeypatch, tmp_path):
     spec = balance_spec()
     candidate = query(spec, "term")
-    monkeypatch.setenv("QWIKLOG_QUERY_MODEL", "fixture-generator")
-    monkeypatch.setenv("QWIKLOG_QUERY_API_KEY", "unit-test-key")
+    monkeypatch.setenv("QWIKLOG_GATEWAY_DB", str(tmp_path / "budget.db"))
+    monkeypatch.setenv("QWIKLOG_GROQ_FREE_PLAN_CONFIRMED", "1")
+    monkeypatch.setenv("GROQ_API_KEY", "unit-test-key")
     calls = []
 
     def fake_post(url, *, headers, json, timeout):
         calls.append(json)
         return httpx.Response(200, request=httpx.Request("POST", url), json={
             "model": "fixture-generator-v1", "usage": {"prompt_tokens": 20, "completion_tokens": 10},
-            "choices": [{"message": {"content": __import__("json").dumps(candidate)}}],
+            "choices": [{"finish_reason":"stop", "message": {"content": __import__("json").dumps(candidate)}}],
         })
 
-    monkeypatch.setattr(generation.httpx, "post", fake_post)
+    monkeypatch.setattr(generation.gateway.httpx, "post", fake_post)
     prepared = prepare("Aslam Khan ka kitna udhaar baqi hai?", CATALOG,
                        datetime(2026, 11, 26, 20, tzinfo=timezone.utc), "plain", mode="model")
     assert len(calls) == 1
@@ -119,7 +120,7 @@ def test_mocked_generator_plain_can_bind_a_name(monkeypatch):
 
 
 def test_model_failure_stays_visible_and_executes_no_database_query(monkeypatch):
-    monkeypatch.delenv("QWIKLOG_QUERY_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.setenv("QWIKLOG_QUERY_MODE", "model")
     result = ask(None, "shop", "Doodh ka stock kitna hai?", CATALOG, "2026-11-27")
     assert result["status"] == "unsupported" and result["mode"] == "model"

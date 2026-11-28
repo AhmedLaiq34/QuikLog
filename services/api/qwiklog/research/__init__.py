@@ -149,7 +149,7 @@ def run_prepared(conn, shop_id, prepared):
 
 def ask(conn, shop_id, question, catalog, as_of, arm="graph"):
     mode = os.environ.get("QWIKLOG_QUERY_MODE", "offline")
-    prepared = prepare(question, catalog, as_of, arm, mode=mode)
+    prepared = prepare(question, catalog, as_of, arm, mode="model" if mode == "groq" else mode)
     response = run_prepared(conn, shop_id, prepared)
     response.pop("trace")
     return response

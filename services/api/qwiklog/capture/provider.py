@@ -1,16 +1,14 @@
-"""Server-side transports for explicitly selected OpenAI capture and transcription."""
+"""Extract source-grounded merchandise facts through the shared Groq gateway."""
 
-import os
 import re
+from decimal import Decimal
 from typing import Annotated, Generic, Literal, TypeVar
 
-import httpx
 from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from qwiklog.errors import Problem
 
 
-_BASE = "https://api.openai.com/v1"
 AUDIO_SUFFIXES = {
     "audio/webm": ".webm",
     "audio/ogg": ".ogg",
@@ -19,7 +17,6 @@ AUDIO_SUFFIXES = {
     "audio/wav": ".wav",
     "audio/flac": ".flac",
 }
-_TIMEOUT = httpx.Timeout(60, connect=5)
 T = TypeVar("T")
 
 
@@ -70,8 +67,9 @@ Only a sale or purchase may be proposed. Preserve the order of item mentions.
 Copy every product, party and unit as an exact substring of the input, in its original script.
 For each other known fact, supply its value and an exact source substring supporting it.
 Quantities are positive plain decimal strings. Amounts are exact whole paisa (100 per PKR).
-Use null when a fact is absent or unclear. Keep unresolved items as lines with null fields.
-Identify a price only when it is a price for one stated unit. Never convert packs, infer
+Use null when a fact is absent or unclear. Keep unresolved items as lines. Extract stated quantities and prices even when the product is missing.
+A container name alone is insufficient evidence of its contents.
+For a unit price, quote the phrase including its per-unit basis. An amount that could be the entire bill needs clarification. Never convert packs, infer
 a quantity of one, or invent a price. A digital payment cannot count as cash. Only explicit
 all-credit/no-cash wording supports zero cash. Missing payment stays null. For a cash sale
 without an amount, request the cash amount. Do not infer tender or price from a stated bill.
@@ -89,61 +87,15 @@ Example: "نمک خریدا، کچھ کم کر دیا"
 """
 
 
-def _post(path: str, **kwargs) -> dict:
-    key = os.getenv("OPENAI_API_KEY", "").strip()
-    if not key:
-        raise Problem(503, "OpenAI capture credentials are missing.")
-    try:
-        response = httpx.post(
-            _BASE + path, headers={"Authorization": f"Bearer {key}"}, timeout=_TIMEOUT, **kwargs
-        )
-    except httpx.TimeoutException:
-        raise Problem(504, "The capture provider timed out. Retry or use typed entry.") from None
-    except httpx.RequestError:
-        raise Problem(503, "The capture provider is unavailable.") from None
-    if response.status_code in (401, 403):
-        raise Problem(503, "The capture provider rejected its configured credentials.")
-    if response.status_code == 429:
-        raise Problem(503, "The capture provider is rate limited or out of quota.")
-    if response.status_code != 200:
-        raise Problem(502, "The capture provider could not process this request.")
-    try:
-        result = response.json()
-    except ValueError:
-        result = None
-    if not isinstance(result, dict):
-        raise Problem(502, "The capture provider returned an invalid response.")
-    return result
-
-
 def extract_mentions(text: str) -> dict:
-    """Extract source-grounded mentions. Shop-local resolution and review follow this step."""
-    result = _post(
-        "/chat/completions",
-        json={
-            "model": os.getenv("QWIKLOG_CAPTURE_MODEL") or "gpt-4o-mini",
-            "messages": [{"role": "system", "content": _PROMPT}, {"role": "user", "content": text}],
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "transaction_mentions",
-                    "strict": True,
-                    "schema": _Extraction.model_json_schema(),
-                },
-            },
-            "store": False,
-        },
-    )
+    """The provider sees the words and schema; catalogue IDs are resolved locally."""
+    from qwiklog import gateway
+
+    result = gateway.structured("entry", _PROMPT, text, _Extraction.model_json_schema())
     try:
-        choice = result["choices"][0]
-        message = choice["message"]
-        if message.get("refusal") or choice["finish_reason"] == "content_filter":
-            raise Problem(422, "The capture provider declined this entry. Rephrase it or use offline entry.")
-        if choice["finish_reason"] != "stop":
-            raise ValueError("Incomplete extraction")
-        extraction = _Extraction.model_validate_json(message["content"])
-    except (KeyError, TypeError, IndexError, AttributeError, ValueError):
-        raise Problem(502, "The capture provider returned an incomplete or invalid extraction.") from None
+        extraction = _Extraction.model_validate(result)
+    except ValueError:
+        raise Problem(502, "The capture model returned an invalid entry. Your words can be retried.") from None
 
     def verify(phrase: str | None) -> str | None:
         if phrase is not None and (not phrase.strip() or phrase not in text):
@@ -156,40 +108,41 @@ def extract_mentions(text: str) -> dict:
             return fact.value
         return None
 
+    def number(fact, scale):
+        observed = value(fact)
+        if observed is None:
+            return None
+        # If the evidence contains a single literal amount, check its magnitude.
+        # Spelled amounts and multi-number phrases are reviewed on the draft.
+        literals = re.findall(r"(?<![\w.,])[0-9]+(?:\.[0-9]+)?(?![\w.,])", fact.source)
+        if len(literals) == 1 and Decimal(literals[0]) * scale != Decimal(observed):
+            raise Problem(502, "The proposed number differs from its source words. Retry or enter it manually.")
+        return observed
+
+    def unit_price(line: _Line):
+        fact = line.unit_price_paisa
+        price = number(fact, 100)
+        if fact is None:
+            return None
+        basis = r"(?i)(?:\b(?:each|apiece|per|fi|har|rate|فی|ہر)\b|/)"
+        if not re.search(basis, fact.source):
+            extraction.issues.append("Was the quoted amount for each unit or the whole bill? Enter the confirmed unit price.")
+            return None
+        return price
+
     return {
         "kind": value(extraction.kind),
         "lines": [
             {
                 "product": verify(line.product),
-                "quantity": value(line.quantity),
+                "quantity": number(line.quantity, 1),
                 "unit": verify(line.unit),
-                "unit_price_paisa": value(line.unit_price_paisa),
+                "unit_price_paisa": unit_price(line),
             }
             for line in extraction.lines
         ],
         "party": verify(extraction.party),
-        "paid_paisa": value(extraction.paid_paisa),
-        "discount_paisa": value(extraction.discount_paisa) or 0,
+        "paid_paisa": number(extraction.paid_paisa, 100),
+        "discount_paisa": number(extraction.discount_paisa, 100) or 0,
         "issues": extraction.issues,
     }
-
-
-def transcribe_openai(data: bytes, mime: str) -> str:
-    """Transcribe one recording using a generated filename and the validated container type."""
-    suffix = AUDIO_SUFFIXES.get(mime)
-    if suffix is None:
-        raise Problem(415, "Unsupported audio format.")
-    result = _post(
-        "/audio/transcriptions",
-        files={"file": ("recording" + suffix, data, mime)},
-        data={
-            "model": os.getenv("QWIKLOG_TRANSCRIPTION_MODEL") or "whisper-1",
-            "response_format": "json",
-        },
-    )
-    transcript = result.get("text")
-    if not isinstance(transcript, str):
-        raise Problem(502, "The transcription provider returned an invalid transcript.")
-    if not transcript.strip():
-        raise Problem(422, "No speech was transcribed. Try another recording or type the entry.")
-    return transcript

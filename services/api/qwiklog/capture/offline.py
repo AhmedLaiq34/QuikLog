@@ -35,6 +35,14 @@ _COUNTED_UNITS = {"piece", "bottle", "packet", "case", "box", "bag"}
 _ENTRY_HELP = "Clarify the entry as one sale or purchase with a quantity and catalogue item."
 
 
+def _price_matches_unit(basis, unit):
+    if basis is None:
+        return False
+    if basis == "each":
+        return unit in _COUNTED_UNITS
+    return base_unit(re.sub(r"^(?:per|fi|فی) ", "", basis)) == unit
+
+
 def _product(phrase, products, issues):
     """Consider a full SKU name and an explicit unit before or after the SKU."""
     # Product names and units can both have several words. Inspect every token
@@ -93,7 +101,20 @@ def extract_offline(text: str, catalog: dict) -> dict:
     initial, _, rest = body.partition(" ")
     local = initial not in ("bought", "purchased", "sold")
     gave = False
+    # Roman Urdu can put the purchase verb before a trailing per-unit price.
+    # Match the complete clause to preserve uncertainty about extra qualifiers.
     if local:
+        priced = re.fullmatch(
+            rf"(.+?) (khareedi|khareeda|kharidi|kharida|bechi|becha|beche) "
+            rf"({_MONEY} (?:rupay|rupees))(?: (each|(?:fi|per) [^ ,]+))?(?: ki)?", body
+        )
+        if priced:
+            item_phrase, transaction_verb, amount, basis = priced.groups()
+            if basis:
+                item_phrase = f"{item_phrase} {amount} {basis}"
+            else:
+                issues.append(f"Was {amount} for one unit or the full bill? Enter the confirmed unit price.")
+            body = f"{item_phrase} {transaction_verb}"
         body, _, verb = body.rpartition(" ")
         gave = verb in _GAVE
         kind = "sale" if gave else next((k for k, verbs in _VERBS.items() if verb in verbs), None)
@@ -139,8 +160,20 @@ def extract_offline(text: str, catalog: dict) -> dict:
         issues.append("Specify a positive quantity.")
         return draft
     previous_issues = len(issues)
-    product = _product(phrase, catalog["products"], issues)
+    if base_unit(phrase) in _COUNTED_UNITS:
+        issues.append(f"Which product came in {phrase}? Choose it or add it to the catalogue.")
+        product = None
+    else:
+        product = _product(phrase, catalog["products"], issues)
     if product is None:
+        # Retain the quoted basis so choosing a SKU can recheck its unit.
+        words = phrase.split()
+        units = {base_unit(words[0]), base_unit(words[-1])} & _COUNTED_UNITS
+        if len(units) == 1:
+            quoted_unit = units.pop()
+            line.update(quantity=quantity, quoted_unit=quoted_unit)
+            if _price_matches_unit(basis, quoted_unit):
+                line["unit_price_paisa"] = price
         return draft
     line["product_id"] = str(product["id"])
     if len(issues) > previous_issues:
@@ -148,8 +181,7 @@ def extract_offline(text: str, catalog: dict) -> dict:
     line["quantity"] = quantity
     unit = base_unit(product["unit"])
     if basis is not None:
-        quoted_unit = re.sub(r"^(?:per|fi|فی) ", "", basis)
-        if (basis == "each" and unit in _COUNTED_UNITS) or base_unit(quoted_unit) == unit:
+        if _price_matches_unit(basis, unit):
             line["unit_price_paisa"] = price
         else:
             issues.append("Specify the price per catalogue base unit.")

@@ -326,3 +326,14 @@ def test_receipt_traces_original_words_and_discount_and_is_shop_scoped(shop, new
             with pytest.raises(Problem) as error:
                 receipt_detail(conn, shop_id, missing)
             assert error.value.status == 404
+
+
+def test_mismatched_quoted_unit_blocks_invoice_until_review(shop):
+    # A milk bottle record cannot receive a case price simply by selecting it.
+    item = dict(line(shop.product_id, 2, 50000), quoted_unit="case")
+    payload = invoice("purchase", [item], 0, party=shop.supplier_id)
+    review = draft(shop, payload)
+    assert any("spoken unit is case" in issue for issue in review["issues"])
+    with pytest.raises(Problem):
+        approve(shop, review)
+    assert quantity(balances(shop), shop.product_id) == 0

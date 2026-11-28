@@ -261,15 +261,18 @@ function CataloguePanel({
 }
 
 export function Catalogue({
+  kind,
+  setKind,
   token,
   catalog,
   onChanged,
 }: {
+  kind: CatalogueKind;
+  setKind: (kind: CatalogueKind) => void;
   token: string;
   catalog: Catalog;
   onChanged: () => Promise<void>;
 }) {
-  const [kind, setKind] = useState<CatalogueKind>("product");
   return (
     <div className="stack">
       <div
@@ -772,30 +775,47 @@ function periodLabel(start?: string | null, end?: string | null) {
 
 export function Questions({ token }: { token: string }) {
   const [question, setQuestion] = useState("");
+  const [reply, setReply] = useState("");
   const [result, setResult] = useState<{
     question: string;
     data: AskResult;
+    clarification?: string;
   } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function ask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const submitted = question.trim();
-    if (busy || !submitted) return;
-    setBusy(true);
+  const pending = useRef(false);
+  function editQuestion(words: string) {
+    setQuestion(words);
+    setReply("");
     setError("");
     setResult(null);
+  }
+
+  async function ask(
+    submitted: string,
+    followup?: { selection?: string; reply?: string; continuation?: string },
+  ) {
+    if (pending.current || !submitted) return;
+    pending.current = true;
+    setBusy(true);
+    setError("");
+    if (!followup) setResult(null);
     try {
       const data = await api<AskResult>(
         token,
         "/api/ask",
-        sendJson("POST", { question: submitted }),
+        sendJson("POST", { question: submitted, ...followup }),
       );
-      setResult({ question: submitted, data });
+      const clarification = followup?.reply || result?.data.choices?.find(
+        (choice) => choice.id === followup?.selection,
+      )?.name;
+      setReply("");
+      setResult({ question: submitted, data, clarification });
     } catch (askError) {
       setError(errorMessage(askError));
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   }
@@ -807,15 +827,19 @@ export function Questions({ token }: { token: string }) {
           <h2 className="section-title">Ask about your books</h2>
           <MessageCircleQuestion size={22} aria-hidden="true" />
         </div>
-        <form className="stack" onSubmit={ask}>
+        <form className="stack" onSubmit={(event) => {
+          event.preventDefault();
+          void ask(question.trim());
+        }}>
           <label className="field">
             Your question
             <textarea
               rows={3}
+              dir="auto"
               value={question}
               disabled={busy}
               placeholder="Ask about stock, item sales or a customer’s balance…"
-              onChange={(event) => setQuestion(event.target.value)}
+              onChange={(event) => editQuestion(event.target.value)}
               required
             />
           </label>
@@ -830,7 +854,7 @@ export function Questions({ token }: { token: string }) {
                 type="button"
                 key={example}
                 disabled={busy}
-                onClick={() => setQuestion(example)}
+                onClick={() => editQuestion(example)}
               >
                 {example}
               </button>
@@ -863,14 +887,69 @@ export function Questions({ token }: { token: string }) {
               <ListChecks size={22} aria-hidden="true" />
             )}
           </div>
-          <p className="eyebrow">{result.question}</p>
+          <p className="eyebrow" dir="auto">{result.question}</p>
+          {result.clarification && (
+            <p dir="auto">Your clarification: {result.clarification}</p>
+          )}
           <p dir="auto">{result.data.answer}</p>
+          {result.data.status === "clarify" && !!result.data.choices?.length && (
+            <div className="toolbar" role="group" aria-label="Clarification choices">
+              {result.data.choices.map((choice) => (
+                <button
+                  className="btn secondary"
+                  type="button"
+                  key={choice.id}
+                  disabled={busy}
+                  onClick={() => void ask(result.question, {
+                    selection: choice.id,
+                    continuation: result.data.continuation,
+                  })}
+                >
+                  {choice.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {result.data.status === "clarify" && result.data.continuation && result.data.followup_prompt && (
+            <form className="stack" onSubmit={(event) => {
+              event.preventDefault();
+              const words = reply.trim();
+              if (!words) return;
+              const choice = result.data.choices?.find((item) => item.name === words);
+              void ask(result.question, {
+                ...(choice ? { selection: choice.id } : { reply: words }),
+                continuation: result.data.continuation,
+              });
+            }}>
+              <label className="field">
+                {result.data.followup_prompt === result.data.answer
+                  ? "Your clarification"
+                  : result.data.followup_prompt}
+                <input
+                  value={reply}
+                  dir="auto"
+                  aria-label="Your clarification"
+                  maxLength={240}
+                  disabled={busy}
+                  required
+                  onChange={(event) => setReply(event.target.value)}
+                />
+              </label>
+              <div>
+                <button type="submit" className="btn secondary" disabled={busy || !reply.trim()}>
+                  Send clarification
+                </button>
+              </div>
+            </form>
+          )}
           <div className="toolbar">
             {result.data.mode && (
               <span className="badge">
                 {result.data.mode === "offline"
                   ? "Offline · deterministic"
-                  : "Model generation"}
+                  : result.data.mode === "groq"
+                    ? "Groq · interpreted question"
+                    : "Model generation"}
               </span>
             )}
             {result.data.as_of && (

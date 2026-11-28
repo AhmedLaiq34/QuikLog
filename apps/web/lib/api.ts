@@ -2,6 +2,7 @@ export interface Product {
   id: string;
   name: string;
   unit: string;
+  base_unit?: string;
   sale_price_paisa: number;
   aliases: string[];
 }
@@ -16,6 +17,7 @@ export interface Catalog {
   parties: Party[];
 }
 export interface Line {
+  quoted_unit?: string;
   product_id: string | null;
   quantity: string | null;
   unit_price_paisa: number | null;
@@ -107,7 +109,10 @@ export interface AskResult {
   answer: string;
   evidence: string[];
   evidence_truncated?: boolean;
-  mode?: "offline" | "model";
+  mode?: "offline" | "model" | "groq";
+  continuation?: string;
+  followup_prompt?: string;
+  choices?: { id: string; name: string }[];
   arm?: string;
   as_of?: string;
   start?: string | null;

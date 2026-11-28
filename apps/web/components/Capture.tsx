@@ -30,9 +30,10 @@ interface Props {
   token: string;
   catalog: Catalog;
   onPosted: () => void;
+  onOpenCatalogue: () => void;
 }
 
-type EditableLine = { product: string; quantity: string; price: string };
+type EditableLine = { product: string; quantity: string; price: string; quotedUnit?: string };
 type EditableFields = {
   kind: Payload["kind"];
   party: string;
@@ -51,6 +52,7 @@ function toFields(payload: Payload): EditableFields {
       product: line.product_id ?? "",
       quantity: line.quantity ?? "",
       price: toPkr(line.unit_price_paisa),
+      quotedUnit: line.quoted_unit,
     })),
   };
 }
@@ -104,6 +106,7 @@ function Review({
   token,
   catalog,
   onPosted,
+  onOpenCatalogue,
   initial,
   transcript,
   onNew,
@@ -151,6 +154,24 @@ function Review({
     });
   }
 
+  function chooseProduct(index: number, id: string) {
+    const next = catalog.products.find((p) => p.id === id);
+    const line = fields.lines[index];
+    const previous = catalog.products.find((p) => p.id === line.product);
+    const basis = line.quotedUnit || previous?.base_unit || previous?.unit;
+    const unit = next?.base_unit || next?.unit;
+    if (unit && basis && unit.trim().toLowerCase() !== basis.trim().toLowerCase()) {
+      editLine(index, { product: id, quantity: "", price: "", quotedUnit: undefined });
+      setInfo(`This item is stocked by ${next?.unit}. Enter its quantity and price in that unit.`);
+      return;
+    }
+    if (!next && previous && !line.quotedUnit) {
+      editLine(index, { product: "", quantity: "", price: "" });
+      return;
+    }
+    editLine(index, { product: id });
+  }
+
   async function save() {
     if (lock.current || !dirty) return;
     lock.current = true;
@@ -170,6 +191,7 @@ function Review({
         discount_paisa: discount,
         issues: issues.filter((issue) => !resolved.includes(issue)),
         lines: fields.lines.map((line, i) => ({
+          quoted_unit: line.quotedUnit,
           product_id: line.product || null,
           quantity: line.quantity.trim() || null,
           unit_price_paisa: readPkr(
@@ -360,6 +382,7 @@ function Review({
       <div className="capture-lines stack">
         {fields.lines.map((line, i) => {
           const product = catalog.products.find((p) => p.id === line.product);
+          const unit = product?.unit || line.quotedUnit;
           return (
             <fieldset className="capture-line" key={i} disabled={!!busy}>
               <legend>Item {i + 1}</legend>
@@ -368,19 +391,19 @@ function Review({
                 <select
                   aria-label="Product"
                   value={line.product}
-                  onChange={(e) => editLine(i, { product: e.target.value })}
+                  onChange={(e) => chooseProduct(i, e.target.value)}
                 >
                   <option value="">Choose a product</option>
                   {catalog.products.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name}
+                      {p.name} ({p.unit})
                     </option>
                   ))}
                 </select>
               </label>
               <div className="fields">
                 <label className="field">
-                  Quantity{product && ` (${product.unit})`}
+                  Quantity{unit && ` (${unit})`}
                   <input
                     inputMode="decimal"
                     value={line.quantity}
@@ -388,7 +411,7 @@ function Review({
                   />
                 </label>
                 <label className="field">
-                  Unit price (PKR)
+                  Unit price (PKR){unit && ` per ${unit}`}
                   <input
                     inputMode="decimal"
                     value={line.price}
@@ -415,7 +438,12 @@ function Review({
             </fieldset>
           );
         })}
-        <div>
+        <div className="toolbar">
+          {fields.lines.some((line) => !line.product) && (
+            <button type="button" className="btn secondary" disabled={!!busy} onClick={onOpenCatalogue}>
+              Add a missing product to catalogue
+            </button>
+          )}
           <button
             className="btn secondary"
             disabled={!!busy || fields.lines.length >= 100}
@@ -550,6 +578,7 @@ export default function Capture({
   token,
   catalog,
   onPosted,
+  onOpenCatalogue,
   active = true,
 }: Props & { active?: boolean }) {
   const [mode, setMode] = useState<"text" | "audio">("text");
@@ -603,6 +632,7 @@ export default function Capture({
         token={token}
         catalog={catalog}
         onPosted={onPosted}
+        onOpenCatalogue={onOpenCatalogue}
         initial={draft}
         transcript={mode === "audio" ? transcript : ""}
         onNew={newEntry}

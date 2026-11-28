@@ -76,3 +76,9 @@ Each logger opened a record under its lead. These records identify individual as
 ### Proposal work outstanding after the first increment
 
 The next accounting increment covers allocations, receipts and settlements, original-cost returns, expenses, stock counts and reversals. The evaluation still needs consented recordings, independent bilingual review, and a frozen held-out study. Expanded channel support and deployment checks have their own acceptance criteria. [Follow-on work and dependencies](PLAN.md#path-to-the-complete-proposal)
+
+### Groq workflow implementation, 28 November 2026
+
+- New Entry keeps a supplier, quantity, quoted unit and unit price while the shopkeeper identifies a missing product and supplies the payment. Ask supports four reports, signed name choices and short clarification replies. PostgreSQL supplies the answers and receipt IDs.
+- The default remains offline. A Groq Free organization can enable text interpretation and optional speech. Model requests share a single-host quota store. PostgreSQL enforces shop isolation and owner or viewer permissions. The research harness keeps its three retrieval conditions separate from the product path.
+- HTTP tests against disposable PostgreSQL shops reproduced Noor’s partial purchase and Aslam’s PKR 200 balance with both receipts, including a simulated provider failure. Browser verification used synthetic API responses. The offline pilot matched all 144 development attempts on both fixtures. Live multilingual quality and account-specific limits await a verified free-plan key. [Workflow guide](../guides/groq-workflows.pdf) · [HTTP workflow tests](../../tests/system/test_product_workflows.py)

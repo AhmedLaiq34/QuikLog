@@ -1,9 +1,8 @@
 """Freeze the three generator conditions. Evaluation golds are never imported here."""
 
 import json
-import os
-
-import httpx
+from .. import gateway
+from ..errors import Problem
 
 from .registry import METRICS, REGISTRY_VERSION
 
@@ -60,45 +59,22 @@ class GenerationError(ValueError):
 
 
 def model_settings():
-    model = os.environ.get("QWIKLOG_QUERY_MODEL", "").strip()
-    key = os.environ.get("QWIKLOG_QUERY_API_KEY", "").strip()
-    if not model or not key:
-        raise GenerationError("Model mode requires QWIKLOG_QUERY_MODEL and QWIKLOG_QUERY_API_KEY.")
-    url = os.environ.get("QWIKLOG_QUERY_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    return model, key, url
+    try:
+        return gateway.model_settings()
+    except Problem as exc:
+        raise GenerationError(exc.message) from exc
 
 
 def generate(prompt, trace):
-    model, key, base_url = model_settings()
-    trace["model"] = model
     if len(prompt) + len(INSTRUCTIONS) > PROMPT_CHAR_LIMIT:
         raise GenerationError("This condition exceeded the frozen prompt character budget.")
-    data = {
-        "model": model, "temperature": 0, "max_tokens": OUTPUT_TOKENS,
-        "response_format": {"type": "json_object"},
-        "messages": [{"role": "system", "content": INSTRUCTIONS}, {"role": "user", "content": prompt}],
-    }
     try:
-        response = httpx.post(
-            f"{base_url}/chat/completions", headers={"Authorization": f"Bearer {key}"},
-            json=data, timeout=30.0,
+        candidate, metadata = gateway.completion(
+            "research", INSTRUCTIONS, prompt, {"type": "json_object"}, OUTPUT_TOKENS
         )
-        response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        raise GenerationError(f"Generator returned HTTP {exc.response.status_code}.") from exc
-    except httpx.RequestError as exc:
-        raise GenerationError("Generator connection failed.") from exc
-    try:
-        body = response.json()
-        trace["usage"] = body.get("usage")
-        trace["provider_model"] = body.get("model")
-        raw = body["choices"][0]["message"]["content"]
-        if not isinstance(raw, str) or len(raw) > 8192:
-            raise ValueError()
-        trace["raw_output"] = raw
-        candidate = json.loads(raw)
-        if not isinstance(candidate, dict) or candidate.get("action") not in {"query", "partial", "clarify", "unsupported"}:
-            raise ValueError()
-        return candidate
-    except (AttributeError, ValueError, KeyError, IndexError, TypeError) as exc:
-        raise GenerationError("Generator returned an invalid candidate.") from exc
+    except Problem as exc:
+        raise GenerationError(exc.message) from exc
+    trace.update(metadata)
+    if candidate.get("action") not in {"query", "partial", "clarify", "unsupported"}:
+        raise GenerationError("Generator returned an invalid candidate.")
+    return candidate

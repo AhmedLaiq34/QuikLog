@@ -1,5 +1,7 @@
 """HTTP entry points for a shop's catalogue, draft review, posting and reporting."""
+from contextlib import contextmanager
 from datetime import datetime
+import os
 from typing import Annotated
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -9,7 +11,8 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import capture, ledger, research
+from . import capture, continuation, gateway, ledger, research
+from .research import product
 from .api_models import (
     ConfirmInput, DraftInput, EditInput, PartyInput, PartyStatement, ProductInput,
     QuestionInput, SettlementEdit, SettlementInput, SettlementPreview,
@@ -63,6 +66,8 @@ async def invalid_request(_, exc: RequestValidationError):
 @app.exception_handler(Problem)
 async def domain_failure(_, exc: Problem):
     headers = {"WWW-Authenticate": "Bearer"} if exc.status == 401 else None
+    if getattr(exc, "retry_after", None):
+        headers = {"Retry-After": str(exc.retry_after)}
     return JSONResponse({"detail": exc.message}, status_code=exc.status, headers=headers)
 
 
@@ -81,6 +86,17 @@ def bearer(authorization: Annotated[str | None, Header()] = None) -> str:
 Token = Annotated[str, Depends(bearer)]
 
 
+@contextmanager
+def operation(role, shop, actor):
+    with gateway.trace(shop, actor):
+        gateway.audit("workflow.start", role=role)
+        try:
+            yield
+        except Problem as exc:
+            gateway.audit("workflow.failed", role=role, http_status=exc.status)
+            raise
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
@@ -94,31 +110,31 @@ def catalog(token: Token):
 
 @app.post("/api/products", status_code=201)
 def add_product(body: ProductInput, token: Token):
-    with session(token) as (conn, shop, _):
+    with session(token, capability="catalogue.write") as (conn, shop, _):
         return catalogue.add_product(conn, shop, body.model_dump())
 
 
 @app.post("/api/parties", status_code=201)
 def add_party(body: PartyInput, token: Token):
-    with session(token) as (conn, shop, _):
+    with session(token, capability="catalogue.write") as (conn, shop, _):
         return catalogue.add_party(conn, shop, body.model_dump())
 
 
 @app.get("/api/parties/{party_id}/statement", response_model=PartyStatement)
 def party_statement(party_id: UUID, token: Token):
-    with session(token) as (conn, shop, _):
+    with session(token, capability="shop.read") as (conn, shop, _):
         return ledger.party_statement(conn, shop, str(party_id))
 
 
 @app.post("/api/settlements", status_code=201, response_model=SettlementPreview)
 def create_settlement(body: SettlementInput, token: Token):
-    with session(token) as (conn, shop, actor):
+    with session(token, capability="entry.draft") as (conn, shop, actor):
         return ledger.create_settlement(conn, shop, actor, body.model_dump(mode="json"))
 
 
 @app.put("/api/settlements/{draft_id}", response_model=SettlementPreview)
 def edit_settlement(draft_id: UUID, body: SettlementEdit, token: Token):
-    with session(token) as (conn, shop, actor):
+    with session(token, capability="entry.draft") as (conn, shop, actor):
         return ledger.edit_settlement(
             conn, shop, actor, str(draft_id), body.version, body.model_dump(mode="json", exclude={"version"})
         )
@@ -126,49 +142,88 @@ def edit_settlement(draft_id: UUID, body: SettlementEdit, token: Token):
 
 @app.post("/api/transcribe")
 def transcribe(token: Token, audio: Annotated[UploadFile, File()]):
-    with session(token, readonly=True):
+    with session(token, readonly=True, capability="entry.draft") as (_, shop, actor):
         pass
     data = audio.file.read(MAX_AUDIO + 1)
     if len(data) > MAX_AUDIO:
         raise Problem(413, "Audio must be 10 MiB or smaller.")
-    return {"text": capture.transcribe(data, audio.content_type or "")}
+    with operation("transcription", shop, actor):
+        return {"text": capture.transcribe(data, audio.content_type or "")}
 
 
 @app.post("/api/drafts", status_code=201)
 def create_draft(body: DraftInput, token: Token):
-    with session(token, readonly=True) as (conn, shop, _):
+    with session(token, readonly=True, capability="entry.draft") as (conn, shop, actor):
         inventory = catalogue.catalog(conn, shop)
-    payload = capture.extract(body.text, inventory)
-    with session(token) as (conn, shop, actor):
-        return ledger.create_draft(conn, shop, actor, body.text, payload, original_transcript=body.original_transcript)
+    with operation("entry", shop, actor):
+        payload = capture.extract(body.text, inventory)
+        with session(token, capability="entry.draft") as (conn, shop, actor):
+            draft = ledger.create_draft(conn, shop, actor, body.text, payload, original_transcript=body.original_transcript)
+            gateway.audit("entry.review", draft_id=draft["id"], revision=draft["version"], count=len(draft["issues"]))
+        return draft
 
 
 @app.put("/api/drafts/{draft_id}")
 def edit_draft(draft_id: UUID, body: EditInput, token: Token):
-    with session(token) as (conn, shop, actor):
-        return ledger.edit_draft(conn, shop, actor, str(draft_id), body.version, body.payload)
+    with session(token, capability="entry.draft") as (conn, shop, actor):
+        with operation("entry_edit", shop, actor):
+            revised = ledger.edit_draft(conn, shop, actor, str(draft_id), body.version, body.payload)
+            gateway.audit("entry.revision", draft_id=str(draft_id), revision=revised["version"], count=len(revised["issues"]))
+            return revised
 
 
 @app.post("/api/drafts/{draft_id}/confirm")
 def confirm(draft_id: UUID, body: ConfirmInput, token: Token):
-    with session(token) as (conn, shop, actor):
-        return ledger.confirm(conn, shop, actor, str(draft_id), body.version, body.key)
+    with session(token, capability="ledger.post") as (conn, shop, actor):
+        with operation("approval", shop, actor):
+            receipt = ledger.confirm(conn, shop, actor, str(draft_id), body.version, body.key)
+            gateway.audit("approval.validated", event_id=receipt["event_id"], draft_id=str(draft_id), revision=body.version)
+            return receipt
 
 
 @app.get("/api/events/{event_id}")
 def event_detail(event_id: UUID, token: Token):
-    with session(token) as (conn, shop, _):
+    with session(token, capability="shop.read") as (conn, shop, _):
         return ledger.receipt_detail(conn, shop, str(event_id))
 
 
 @app.get("/api/summary")
 def get_summary(token: Token):
-    with session(token) as (conn, shop, _):
+    with session(token, capability="shop.read") as (conn, shop, _):
         return ledger.summary(conn, shop)
 
 
 @app.post("/api/ask")
 def ask(body: QuestionInput, token: Token):
     as_of = datetime.now(SHOP_ZONE).date()
-    with session(token, readonly=True) as (conn, shop, _):
-        return research.ask(conn, shop, body.question, catalogue.catalog(conn, shop), as_of, arm=body.arm)
+    with session(token, readonly=True) as (conn, shop, actor):
+        inventory = catalogue.catalog(conn, shop)
+        if body.arm:
+            with operation("research", shop, actor):
+                return research.ask(conn, shop, body.question, inventory, as_of, arm=body.arm)
+
+    mode = os.getenv("QWIKLOG_QUERY_MODE", "offline")
+    if mode == "model":
+        mode = "groq"
+    selected = str(body.selection) if body.selection else None
+    with operation("question", shop, actor):
+        if body.continuation:
+            state = continuation.read(body.continuation, shop, actor, body.question, as_of, mode, selected)
+            if body.reply:
+                prepared = product.reply_product(body.question, inventory, as_of, state, body.reply, mode=mode)
+            else:
+                prepared = product.resume_product(body.question, inventory, as_of, state, selected, mode=mode)
+        else:
+            prepared = product.prepare_product(body.question, inventory, as_of, mode=mode, selection=selected)
+        with session(token, readonly=True) as (conn, shop, actor):
+            answer = research.run_prepared(conn, shop, prepared)
+        answer.pop("trace", None)
+        choices = prepared.get("choices", [])
+        if choices or prepared.get("followup_prompt"):
+            answer["choices"] = choices
+            if prepared.get("followup_prompt"):
+                answer["followup_prompt"] = prepared["followup_prompt"]
+            answer["continuation"] = continuation.issue(shop, actor, body.question, as_of, mode, prepared)
+        gateway.audit("question.result", status=answer["status"], mode=mode, metric=prepared["spec"].get("metric"),
+                      entity_id=answer.get("entity_id"), evidence_ids=answer["evidence"], candidate_count=len(choices))
+        return answer

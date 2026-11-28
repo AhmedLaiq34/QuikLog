@@ -5,12 +5,13 @@ from decimal import Decimal
 from fractions import Fraction
 from uuid import UUID
 
+from qwiklog.capture.vocab import base_unit
 from qwiklog.errors import Problem
 
 MAX_PAISA = 2**63 - 1
 QUANTITY = re.compile(r"(?:[0-9]{1,12}(?:\.[0-9]{1,6})?|\.[0-9]{1,6})")
 FIELDS = {"kind", "lines", "party_id", "paid_paisa", "discount_paisa", "issues"}
-LINE_FIELDS = {"product_id", "quantity", "unit_price_paisa"}
+LINE_FIELDS = {"product_id", "quantity", "unit_price_paisa", "quoted_unit"}
 
 
 def valid_id(value):
@@ -67,11 +68,11 @@ def inspect_payload(conn, shop_id, payload):
     if len(raw) > 100:
         raise Problem(422, "A draft can contain up to 100 product lines.")
     ids = {pid for line in raw if isinstance(line, dict) and (pid := valid_id(line.get("product_id")))}
-    products = set()
+    products = {}
     if ids:
         products = {
-            str(row["id"]) for row in conn.execute(
-                "SELECT id FROM products WHERE shop_id = %s AND id = ANY(%s::uuid[])",
+            str(row["id"]): row["unit"] for row in conn.execute(
+                "SELECT id, unit FROM products WHERE shop_id = %s AND id = ANY(%s::uuid[])",
                 (shop_id, sorted(ids)),
             ).fetchall()
         }
@@ -80,6 +81,11 @@ def inspect_payload(conn, shop_id, payload):
         if not isinstance(line, dict) or line.keys() - LINE_FIELDS:
             raise Problem(422, f"Line {n} must contain product, quantity and unit price fields.")
         product = valid_id(line.get("product_id"))
+        unit = line.get("quoted_unit")
+        if unit is not None and (not isinstance(unit, str) or not unit.strip() or len(unit) > 160):
+            raise Problem(422, f"Line {n}: the quoted unit must be short text.")
+        if unit and product in products and base_unit(products[product]) != base_unit(unit):
+            issues.append(f"Line {n}: the spoken unit is {unit}. Re-enter quantity and price in {products[product]}.")
         if product not in products:
             issues.append(f"Line {n}: choose a product from this shop.")
         value = line.get("quantity")
@@ -111,7 +117,8 @@ def inspect_payload(conn, shop_id, payload):
     paid = payload.get("paid_paisa")
     due = None
     if not _paisa(paid):
-        issues.append("Enter cash paid in whole paisa, or zero for a credit transaction.")
+        direction = "pay" if kind == "purchase" else "receive" if kind == "sale" else "exchange"
+        issues.append(f"How much cash did you {direction}? Enter zero if the whole amount is on credit.")
     elif total is not None:
         if paid > total:
             issues.append("Cash paid exceeds the discounted invoice amount.")

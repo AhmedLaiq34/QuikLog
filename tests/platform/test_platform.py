@@ -43,7 +43,7 @@ def test_catalog_round_trip_and_isolation(tenants):
     with session(first.token) as (conn, shop, _):
         product = add_product(conn, shop, RICE.copy())
         party = add_party(conn, shop, AISHA.copy())
-        assert product == {"id": product["id"], **RICE}
+        assert product == {"id": product["id"], **RICE, "base_unit": "bag"}
         assert party == {"id": party["id"], **AISHA}
     with session(first.token, readonly=True) as (conn, shop, _):
         assert catalog(conn, shop) == {"products": [product], "parties": [party]}

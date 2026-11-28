@@ -99,3 +99,27 @@ def test_cross_role_party_name_is_resolved_from_direction(catalog):
     draft = extract_offline("Bought 2 bottles of milk from Aslam at PKR 100 each", catalog)
     assert draft["party_id"] == "a-supplier"
     assert draft["issues"] == []
+
+
+def test_trailing_price_and_missing_product_preserve_dependent_fields(catalog):
+    words = "Noor se 10 bottles khareedi 100 rupay each ki."
+    result = extract_offline(words, catalog)
+    assert result["kind"] == "purchase" and result["party_id"] == "n"
+    assert result["lines"] == [{"product_id": None, "quantity": "10", "unit_price_paisa": 10000,
+                                "quoted_unit": "bottle"}]
+    assert result["paid_paisa"] is None and result["issues"]
+
+
+def test_invoice_or_unit_price_requires_clarification(catalog):
+    result = extract_offline("Noor se 10 bottles khareedi 200 rupay", catalog)
+    line, = result["lines"]
+    assert (line["quantity"], line["quoted_unit"], line["unit_price_paisa"]) == ("10", "bottle", None)
+    assert any("full bill" in issue for issue in result["issues"])
+
+
+def test_shared_alias_keeps_unit_and_quantities(catalog):
+    catalog["products"].append({**catalog["products"][0], "id": "other"})
+    result = extract_offline("Noor se 10 bottles doodh khareedi 200 rupay each ki", catalog)
+    line, = result["lines"]
+    assert line == {"product_id": None, "quantity": "10", "unit_price_paisa": 20000, "quoted_unit": "bottle"}
+    assert result["issues"]

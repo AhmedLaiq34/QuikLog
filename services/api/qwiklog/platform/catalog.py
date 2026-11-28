@@ -1,6 +1,7 @@
 """Shop catalogue used by both capture and reporting."""
 
 from psycopg.errors import UniqueViolation
+from qwiklog.capture.vocab import base_unit
 from qwiklog.errors import Problem
 
 
@@ -13,7 +14,7 @@ def catalog(conn, shop_id):
         """SELECT id::text, name, role, aliases FROM public.parties
            WHERE shop_id = %s ORDER BY lower(name), role, id""", (shop_id,)
     ).fetchall()
-    return {"products": products, "parties": parties}
+    return {"products": [dict(p, base_unit=base_unit(p["unit"])) for p in products], "parties": parties}
 
 
 def _text(value, field):
@@ -36,12 +37,13 @@ def add_product(conn, shop_id, body):
     if type(price) is not int or not 0 <= price <= 2**63 - 1:
         raise Problem(422, "Sale price must be a nonnegative integer in paisa.")
     try:
-        return conn.execute(
+        product = conn.execute(
             """INSERT INTO public.products (shop_id, name, unit, sale_price_paisa, aliases)
                VALUES (%s, %s, %s, %s, %s)
                RETURNING id::text, name, unit, sale_price_paisa, aliases""",
             (shop_id, name, unit, price, _aliases(body)),
         ).fetchone()
+        return dict(product, base_unit=base_unit(product["unit"]))
     except UniqueViolation as exc:
         raise Problem(409, "A product with that name already exists in this shop.") from exc
 
