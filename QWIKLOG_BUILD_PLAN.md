@@ -93,6 +93,8 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 | A question whose period the model left out takes it from the words (aaj, abhi, now, kal) | `ask/questions.py` | Keep: the words state it. Added in 0.9 |
 | A unit equal to the product's own name ("3 jam") is read as no unit | `capture/__init__.py` | Keep: the quantity is shown in the product's unit. Added in 0.9 |
 | No unit said: quantity and price are read in the product's base unit | `capture/__init__.py` | Keep: the unit is shown on the card |
+| With a quantity of exactly 1, a stated amount is accepted as the unit price without "each" or "fi" | `capture/provider.py` | Keep: for one unit the total and the price are the same |
+| A quote the model shortened with "..." counts as the words if its parts appear in order | `capture/provider.py` | Keep: the field is shown for review. Added in 0.9 |
 | No stated discount means zero | `capture/provider.py` | Keep: shown before approval |
 | An unreadable `Retry-After` from Groq means waiting 60 seconds | `gateway.py` | Keep |
 | If browser storage is blocked, the sign-in is silently not remembered after a reload | `apps/web/app/page.tsx` | Keep until 2.1 replaces sign-in |

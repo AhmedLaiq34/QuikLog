@@ -177,8 +177,16 @@ function Review({
 
   function edit(patch: Partial<EditableFields>) {
     // A total filled in as cash no longer holds once the cash, discount or items change.
-    const stale = "cash" in patch || "discount" in patch || "lines" in patch;
-    setFields((current) => ({ ...current, ...(stale && { paidSource: undefined }), ...patch }));
+    setFields((current) => {
+      const retotal = "discount" in patch || "lines" in patch;
+      return {
+        ...current,
+        // The filled-in amount itself is wrong once the total changes, so it is cleared.
+        ...(current.paidSource && retotal && { cash: "" }),
+        ...((retotal || "cash" in patch) && { paidSource: undefined }),
+        ...patch,
+      };
+    });
     setInfo("");
     setError("");
   }
@@ -411,6 +419,12 @@ function Review({
                   e.target.value === "sale" || e.target.value === "purchase"
                     ? e.target.value
                     : null,
+                // A catalogue sale price does not belong to another kind of entry.
+                ...(fields.lines.some((line) => line.priceSource) && {
+                  lines: fields.lines.map((line) =>
+                    line.priceSource ? { ...line, price: "", priceSource: undefined } : line,
+                  ),
+                }),
               })
             }
           >

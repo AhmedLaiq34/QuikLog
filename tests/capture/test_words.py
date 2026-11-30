@@ -24,7 +24,7 @@ def test_credit_words(text, credit):
     ("1,000 cash diye", [1000], False), ("۲ دودھ", ["2"], False), ("95 gram chai 1 packet", ["1"], True),
 ])
 def test_a_figure_the_draft_does_not_account_for(text, used, spare):
-    assert words.unused_numbers(text, used) is spare
+    assert words.unused_figures(text, used) is spare
 
 
 @pytest.mark.parametrize("value", ["دس", "do", "آدھا", "ڈیڑھ", "۱۰"])

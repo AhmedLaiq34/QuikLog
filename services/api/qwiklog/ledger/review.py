@@ -85,6 +85,8 @@ def inspect_payload(conn, shop_id, payload):
         product = valid_id(line.get("product_id"))
         if line.get("price_source") not in (None, "catalogue"):
             raise Problem(422, f"Line {n}: the price source is not recognised.")
+        if line.get("price_source") and kind == "purchase":
+            issues.append(f"Line {n}: the price is the catalogue sale price. Enter what you paid.")
         unit = line.get("quoted_unit")
         if unit is not None and (not isinstance(unit, str) or not unit.strip() or len(unit) > 160):
             raise Problem(422, f"Line {n}: the quoted unit must be short text.")
@@ -124,6 +126,8 @@ def inspect_payload(conn, shop_id, payload):
         direction = "pay" if kind == "purchase" else "receive" if kind == "sale" else "exchange"
         issues.append(f"How much cash did you {direction}? Enter zero if the whole amount is on credit.")
     elif total is not None:
+        if payload.get("paid_source") == "total" and paid != total:
+            issues.append("The cash was filled in from an earlier total. Enter the cash amount.")
         if paid > total:
             issues.append("Cash paid exceeds the discounted invoice amount.")
         else:

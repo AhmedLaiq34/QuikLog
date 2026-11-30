@@ -77,7 +77,8 @@ Code also checks what the words say, and the card shows what it filled in:
 
 - **Credit.** "udhaar", "ادھار" or "on credit" with no amount read raises a warning. Zero cash is accepted only with credit or no-cash words.
 - **Cash.** The model never adds up. For "cash" or "paid in full" with no amount, Python fills in the invoice total and the card says so.
-- **Price.** A sale with no stated price takes the catalogue price, marked as such. If the words hold a figure the draft does not use, the price is left blank instead.
+- **Price.** A sale with no stated price takes the catalogue price, marked as such. If the words may hold a figure the draft does not use (a number, a spelled amount or a currency word), the price is left blank instead.
+- **Digital payments.** Easypaisa, JazzCash, bank, card and cheque money is not cash. When the words name one, only an amount the words call cash is recorded, nothing is filled in, and a warning asks for the cash amount.
 - **Discount.** A mentioned discount with no amount read is left blank, never zero.
 
 Ask Qwiklog interprets a question into a supported measure, then reads the figure and its receipts from PostgreSQL. Choosing an offered customer or product resumes the question without another model call. If the measure or time period is unclear, the shopkeeper can type a short reply, which uses one call. Both use a signed continuation that expires after 15 minutes. The dashboard keeps the typed words when quota or the provider is unavailable.

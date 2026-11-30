@@ -38,6 +38,7 @@ def test_extraction_uses_strict_schema_and_only_source_words(monkeypatch):
         "kind": "sale",
         "lines": [{"product": "chai", "quantity": "2", "unit": "packet", "unit_price_paisa": 12550, "price_stated": True}],
         "party": "Sam", "paid_paisa": 0, "discount_paisa": 0, "issues": [],
+        "accounted": ["do", "125.50 rupay each"],
     }
 
 

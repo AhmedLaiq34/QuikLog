@@ -28,6 +28,22 @@ test("0.9: a cash sale shows the total filled in as cash", async ({ page, shop }
   await expect(page.getByText("filled in because your words say cash")).toBeVisible(); // survives a saved revision
 });
 
+test("a cash total filled in earlier is cleared when the quantity changes", async ({ page, shop }) => {
+  await signIn(page, shop.owner);
+  await createDraft(page, "2 doodh cash mein becha 150 rupay each");
+  await page.getByLabel("Quantity (bottle)").fill("3");
+  await expect(page.getByLabel("Cash received (PKR)")).toHaveValue("");
+  await expect(page.getByText("filled in because your words say cash")).toBeHidden();
+});
+
+test("a catalogue sale price does not carry into a purchase", async ({ page, shop }) => {
+  await signIn(page, shop.owner);
+  await createDraft(page, "Aslam ko do botal doodh udhaar diye.");
+  await expect(page.getByLabel("Unit price (PKR) per bottle")).toHaveValue("150.00");
+  await page.getByLabel("Transaction type").selectOption("purchase");
+  await expect(page.getByLabel("Unit price (PKR) per bottle")).toHaveValue("");
+});
+
 // Approve a purchase while the confirmation is intercepted by `intercept`, once.
 async function approveWith(page, token, intercept) {
   await signIn(page, token);

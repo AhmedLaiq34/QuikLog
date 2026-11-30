@@ -57,7 +57,7 @@ def _resolve_mentions(text: str, mentions: dict, catalog: dict) -> dict:
             *(Decimal(v) / 100 for v in (paid, discount) if v is not None),
             *(Decimal(line["unit_price_paisa"]) / 100 for line in mentions["lines"]
               if line["unit_price_paisa"] is not None)]
-    spare_figure = words.unused_numbers(text, used)
+    spare_figure = words.unused_figures(text, used, mentions.get("accounted", []))
     for position, line in enumerate(mentions["lines"], start=1):
         product = _resolve(line["product"], catalog["products"], "product", issues)
         quantity = line["quantity"]
@@ -90,7 +90,7 @@ def _resolve_mentions(text: str, mentions: dict, catalog: dict) -> dict:
     if kind and paid is None:
         if words.states_credit(text):
             issues.append("Your words say udhaar (credit), but the cash paid was not read. Enter 0 if nothing was paid.")
-        elif words.states_full_cash(text) and not spare_figure:
+        elif words.states_full_cash(text) and not spare_figure:  # a part payment would be a spare figure
             paid = _invoice_total(lines, discount)
             if paid is not None:
                 filled = {"paid_source": "total"}

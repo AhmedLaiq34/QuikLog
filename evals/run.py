@@ -107,6 +107,9 @@ def record(suite, cases, path):
             item.update({key: call.get(key) for key in (
                 "reserved_tokens", "tokens", "prompt_tokens", "completion_tokens", "finish_reason", "latency_ms",
                 "limit_tokens", "remaining_tokens", "limit_requests", "remaining_requests")})
+            if not item["finish_reason"]:  # the model never replied: leave it to be run again
+                print(case["id"], response.status_code, "not saved:", row["error"], flush=True)
+                continue
             out.write(json.dumps(item, ensure_ascii=False) + "\n")
             out.flush()
             print(case["id"], response.status_code, item["tokens"], "tokens", flush=True)

@@ -38,6 +38,12 @@ Preserve all constraints. Never invent an ID, a SQL query, a date, or an amount.
 "bika", "biki", "bikay", "بکا", "بکی" and "sold" ask for units sold (sold_quantity), not stock.
 A question about when someone will pay is unsupported."""
 
+# Words that change what a period means. With them, a period the model left out is asked about.
+_QUALIFIERS = re.compile(
+    r"(?<!\S)(?:since|before|after|except|until|till|between|excluding|without|pehle|pehlay|baad|tak|siwa"
+    r"|siwaye|ilawa|alawa|chor|chhor|پہلے|بعد|تک|سوا|علاوہ)(?!\S)")
+_FROM_A_DAY = re.compile(r"(?<!\S)from (?:yesterday|today|last|this|kal|aaj)(?!\S)")
+
 # Currency words name the measure, not a product unit.
 MONEY_UNITS = {"rupay", "rupees", "rupee", "rupaye", "pkr", "rs", "rupon", "روپیہ"}
 
@@ -55,12 +61,13 @@ def _plan(raw, question):
     return plan
 
 
+def _words(text):
+    return [word.removesuffix("'s") for word in _canon(_tokens(text))]
+
+
 def _said(phrase, question):
     """Whether the phrase is in the question, ignoring case, spacing, script spellings and "'s"."""
-    def words(text):
-        return [word.removesuffix("'s") for word in _canon(_tokens(text))]
-
-    wanted, spoken = words(phrase), words(question)
+    wanted, spoken = _words(phrase), _words(question)
     return bool(wanted) and any(spoken[i:i + len(wanted)] == wanted for i in range(len(spoken)))
 
 
@@ -129,8 +136,10 @@ def _model_spec(question, plan, catalog, today, selection):
     try:
         rest, start, end, scope = _calendar(phrase, today)
         # A missing qualifier can turn a historical balance into today's balance.
-        _, original_start, original_end, original_scope = _calendar(original, today)
+        remaining, original_start, original_end, original_scope = _calendar(original, today)
         if original_scope != "unspecified":
+            if not phrase and (_QUALIFIERS.search(remaining) or _FROM_A_DAY.search(original)):
+                return _stop(spec, "clarify", "Please confirm the period to include in the answer.", "period")
             if not phrase:  # the model left it out ("abhi", "aaj", "now"): the words still say it
                 start, end, scope = original_start, original_end, original_scope
             elif (start, end, scope) != (original_start, original_end, original_scope):
@@ -213,7 +222,8 @@ def reply_product(question, catalog, as_of, state, reply):
         for key in ("entity", "unit", "period"):
             old = previous[key]
             new = getattr(plan, key)
-            if old and old != new and (not new or state.get("field") != key or new not in reply):
+            changed = old and (not new or _words(old) != _words(new))
+            if changed and (not new or state.get("field") != key or not _said(new, reply)):
                 raise Problem(422, "The interpretation lost a detail. Please restate the complete question.")
         if previous["operation"] in METRICS and plan.operation in METRICS and plan.operation != previous["operation"]:
             raise Problem(422, "The measure changed. Please start a new question.")

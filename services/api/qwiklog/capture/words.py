@@ -1,4 +1,7 @@
-"""What the shopkeeper's words state, checked in code after the model has read them."""
+"""What the shopkeeper's words state, checked in code after the model has read them.
+
+These checks only ever make code more careful: when in doubt a figure is left blank for the owner.
+"""
 
 from decimal import Decimal, InvalidOperation
 import re
@@ -18,7 +21,14 @@ NUMBER_WORDS = {
     "نو": "9", "دس": "10", "گیارہ": "11", "بارہ": "12", "آدھا": "0.5", "آدھی": "0.5",
     "ڈیڑھ": "1.5", "ڈھائی": "2.5",
 }
-_AMOUNT_WORDS = {"sau", "so", "hazar", "hazaar", "lakh", "hundred", "thousand", "سو", "ہزار", "لاکھ"}
+# Words that make a figure an amount of money rather than a count of goods.
+_AMOUNT_WORDS = frozenset("""
+    sau so hazar hazaar lakh pandrah pandra solah satrah atharah unnis bees bis pachees pachis tees
+    tis chalees chalis pachas pachaas sattar assi nawway nabbay
+    twenty thirty forty fifty sixty seventy eighty ninety hundred thousand
+    سو ہزار لاکھ پندرہ بیس پچیس تیس چالیس پچاس ساٹھ ستر نوے
+""".split())
+_CURRENCY = frozenset("rupay rupaye rupees rupee rupiya rs pkr روپے روپیہ روپیے".split())
 
 _CREDIT = re.compile(r"\b(?:udhaar|udhar|udhaa?r|credit)\b|ادھار")
 _NO_CASH = re.compile(r"\b(?:udhaar|udhar|credit|nahi|nahin|not|no|without|zero)\b|ادھار|نہیں")
@@ -26,12 +36,15 @@ _CASH = re.compile(r"\b(?:cash|naqad|naqd|nakad|nakd|pais(?:ay|e|a) de d(?:iye|i
                    r"|نقد|پیسے دے دی")
 _NOT_ALL_CASH = re.compile(r"\b(?:udhaar|udhar|credit|baqi|baaki|baki|nahi|nahin|not|no|without)\b"
                            r"|ادھار|باقی|نہیں")
+# Money that does not reach the till. "check" is left out: it usually means "look".
+_DIGITAL = re.compile(r"\b(?:easy ?paisa|jazz ?cash|bank|transfer(?:red)?|online|card|cheque|raast|nayapay|sadapay)\b"
+                      r"|ایزی ?پیسہ|جاز ?کیش|بینک|کارڈ|آن ?لائن")
 _DISCOUNT = re.compile(r"\b(?:discount|riayat|riyayat|kam)\b|رعایت|ڈسکاؤنٹ|(?<!\S)کم(?!\S)")
 
 _UNIT_ALIASES = "|".join(re.escape(alias) for alias in sorted(_UNITS, key=len, reverse=True))
-# "150 rupay each", "100 per kilo", "150 rupay kilo": the amount is for one unit.
+# "150 rupay each", "100 per kilo", "150/kg", "150 rupay kilo": the amount is for one unit. "300/-" is not.
 PRICE_BASIS = re.compile(
-    r"(?:\b(?:each|apiece|per|fi|har|rate)\b|فی|ہر|/"
+    r"(?:\b(?:each|apiece|per|fi|har|rate)\b|فی|ہر|/\s*(?=[^\W\d_])"
     rf"|(?:\b(?:rupay|rupaye|rupees|rupee|rs|pkr)\b|روپے)\.?\s+(?:ka |ki )?(?:{_UNIT_ALIASES})(?!\w))",
     re.IGNORECASE)
 
@@ -44,9 +57,18 @@ def allows_zero_cash(text: str) -> bool:
     return bool(_NO_CASH.search(normalize(text)))
 
 
+def states_digital_payment(text: str) -> bool:
+    return bool(_DIGITAL.search(normalize(text)))
+
+
+def names_cash(phrase: str) -> bool:
+    """The phrase says cash, once any digital channel in it ("jazz cash") is set aside."""
+    return bool(_CASH.search(_DIGITAL.sub(" ", normalize(phrase))))
+
+
 def states_full_cash(text: str) -> bool:
     words = normalize(text)
-    return bool(_CASH.search(words)) and not _NOT_ALL_CASH.search(words)
+    return bool(_CASH.search(words)) and not _NOT_ALL_CASH.search(words) and not _DIGITAL.search(words)
 
 
 def states_discount(text: str) -> bool:
@@ -59,16 +81,24 @@ def quantity_from(value: str) -> str:
     return NUMBER_WORDS.get(spelled, spelled)
 
 
+def _tokens(text: str) -> list[str]:
+    return re.findall(r"[^\W\d_]+|[؀-ۿ]+", text)
+
+
 def states_a_number(phrase: str) -> bool:
     spelled = normalize(phrase)
     return bool(re.search(r"[0-9]", spelled)) or any(
-        word in NUMBER_WORDS or word in _AMOUNT_WORDS for word in re.findall(r"[\w؀-ۿ]+", spelled))
+        word in NUMBER_WORDS or word in _AMOUNT_WORDS for word in _tokens(spelled))
 
 
-def unused_numbers(text: str, used) -> bool:
-    """True when the words hold a figure the draft does not account for."""
-    words = re.sub(r"(?<=[0-9]),(?=[0-9]{3}\b)", "", normalize(text))  # 1,000 is one figure
-    left = [Decimal(literal) for literal in re.findall(r"(?<![\w.])[0-9]+(?:\.[0-9]+)?(?!\w)", words)]
+def unused_figures(text: str, used, quoted=()) -> bool:
+    """True when the words may hold a figure the draft does not account for.
+
+    Digits are matched by value against `used`. Spelled amounts and currency words cannot be
+    valued, so they count as accounted only inside a phrase in `quoted` that was accepted.
+    """
+    words = re.sub(r"(?<=[0-9]),(?=[0-9]{3}(?![0-9]))", "", normalize(text))  # 1,000 is one figure
+    left = [Decimal(digits) for digits in re.findall(r"[0-9]+(?:\.[0-9]+)?", words)]
     for value in used:
         try:
             number = Decimal(str(value))
@@ -76,4 +106,6 @@ def unused_numbers(text: str, used) -> bool:
             continue
         if number in left:
             left.remove(number)
-    return bool(left)
+    for phrase in quoted:
+        words = words.replace(normalize(phrase), " ", 1)
+    return bool(left) or any(word in _AMOUNT_WORDS or word in _CURRENCY for word in _tokens(words))

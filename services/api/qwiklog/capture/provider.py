@@ -9,7 +9,8 @@ from pydantic import BaseModel, ConfigDict
 from qwiklog.errors import Problem
 
 from .vocab import normalize
-from .words import PRICE_BASIS, allows_zero_cash, quantity_from, states_a_number
+from .words import (PRICE_BASIS, allows_zero_cash, names_cash, quantity_from, states_a_number,
+                    states_digital_payment)
 
 
 AUDIO_SUFFIXES = {
@@ -105,6 +106,7 @@ def extract_mentions(text: str) -> dict:
 
     words = normalize(text)
     issues = [issue for issue in extraction.issues if issue.strip()]
+    accounted = []  # phrases whose figures the draft uses
 
     def quoted(observed: str) -> bool:
         """The phrase is in the words. A model may shorten a quote with "..."; the parts must be in order."""
@@ -139,6 +141,7 @@ def extract_mentions(text: str) -> dict:
         if not valid(observed) or (len(literals) == 1 and Decimal(literals[0]) * scale != Decimal(observed)):
             issues.append(f"{field}: the number read from “{fact.source}” could not be verified. Enter it.")
             return None
+        accounted.append(fact.source)
         return observed
 
     def quantity(line: _Line, field: str):
@@ -162,12 +165,18 @@ def extract_mentions(text: str) -> dict:
     def cash():
         """Only a stated amount, or zero backed by credit words. Code works out any total."""
         fact = extraction.paid_paisa
+        if states_digital_payment(text):
+            # Only money the words themselves call cash may be recorded beside a digital payment.
+            if fact is None or fact.value == 0 or not names_cash(fact.source) or states_digital_payment(fact.source):
+                issues.append("Your words mention a digital or bank payment. Only cash can be recorded: "
+                              "enter the cash amount, or 0.")
+                return None
         if fact is None:
             return None
         if fact.value == 0:
             return value(fact, "Cash paid") if allows_zero_cash(text) else None
         if not states_a_number(fact.source):
-            return None
+            return None  # "paisay de diye": a figure the model worked out is dropped
         return number(fact, "Cash paid", 100, _paisa_in_range)
 
     lines = []
@@ -191,4 +200,5 @@ def extract_mentions(text: str) -> dict:
         # No stated discount is zero. A stated one that fails its check stays blank for the owner.
         "discount_paisa": 0 if extraction.discount_paisa is None else discount,
         "issues": issues,
+        "accounted": accounted,
     }
