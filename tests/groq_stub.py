@@ -6,12 +6,12 @@ import httpx
 URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
-def chat_response(reply, *, status=200, tokens=650):
+def chat_response(reply, *, status=200, tokens=680):
     if status != 200:
         return httpx.Response(status, headers={"Retry-After": "60"})
     return httpx.Response(200, json={
         "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(reply, ensure_ascii=False)}}],
-        "usage": {"total_tokens": tokens},
+        "usage": {"total_tokens": tokens, "prompt_tokens": tokens - 105, "completion_tokens": 105},
     })
 
 

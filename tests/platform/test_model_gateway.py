@@ -1,6 +1,7 @@
 """Quota and audit behavior at the outbound provider boundary."""
 from concurrent.futures import ThreadPoolExecutor
 import json
+from pathlib import Path
 import sqlite3
 from uuid import uuid4
 
@@ -54,7 +55,7 @@ def test_atomic_workers_share_minute_budget(store, monkeypatch):
         assert db.execute("SELECT tokens FROM calls").fetchall() == [(80,)]
 
 
-def test_failure_keeps_budget_and_honors_shared_retry_after(store, monkeypatch):
+def test_a_refused_call_holds_no_tokens_but_honors_shared_retry_after(store, monkeypatch):
     sent = []
 
     def limited(*args, **kwargs):
@@ -69,7 +70,7 @@ def test_failure_keeps_budget_and_honors_shared_retry_after(store, monkeypatch):
         assert 95 <= err.value.retry_after <= 97
     assert sent == [1]
     with sqlite3.connect(store) as db:
-        assert db.execute("SELECT tokens FROM calls").fetchone()[0] >= 1024
+        assert db.execute("SELECT tokens, output FROM calls").fetchall() == [(0, 0)]
 
 
 def test_audit_correlates_without_text_or_credentials(store, monkeypatch):
@@ -103,11 +104,11 @@ def test_oversized_input_and_daily_tokens_are_checked_before_transport(store, mo
     monkeypatch.setenv("QWIKLOG_GROQ_TPD", "2000")
     monkeypatch.setattr(gateway.httpx, "post", successful)
     with pytest.raises(Problem, match="per-call") as oversized:
-        gateway.structured("entry", "System", "a"*3000, {})
+        gateway.structured("entry", "System", "a"*6000, {})
     assert oversized.value.status == 422
     interpret()
     with sqlite3.connect(store) as db:
-        db.execute("UPDATE calls SET started=started-70, tokens=1100")
+        db.execute("UPDATE calls SET started=started-70, tokens=1800")
     with pytest.raises(Problem) as exhausted:
         interpret()
     assert exhausted.value.status == 429 and exhausted.value.retry_after > 86000
@@ -125,3 +126,95 @@ def test_successful_call_exhausting_provider_budget_pauses_other_workers(store, 
     with pytest.raises(Problem) as err:
         interpret()
     assert err.value.status == 429 and 64 <= err.value.retry_after <= 66
+
+
+def reply(status=200, *, finish="stop", usage=None, message=None):
+    def post(url, **kwargs):
+        if message:
+            return httpx.Response(status, json={"error": {"message": message}})
+        return httpx.Response(status, json={
+            "usage": usage or {"total_tokens": 700, "prompt_tokens": 560, "completion_tokens": 140},
+            "choices": [{"message": {"content": '{"kind":"sale"}'}, "finish_reason": finish}]})
+    return post
+
+
+def test_output_limit_counts_what_was_written_plus_the_next_cap(store, monkeypatch):
+    monkeypatch.setenv("QWIKLOG_GROQ_MODEL", "qwen/qwen3.8-27b")
+    monkeypatch.setenv("QWIKLOG_GROQ_OTPM", "450")
+    monkeypatch.setattr(gateway.httpx, "post", reply())
+    for _ in range(3):  # each caps at 168 and writes 140: 0, 140 and 280 written leave room
+        interpret()
+    with pytest.raises(Problem) as err:
+        interpret()  # 420 written and 168 more would not fit
+    assert err.value.status == 429
+    with sqlite3.connect(store) as db:
+        assert db.execute("SELECT DISTINCT tokens, output FROM calls").fetchall() == [(700, 140)]
+
+
+def test_output_cap_never_exceeds_the_model_limit(store, monkeypatch):
+    monkeypatch.setenv("QWIKLOG_GROQ_MODEL", "qwen/qwen3.8-27b")
+    monkeypatch.setenv("QWIKLOG_GROQ_OTPM", "100")
+    sent = []
+
+    def post(url, **kwargs):
+        sent.append(kwargs["json"]["max_completion_tokens"])
+        return reply()(url, **kwargs)
+
+    monkeypatch.setattr(gateway.httpx, "post", post)
+    interpret()
+    assert sent == [100]
+
+
+@pytest.mark.parametrize("status", [500, 503])
+def test_a_retry_works_after_the_provider_fails(store, monkeypatch, status):
+    monkeypatch.setattr(gateway.httpx, "post", reply(status, message="upstream failed"))
+    monkeypatch.setenv("QWIKLOG_GROQ_TPM", "1000")
+    for _ in range(3):  # each holds nothing, so the next is not refused as "quota busy"
+        with pytest.raises(Problem) as err:
+            interpret()
+        assert err.value.status == 503
+
+
+def test_an_unknown_outcome_keeps_its_reservation(store, monkeypatch):
+    def lost(url, **kwargs):
+        raise httpx.ReadTimeout("no answer")
+
+    monkeypatch.setattr(gateway.httpx, "post", lost)
+    with pytest.raises(Problem, match="could not be reached"):
+        interpret()
+    with sqlite3.connect(store) as db:
+        tokens, output = db.execute("SELECT tokens, output FROM calls").fetchone()
+    assert output == 168 and tokens > output
+
+
+def test_a_request_too_large_for_the_account_says_retrying_will_not_help(store, monkeypatch):
+    message = "Request too large for model `qwen` on output tokens per minute (OTPM): Limit 1000, Requested 1024."
+    monkeypatch.setattr(gateway.httpx, "post", reply(429, message=message))
+    for _ in range(2):  # no cooldown: the second attempt reaches the provider too
+        with pytest.raises(Problem, match="will not help") as err:
+            interpret()
+        assert err.value.status == 503
+
+
+def test_a_cut_off_reply_asks_for_a_smaller_entry(store, monkeypatch):
+    monkeypatch.setattr(gateway.httpx, "post", reply(finish="length"))
+    with pytest.raises(Problem, match="Split it") as err:
+        interpret()
+    assert err.value.status == 422
+
+
+def test_an_older_store_gains_the_output_column(store, monkeypatch):
+    with sqlite3.connect(store) as db:
+        db.execute("CREATE TABLE calls (id TEXT PRIMARY KEY, model TEXT NOT NULL, started REAL NOT NULL,"
+                   " tokens INTEGER NOT NULL)")
+    monkeypatch.setattr(gateway.httpx, "post", successful)
+    assert interpret() == {"kind": "sale"}
+
+
+def test_the_output_cap_covers_the_measured_replies_with_room_to_spare():
+    """Every saved live reply fits well inside the cap its words would get today."""
+    root = Path(__file__).resolve().parents[2] / "evals"
+    for suite, role in (("entry", "entry"), ("ask", "question")):
+        words = {case["id"]: case["text"] for case in map(json.loads, (root / suite / "dev.jsonl").open(encoding="utf-8"))}
+        for item in map(json.loads, (root / "replies" / f"{suite}-dev.jsonl").open(encoding="utf-8")):
+            assert item["completion_tokens"] * 1.2 <= gateway.output_cap(role, words[item["id"]]), item["id"]

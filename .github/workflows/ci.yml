@@ -63,7 +63,7 @@ jobs:
           npm ci --prefix apps/web
 
       - name: Lint
-        run: .venv/bin/ruff check --config services/api/pyproject.toml services tests research scripts
+        run: .venv/bin/ruff check --config services/api/pyproject.toml services tests research scripts evals
 
       - name: Dependency vulnerabilities
         run: |

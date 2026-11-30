@@ -1,10 +1,10 @@
 # ADR 001: Groq free-tier model and measurements
 
-30 November 2026. Status: **provisional**. Task 0.7 completes it, and the Track E sets will re-test the choice.
+30 November 2026, completed 1 December 2026 (task 0.7). Status: **final for Phase 0**, with two console checks open for the owner (below). The Track E validation set will re-test the choice.
 
 ## Decision
 
-Use `qwen/qwen3.8-27b` for entry and question interpretation, set by `QWIKLOG_GROQ_MODEL`. The code default is still `openai/gpt-oss-20b`. No automatic switch to another model: if Qwen becomes unavailable, calls fail.
+Use `qwen/qwen3.8-27b` for entry and question interpretation. It is the code default and `QWIKLOG_GROQ_MODEL` overrides it. No automatic switch to another model: if Qwen becomes unavailable, calls fail.
 
 ## Account limits
 
@@ -16,6 +16,58 @@ Free plan, from the console Limits page. They match `gateway.py`.
 | `allam-2-7b` | 30 | 7,000 | 6,000 | 500,000 |
 
 Speech (`whisper-large-v3-turbo`): 20 requests/min, 2,000/day, 7,200 audio seconds/hour, 28,800/day.
+
+### Output tokens per minute (found 1 December 2026)
+
+The account limits `qwen3.8-27b` to **1,000 output tokens per minute**. The Limits table above does not show it. Groq refused every request the app sent:
+
+> Request too large for model `qwen/qwen3.8-27b` ... on output tokens per minute (OTPM): Limit 1000, Requested 1024.
+
+So from the day this limit applied, no entry or question could succeed, and the app reported it as "quota is busy, retry in 60 seconds". Probes through the gateway showed that Groq counts a request's whole output cap when it starts and the tokens actually written once it finishes. Four requests with caps of 300, 500, 500 and 500 all passed, each writing 105 tokens. `gpt-oss-20b` accepted a 1,024 cap, so the limit is not on every model.
+
+### Account checks
+
+| Question | Answer | Source |
+| --- | --- | --- |
+| Is usage counted per model? | Yes. After four Qwen calls, `gpt-oss-20b` still had 999 of 1,000 daily requests | Response headers, 1 December |
+| Who shares a limit? | The whole organization, not each key. Teammates need their own organization | [Rate limits](https://console.groq.com/docs/rate-limits) |
+| Separate input and output limits? | Output: yes, as above. Input: not observed. **Owner:** hover over tokens per minute on the Limits page | Probe; docs |
+| Are cached tokens counted? | No | [Rate limits](https://console.groq.com/docs/rate-limits) |
+| Data retention | Inference data is not retained by default. Inputs and outputs may be logged for up to 30 days for reliability or abuse. Stored in the United States | [Your data](https://console.groq.com/docs/your-data), read 1 December |
+| Zero Data Retention | Available to every customer in Data Controls. **Owner:** decide and switch it on | Same page |
+
+Groq's terms of use were not reviewed. Do that before any real shop's data is sent.
+
+## Measurements with the app's own requests (1 December 2026)
+
+30 entry and 22 question sentences from `evals/*/dev.jsonl`, one run, through the API. Replies are in `evals/replies/`.
+
+| | Entry | Question |
+| --- | ---: | ---: |
+| Input tokens (median) | 568 | 230 |
+| Output tokens (median, range) | 115 (56 to 158) | 32 (31 to 38) |
+| Total tokens (mean) | 680 | 263 |
+| Latency, median / 95th percentile | 0.66 s / 0.94 s | 0.28 s / 0.41 s |
+| Cut off (`finish_reason: length`) | 0 | 0 |
+| Schema failures | 0 | 0 |
+| Refused by our own checks | 0 | 5 of 22 (fixed in task 0.9) |
+| Reserved before calibration, per call | about 5,600 | about 3,000 |
+| Reserved after calibration, per call | about 1,700 | about 1,200 |
+
+A 4,000-character entry was accepted both in Roman Urdu (2,222 input tokens, 2,860 reserved for input) and in Urdu script (2,387, 3,870).
+
+### How the gateway now reserves
+
+- **Input:** request bytes divided by 3, plus 64. Measured requests ran 4 to 8 bytes a token.
+- **Output cap:** questions 120. Entries 150 + one per character + 40 per "aur", "and" or comma, at most 1,000.
+- **Output limit:** tokens written in the last 60 seconds plus the new cap must stay within 1,000. This window is stricter than Groq's, which appears to refill continuously.
+- **A call Groq rejects** (any status but 200) holds no tokens, so a retry is not refused. It still counts as a request. A call with no answer keeps its reservation.
+
+### What it means for a shop
+
+- About **8 one-line entries a minute**. The output limit, not total tokens, is what binds.
+- About 290 entries a day (200,000 tokens), or 1,000 requests, whichever comes first.
+- A very long entry with many items can need more than 1,000 output tokens. It is then refused with "split it into smaller entries".
 
 ## Comparison
 

@@ -36,7 +36,7 @@ test:
 	@cd "$(ROOT)" && set -a && . ./.env && set +a && $(PY) -m pytest --rootdir=. -c services/api/pyproject.toml tests
 
 lint:
-	cd "$(ROOT)" && .venv/bin/ruff check --config services/api/pyproject.toml services tests research scripts
+	cd "$(ROOT)" && .venv/bin/ruff check --config services/api/pyproject.toml services tests research scripts evals
 
 # Browser tests: start the database first. The model is replaced by recorded replies.
 e2e:

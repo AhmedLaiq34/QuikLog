@@ -87,7 +87,6 @@ Every fallback or silent default that changes what the product does. Update it w
 | An unset capture or question mode silently uses the offline rules | `capture/__init__.py`, `main.py`, `research/__init__.py` | Remove (0.10) |
 | Offline rule parser and rule question interpreter | `capture/offline.py`, `research/` | Remove from the product (0.10) |
 | Error messages telling the user to enter it manually, though no manual entry exists | `gateway.py`, `capture/provider.py` | Remove (0.10) |
-| With no model setting, the code uses `gpt-oss-20b` instead of the chosen model | `gateway.py` | Change (0.7): make the chosen model the default |
 | Seeding uses the guessable token `qwiklog-demo-token` when none is set | `platform/manage.py` | Remove (0.8) |
 | A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
 | A wrong transcript can be re-recorded, edited or typed instead | Voice review (Phase 5) | Keep: typing is a normal input and still uses the model |

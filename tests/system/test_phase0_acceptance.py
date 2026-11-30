@@ -135,14 +135,12 @@ CASH_SALE = entry(fact("sale", "becha"),
 CASH_WORDS = "2 doodh cash mein becha 150 rupay each"
 
 
-@pending("0.7")
 async def test_chosen_model_is_the_default(client, groq):
     calls = groq(CASH_SALE)
     await draft(client, CASH_WORDS)
     assert calls[0]["model"] == "qwen/qwen3.8-27b"
 
 
-@pending("0.7")
 async def test_eight_entries_fit_in_one_minute(client, groq, monkeypatch):
     monkeypatch.setenv("QWIKLOG_GROQ_MODEL", "qwen/qwen3.8-27b")
     groq(CASH_SALE)
@@ -150,7 +148,6 @@ async def test_eight_entries_fit_in_one_minute(client, groq, monkeypatch):
         await draft(client, CASH_WORDS)
 
 
-@pending("0.7")
 async def test_longest_allowed_entry_is_accepted(client, groq):
     groq(CASH_SALE)
     words = (CASH_WORDS + " " + "aur " * 1000)[:4000]

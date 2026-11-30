@@ -55,7 +55,7 @@ QWIKLOG_QUERY_MODE=groq
 QWIKLOG_GROQ_MODEL=qwen/qwen3.8-27b
 ```
 
-The model choice and its risks are recorded in [ADR 001](docs/decisions/001-groq-free-tier-measurements.md). If the line is left out, the code uses `openai/gpt-oss-20b`.
+The model choice, its measured limits and its risks are recorded in [ADR 001](docs/decisions/001-groq-free-tier-measurements.md). `qwen/qwen3.8-27b` is the code default, so the model line is optional.
 
 **Why the free-plan confirmation is needed.** The project spends no money. Qwiklog refuses every Groq call unless it has both `GROQ_API_KEY` and `QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1`. The code cannot tell from a key whether the account is free or pay-as-you-go, so a person checks and records it. Without this, a key from a paid account would be billed for every typed entry and question.
 
@@ -71,7 +71,7 @@ The entry model extracts facts from the supplied words. Python resolves catalogu
 
 To enable speech, set `QWIKLOG_TRANSCRIPTION_MODE=groq` and restart the API. Recorded browser audio uses local FFmpeg to convert the clip to mono PCM before Groq transcription. A 16 kHz mono PCM WAV works directly. Keep clips within 10 MiB and two minutes. Audio budgets use `QWIKLOG_GROQ_AUDIO_RPM`, `QWIKLOG_GROQ_AUDIO_RPD`, `QWIKLOG_GROQ_AUDIO_ASH` and `QWIKLOG_GROQ_AUDIO_ASD`. Review the transcript before creating an entry.
 
-Every model call uses the local gateway. Set `QWIKLOG_GROQ_RPM`, `QWIKLOG_GROQ_RPD`, `QWIKLOG_GROQ_TPM`, and `QWIKLOG_GROQ_TPD` at or below the organization’s actual limits. All API and experiment workers share `QWIKLOG_GATEWAY_DB` (default `.local/groq-gateway.sqlite3`). API workers also share `QWIKLOG_CONTINUATION_KEY_FILE` (default `.local/continuation.key`). Keep these files private. SQLite stores model-call reservations, cooldowns and redacted audit events.
+Every model call uses the local gateway. Set `QWIKLOG_GROQ_RPM`, `QWIKLOG_GROQ_RPD`, `QWIKLOG_GROQ_TPM`, `QWIKLOG_GROQ_TPD` and `QWIKLOG_GROQ_OTPM` (output tokens a minute, which Groq limits on the default model) at or below the organization’s actual limits. All API and experiment workers share `QWIKLOG_GATEWAY_DB` (default `.local/groq-gateway.sqlite3`). API workers also share `QWIKLOG_CONTINUATION_KEY_FILE` (default `.local/continuation.key`). Keep these files private. SQLite stores model-call reservations, cooldowns and redacted audit events.
 
 Migration 005 gives each shop actor an owner or viewer role. Run `make -C ops init-db` then restart the API after upgrading. Existing actors retain owner rights. A viewer may inspect the shop’s books and ask questions. Drafting, adding catalogue records, and confirming payments or invoices require owner permission. Administrators manage these roles in `shop_actors`.
 

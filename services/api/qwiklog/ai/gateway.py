@@ -23,9 +23,15 @@ import httpx
 from ..errors import Problem
 
 ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
-MODELS = {"openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"}
+DEFAULT_MODEL = "qwen/qwen3.8-27b"  # ADR 001
+MODELS = {"openai/gpt-oss-20b", "openai/gpt-oss-120b", DEFAULT_MODEL}
 # Published free-plan ceilings; the account's limits may be lower.
 CEILINGS = {"RPM": 30, "RPD": 1000, "TPM": 8000, "TPD": 200000}
+# Output tokens per minute, which this account enforces on one model only (ADR 001). Groq counts a
+# request's whole output cap when it starts and the tokens actually written once it finishes.
+OUTPUT_CEILINGS = {DEFAULT_MODEL: 1000}
+# Bytes of request per input token, on the safe side: measured requests ran 4 to 8 (ADR 001).
+BYTES_PER_TOKEN = 3
 ROLES = {"entry", "question", "research"}
 _context = ContextVar("qwiklog_model_trace", default=None)
 _exchange = ContextVar("qwiklog_model_exchange", default=None)
@@ -62,7 +68,10 @@ def _store():
         db = sqlite3.connect(path, timeout=5, isolation_level=None)
         try:
             db.execute("""CREATE TABLE IF NOT EXISTS calls (
-                id TEXT PRIMARY KEY, model TEXT NOT NULL, started REAL NOT NULL, tokens INTEGER NOT NULL)""")
+                id TEXT PRIMARY KEY, model TEXT NOT NULL, started REAL NOT NULL, tokens INTEGER NOT NULL,
+                output INTEGER NOT NULL DEFAULT 0)""")
+            if "output" not in {column[1] for column in db.execute("PRAGMA table_info(calls)")}:
+                db.execute("ALTER TABLE calls ADD COLUMN output INTEGER NOT NULL DEFAULT 0")  # an older store
             db.execute("CREATE INDEX IF NOT EXISTS calls_window ON calls(model,started)")
             db.execute("""CREATE TABLE IF NOT EXISTS cooldowns (
                 model TEXT PRIMARY KEY, until REAL NOT NULL)""")
@@ -111,7 +120,7 @@ def audit(event, **fields):
 
 
 def model_settings():
-    model = os.getenv("QWIKLOG_GROQ_MODEL", "openai/gpt-oss-20b").strip()
+    model = os.getenv("QWIKLOG_GROQ_MODEL", DEFAULT_MODEL).strip()
     if model not in MODELS:
         raise Problem(503, "Select a supported Groq free-plan text model.")
     key = os.getenv("GROQ_API_KEY", "").strip()
@@ -120,9 +129,12 @@ def model_settings():
     return model, key
 
 
-def _limits():
+def _limits(model):
     values = {}
-    for name, ceiling in CEILINGS.items():
+    ceilings = dict(CEILINGS)
+    if model in OUTPUT_CEILINGS:
+        ceilings["OTPM"] = OUTPUT_CEILINGS[model]
+    for name, ceiling in ceilings.items():
         try:
             value = int(os.getenv("QWIKLOG_GROQ_" + name, str(ceiling)))
             if not 0 < value <= ceiling:
@@ -140,8 +152,9 @@ def _limited(seconds):
     return problem
 
 
-def _reserve(db, model, budget, limits, call_id, role):
+def _reserve(db, model, input_tokens, output_tokens, limits, call_id, role):
     now = time.time()
+    budget = input_tokens + output_tokens
     db.execute("BEGIN IMMEDIATE")
     db.execute("DELETE FROM calls WHERE started<=?", (now - 86400,))
     cooldown = db.execute("SELECT until FROM cooldowns WHERE model=?", (model,)).fetchone()
@@ -151,22 +164,27 @@ def _reserve(db, model, budget, limits, call_id, role):
         db.commit()
         raise Problem(422, "This request exceeds the local per-call token budget. Shorten the wording.")
     # Reserve before network I/O. Short-lived SQLite writer lock covers every worker.
-    for window, req, tok in ((60, "RPM", "TPM"), (86400, "RPD", "TPD")):
-        rows = db.execute("SELECT started,tokens FROM calls WHERE model=? AND started>? ORDER BY started",
+    windows = [(60, "RPM", 1, "1"), (86400, "RPD", 1, "1"), (60, "TPM", budget, "tokens"),
+               (86400, "TPD", budget, "tokens")]
+    if "OTPM" in limits:
+        windows.append((60, "OTPM", output_tokens, "output"))
+    for window, name, units, column in windows:
+        rows = db.execute(f"SELECT started,{column} FROM calls WHERE model=? AND started>? ORDER BY started",
                           (model, now - window)).fetchall()
-        n, total = len(rows), sum(row[1] for row in rows)
-        for started, tokens in rows:
-            if n + 1 <= limits[req] and total + budget <= limits[tok]:
+        total = sum(row[1] for row in rows)
+        for started, spent in rows:
+            if total + units <= limits[name]:
                 break
             wait = max(wait, started + window - now)
-            n -= 1
-            total -= tokens
+            total -= spent
     if wait > 0:
         _event(db, "model.denied", {"role": role, "model": model, "reason": "quota"})
         db.commit()
         raise _limited(wait)
-    db.execute("INSERT INTO calls VALUES(?,?,?,?)", (call_id, model, now, budget))
-    _event(db, "model.request", {"role": role, "model": model, "reserved_tokens": budget, "call_id": call_id})
+    db.execute("INSERT INTO calls(id,model,started,tokens,output) VALUES(?,?,?,?,?)",
+               (call_id, model, now, budget, output_tokens))
+    _event(db, "model.request", {"role": role, "model": model, "reserved_tokens": budget,
+                                 "reserved_output_tokens": output_tokens, "call_id": call_id})
     db.commit()
 
 
@@ -215,24 +233,37 @@ def completion(role, instruction, text, response_format, output_tokens):
         exchange = {}
     exchange.update(model=model, prompt_hash=hashlib.sha256(instruction.encode()).hexdigest(),
                     schema_hash=hashlib.sha256(json.dumps(response_format, sort_keys=True).encode()).hexdigest())
+    limits = _limits(model)
+    output_tokens = min(output_tokens, limits.get("OTPM", output_tokens))
     messages = [{"role": "system", "content": instruction}, {"role": "user", "content": text}]
     request = {"model": model, "temperature": 0, "max_completion_tokens": output_tokens,
                "response_format": response_format, "messages": messages}
     if model.startswith("openai/gpt-oss"):
         request["reasoning_effort"] = "low"
-    estimated_input = len(json.dumps(request, ensure_ascii=False, separators=(",", ":")).encode()) + 128
+    request_bytes = len(json.dumps(request, ensure_ascii=False, separators=(",", ":")).encode())
+    estimated_input = math.ceil(request_bytes / BYTES_PER_TOKEN) + 64
     call_id = str(uuid4())
-    limits = _limits()
     with _store() as db:
-        _reserve(db, model, estimated_input + output_tokens, limits, call_id, role)
+        _reserve(db, model, estimated_input, output_tokens, limits, call_id, role)
     started = time.monotonic()
     prompt_version = hashlib.sha256((instruction + json.dumps(response_format, sort_keys=True)).encode()).hexdigest()
     fields = {"model": model, "role": role, "call_id": call_id, "prompt_version": prompt_version}
-    observed = None
+    observed = written = None
     try:
         response = httpx.post(ENDPOINT, headers={"Authorization": "Bearer " + key}, json=request, timeout=30.0)
         fields["http_status"] = response.status_code
         exchange["raw_output"] = response.text[:32768]  # replaced by the model's words when there are any
+        for header, field in (("x-ratelimit-limit-tokens", "limit_tokens"),
+                              ("x-ratelimit-remaining-tokens", "remaining_tokens"),
+                              ("x-ratelimit-limit-requests", "limit_requests"),
+                              ("x-ratelimit-remaining-requests", "remaining_requests")):
+            if (observed_limit := response.headers.get(header, "")).isdecimal():
+                fields[field] = int(observed_limit)
+        if response.status_code != 200:
+            observed = written = 0  # refused or failed before writing: it counts as a request only
+        if response.status_code in (413, 429) and "Request too large" in response.text:
+            raise Problem(503, "Groq refused this request as larger than the account's per-minute limit. "
+                               "Retrying will not help.")
         wait = _depleted_until(response.headers)
         if response.status_code == 429:
             wait = max(wait, _retry_seconds(response.headers.get("Retry-After")))
@@ -247,10 +278,19 @@ def completion(role, instruction, text, response_format, output_tokens):
         if type(count) is int and count > 0:
             observed = count
             fields["tokens"] = count
+            for part in ("prompt_tokens", "completion_tokens"):
+                if type(usage.get(part)) is int and usage[part] >= 0:
+                    fields[part] = usage[part]
+            written = fields.get("completion_tokens")
         choice = result["choices"][0]
+        if choice.get("finish_reason") in ("stop", "length", "tool_calls", "content_filter"):
+            fields["finish_reason"] = choice["finish_reason"]
         raw = choice["message"]["content"]
         if isinstance(raw, str):
             exchange["raw_output"] = raw[:32768]  # kept even when the reply was cut off
+        if choice.get("finish_reason") == "length":
+            raise Problem(422, "This is too long to read in one go on the current model limit. "
+                               "Split it into smaller entries.")
         if choice.get("finish_reason") != "stop" or not isinstance(raw, str) or len(raw) > 32768:
             raise ValueError()
         obj = json.loads(raw)
@@ -269,11 +309,23 @@ def completion(role, instruction, text, response_format, output_tokens):
             db.execute("BEGIN IMMEDIATE")
             if observed is not None:
                 db.execute("UPDATE calls SET tokens=? WHERE id=?", (observed, call_id))
+            if written is not None:
+                db.execute("UPDATE calls SET output=? WHERE id=?", (written, call_id))
             _event(db, "model.result", fields)
             db.commit()
 
 
+def output_cap(role: str, text: str) -> int:
+    """The most a reply may write. Kept close to need, because the cap counts against the output
+    limit when a request starts. Measured: a one-line entry writes 56 to 130 tokens, each further
+    item about 40, and a question under 40 (ADR 001)."""
+    if role == "question":
+        return 120
+    items = len(re.findall(r"\baur\b|\band\b|اور|[,،]", text, re.IGNORECASE))
+    return min(OUTPUT_CEILINGS[DEFAULT_MODEL], 150 + len(text) + 40 * items)
+
+
 def structured(role: str, instruction: str, text: str, schema: dict) -> dict:
     response_format = {"type": "json_schema", "json_schema":{"name": role, "strict": True, "schema": schema}}
-    result, _ = completion(role, instruction, text, response_format, 1024)
+    result, _ = completion(role, instruction, text, response_format, output_cap(role, text))
     return result
