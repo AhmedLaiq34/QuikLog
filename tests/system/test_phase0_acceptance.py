@@ -106,7 +106,6 @@ async def test_ask_does_not_run_the_experiment(client, groq):
 
 # 0.6 Gateway hardening
 
-@pending("0.6")
 async def test_viewer_cannot_spend_model_quota(client, groq):
     calls = groq({"operation": "stock", "entity": "doodh", "period": None, "unit": None, "whole_shop": False})
     token, viewer = uuid4().hex, uuid4()
@@ -116,15 +115,41 @@ async def test_viewer_cannot_spend_model_quota(client, groq):
         conn.execute("INSERT INTO shop_actors VALUES (%s, %s, 'viewer')", (shop, viewer))
         conn.execute("INSERT INTO shop_credentials (token_hash, shop_id, actor_id) VALUES (%s, %s, %s)",
                      (hashlib.sha256(token.encode()).hexdigest(), shop, viewer))
-    response = await client.post("/api/ask", json={"question": "doodh kitna bacha hai?"},
-                                 headers={"Authorization": f"Bearer {token}"})
-    assert response.status_code == 403
+    headers = {"Authorization": f"Bearer {token}"}
+    refused = [
+        await client.post("/api/ask", json={"question": "doodh kitna bacha hai?"}, headers=headers),
+        await client.post("/api/drafts", json={"text": NOOR}, headers=headers),
+        await client.post("/api/transcribe", files={"audio": ("a.webm", b"x", "audio/webm")}, headers=headers),
+    ]
+    assert [response.status_code for response in refused] == [403, 403, 403]
     assert calls == []
+    assert (await client.get("/api/summary", headers=headers)).status_code == 200  # the books stay readable
 
 
-@pending("0.6")
 async def test_ready_reports_ready(client):
     assert (await client.get("/api/ready")).status_code == 200
+
+
+@pytest.mark.parametrize(("name", "value", "failure"), [
+    ("QWIKLOG_WRITER_DSN", "postgresql://qwiklog_writer:x@127.0.0.1:1/none", "database"),
+    ("QWIKLOG_READER_DSN", "postgresql://qwiklog_reader:x@127.0.0.1:1/none", "database"),
+    ("QWIKLOG_GATEWAY_DB", "/proc/none/gateway.sqlite3", "model budget store"),
+    ("QWIKLOG_CONTINUATION_KEY_FILE", "/proc/none/continuation.key", "question follow-up key"),
+])
+async def test_ready_names_what_is_broken_while_health_stays_up(client, monkeypatch, name, value, failure):
+    monkeypatch.setenv(name, value)
+    response = await client.get("/api/ready")
+    assert response.status_code == 503 and response.json()["detail"] == f"Not ready: {failure}."
+    assert (await client.get("/api/health")).status_code == 200
+
+
+async def test_a_shop_over_its_allowance_gets_a_clear_refusal(client, groq, monkeypatch):
+    monkeypatch.setenv("QWIKLOG_SHOP_DAILY_TOKENS", "2000")
+    groq(CASH_SALE)
+    await draft(client, CASH_WORDS)
+    response = await client.post("/api/drafts", json={"text": CASH_WORDS})
+    assert response.status_code == 429 and int(response.headers["Retry-After"]) > 3600
+    assert "used today's model allowance" in response.json()["detail"]
 
 
 # 0.7 Reservation calibration

@@ -22,7 +22,7 @@ set -a; . ./.env; set +a
 .venv/bin/python -m evals.run --suite entry --live --replies .local/entry-check.jsonl
 ```
 
-It creates a throwaway-purpose shop named "Evaluation dev-1" in your local database and sends each case through the real API, so every call is in the audit store.
+It creates a shop named "Evaluation dev-1" in your local database and sends each case through the real API, so every call is in the audit store. The calls count against the research and evaluation allowance (50,000 tokens a day, `QWIKLOG_RESEARCH_DAILY_TOKENS`), which one run of both suites fits inside.
 
 **What the scores mean.** *Exact* is a draft or interpretation with every field right. *Wrong values* counts fields filled with something incorrect, which is the main harm. *Without a warning* counts those on drafts that carry no warning beyond the standard "check the interpretation" line.
 

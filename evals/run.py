@@ -4,8 +4,9 @@
     python -m evals.run --suite entry --live           # call Groq, save every reply, then score
 
 A live run goes through the real API, so each call is in the audit store. It needs the database,
-a Groq key and the settings from .env, spends quota and is never run by tests or CI. It waits out
-quota refusals. Replies are saved to evals/replies/<suite>-<split>.jsonl and committed.
+a Groq key and the settings from .env, spends quota and is never run by tests or CI. Its calls count
+against the research and evaluation allowance, not a shop's. It waits out short quota refusals and
+stops on a long one. Replies are saved to evals/replies/<suite>-<split>.jsonl and committed.
 """
 import argparse
 from collections import Counter
@@ -54,11 +55,12 @@ def evaluation_shop(snapshot):
     return shop, token
 
 
-def last_call():
-    """The gateway's own metadata for the newest model call."""
-    with sqlite3.connect(os.environ["QWIKLOG_GATEWAY_DB"]) as db:
-        row = db.execute("SELECT fields FROM events WHERE event='model.result' ORDER BY sequence DESC LIMIT 1").fetchone()
-        asked = db.execute("SELECT fields FROM events WHERE event='model.request' ORDER BY sequence DESC LIMIT 1").fetchone()
+def last_call(shop):
+    """The gateway's own metadata for this shop's newest model call."""
+    query = "SELECT fields FROM events WHERE event=? AND shop_id=? ORDER BY sequence DESC LIMIT 1"
+    with sqlite3.connect(os.getenv("QWIKLOG_GATEWAY_DB", ".local/groq-gateway.sqlite3")) as db:
+        row = db.execute(query, ("model.result", str(shop))).fetchone()
+        asked = db.execute(query, ("model.request", str(shop))).fetchone()
     fields = json.loads(row[0]) if row else {}
     fields["reserved_tokens"] = json.loads(asked[0])["reserved_tokens"] if asked else None
     return fields
@@ -71,8 +73,8 @@ def record(suite, cases, path):
 
     from qwiklog.main import app
 
-    os.environ.update(QWIKLOG_CAPTURE_MODE="groq", QWIKLOG_QUERY_MODE="groq",
-                      QWIKLOG_GATEWAY_DB=str(ROOT.parent / ".local" / "eval-gateway.sqlite3"))
+    # The same quota store as the product, so the account's limits are counted once.
+    os.environ.update(QWIKLOG_CAPTURE_MODE="groq", QWIKLOG_QUERY_MODE="groq", QWIKLOG_BUDGET="research")
     done = {item["id"] for item in load(path)} if path.exists() else set()
     shops, refusals = {}, 0
     path.parent.mkdir(exist_ok=True)
@@ -89,13 +91,16 @@ def record(suite, cases, path):
                 response = client.post(url, json=body, headers={"Authorization": f"Bearer {token}"})
                 if response.status_code != 429:
                     break
+                wait = int(response.headers.get("Retry-After", "60"))
+                if wait > 300:
+                    raise SystemExit(f"Stopped at {case['id']}: {response.json()['detail']} Saved replies are kept.")
                 refusals += 1
-                time.sleep(int(response.headers.get("Retry-After", "60")) + 1)
+                time.sleep(wait + 1)
             with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"], row_factory=dict_row) as conn:
                 row = conn.execute("SELECT model, prompt_hash, schema_hash, raw_output, status, error, created_at"
                                    " FROM interpretations WHERE shop_id = %s ORDER BY created_at DESC LIMIT 1",
                                    (shop,)).fetchone()
-            call = last_call()
+            call = last_call(shop)
             item = {"id": case["id"], "as_of": row["created_at"].date().isoformat(), "http": response.status_code,
                     "model": row["model"], "prompt_hash": row["prompt_hash"], "schema_hash": row["schema_hash"],
                     "raw": row["raw_output"], "error": row["error"]}

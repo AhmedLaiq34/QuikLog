@@ -63,9 +63,13 @@ test("a model failure keeps the typed words and posts nothing", async ({ page, s
   expect((await summary(page, shop.owner)).recent).toEqual([]);
 });
 
-test("a viewer reads the books but cannot draft an entry", async ({ page, shop }) => {
+test("a viewer reads the books but cannot draft an entry or ask", async ({ page, shop }) => {
   await signIn(page, shop.viewer);
   await expect(page.getByRole("heading", { name: "Shop overview" })).toBeVisible();
   await createDraft(page, PURCHASE);
   await expect(page.getByRole("alert").filter({ hasText: "does not permit" })).toBeVisible();
+  await open(page, "Ask Qwiklog");
+  await page.getByLabel("Your question").fill("Aslam se abhi kitne paise lene hain?");
+  await page.getByRole("button", { name: "Ask question" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "does not permit" }).filter({ visible: true })).toBeVisible();
 });

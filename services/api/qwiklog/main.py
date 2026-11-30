@@ -11,7 +11,7 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import capture, continuation, ledger
+from . import capture, continuation, ledger, readiness
 from .ai import audit, gateway
 from .ask import questions
 from .api_models import (
@@ -101,7 +101,16 @@ def operation(role, shop, actor):
 
 @app.get("/api/health")
 def health():
+    """The process is up. See /api/ready for whether it can serve."""
     return {"status": "ok"}
+
+
+@app.get("/api/ready")
+def ready():
+    failed = readiness.failures()
+    if failed:
+        raise Problem(503, "Not ready: " + ", ".join(failed) + ".")
+    return {"status": "ready"}
 
 
 @app.get("/api/catalog")
@@ -202,7 +211,7 @@ def get_summary(token: Token):
 @app.post("/api/ask")
 def ask(body: QuestionInput, token: Token):
     as_of = datetime.now(SHOP_ZONE).date()
-    with session(token, readonly=True) as (conn, shop, actor):
+    with session(token, readonly=True, capability="model.use") as (conn, shop, actor):
         inventory = catalogue.catalog(conn, shop)
 
     mode = os.getenv("QWIKLOG_QUERY_MODE", "offline")
@@ -228,7 +237,7 @@ def ask(body: QuestionInput, token: Token):
                         prepared = questions.prepare_product(body.question, inventory, as_of, mode=mode,
                                                              selection=selected)
                     outcome["parsed"] = prepared["plan"]
-            with session(token, readonly=True) as (conn, shop, actor):
+            with session(token, readonly=True, capability="model.use") as (conn, shop, actor):
                 answer = run_prepared(conn, shop, prepared)
             answer.pop("trace", None)
             choices = prepared.get("choices", [])

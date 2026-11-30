@@ -27,6 +27,9 @@ DEFAULT_MODEL = "qwen/qwen3.8-27b"  # ADR 001
 MODELS = {"openai/gpt-oss-20b", "openai/gpt-oss-120b", DEFAULT_MODEL}
 # Published free-plan ceilings; the account's limits may be lower.
 CEILINGS = {"RPM": 30, "RPD": 1000, "TPM": 8000, "TPD": 200000}
+# The shop's own allowances, beneath the account's limits. Each can be set higher or lower.
+ALLOWANCES = {"QWIKLOG_SHOP_DAILY_TOKENS": 100_000, "QWIKLOG_ACTOR_RPM": 10,
+              "QWIKLOG_RESEARCH_DAILY_TOKENS": 50_000}
 # Output tokens per minute, which this account enforces on one model only (ADR 001). Groq counts a
 # request's whole output cap when it starts and the tokens actually written once it finishes.
 OUTPUT_CEILINGS = {DEFAULT_MODEL: 1000}
@@ -69,9 +72,13 @@ def _store():
         try:
             db.execute("""CREATE TABLE IF NOT EXISTS calls (
                 id TEXT PRIMARY KEY, model TEXT NOT NULL, started REAL NOT NULL, tokens INTEGER NOT NULL,
-                output INTEGER NOT NULL DEFAULT 0)""")
-            if "output" not in {column[1] for column in db.execute("PRAGMA table_info(calls)")}:
-                db.execute("ALTER TABLE calls ADD COLUMN output INTEGER NOT NULL DEFAULT 0")  # an older store
+                output INTEGER NOT NULL DEFAULT 0, shop TEXT, actor TEXT,
+                charge TEXT NOT NULL DEFAULT 'product')""")
+            columns = {column[1] for column in db.execute("PRAGMA table_info(calls)")}
+            for column, definition in (("output", "INTEGER NOT NULL DEFAULT 0"), ("shop", "TEXT"),
+                                       ("actor", "TEXT"), ("charge", "TEXT NOT NULL DEFAULT 'product'")):
+                if column not in columns:  # a store made by earlier code
+                    db.execute(f"ALTER TABLE calls ADD COLUMN {column} {definition}")
             db.execute("CREATE INDEX IF NOT EXISTS calls_window ON calls(model,started)")
             db.execute("""CREATE TABLE IF NOT EXISTS cooldowns (
                 model TEXT PRIMARY KEY, until REAL NOT NULL)""")
@@ -145,44 +152,91 @@ def _limits(model):
     return values
 
 
-def _limited(seconds):
+def _limited(seconds, message=None):
     wait = max(1, math.ceil(seconds))
-    problem = Problem(429, f"Groq quota is busy. Retry in {wait} seconds.")
+    if message is None:
+        message = (f"Groq quota is busy. Retry in {wait} seconds." if wait <= 3600 else
+                   f"Today's Groq quota is used up. Try again in about {math.ceil(wait / 3600)} hours.")
+    problem = Problem(429, message)
     problem.retry_after = wait
     return problem
+
+
+def _allowances():
+    values = {}
+    for name, default in ALLOWANCES.items():
+        try:
+            values[name] = int(os.getenv(name, str(default)))
+            if values[name] <= 0:
+                raise ValueError
+        except ValueError:
+            raise Problem(503, f"Set {name} to a positive whole number.") from None
+    return values
+
+
+def _charge(role):
+    """Which allowance a call counts against. Evaluation runs set QWIKLOG_BUDGET=research."""
+    budget = os.getenv("QWIKLOG_BUDGET", "product")
+    if budget not in ("product", "research"):
+        raise Problem(503, "Set QWIKLOG_BUDGET to product or research.")
+    return "research" if role == "research" else budget
 
 
 def _reserve(db, model, input_tokens, output_tokens, limits, call_id, role):
     now = time.time()
     budget = input_tokens + output_tokens
+    _, shop, actor = _context.get()
+    shop, actor, charge = _uuid(shop), _uuid(actor), _charge(role)
+    allowances = _allowances()
     db.execute("BEGIN IMMEDIATE")
     db.execute("DELETE FROM calls WHERE started<=?", (now - 86400,))
-    cooldown = db.execute("SELECT until FROM cooldowns WHERE model=?", (model,)).fetchone()
-    wait = max(0, cooldown[0] - now) if cooldown else 0
     if budget > min(limits["TPM"], limits["TPD"]):
         _event(db, "model.denied", {"role": role, "model": model, "reason": "oversize", "tokens": budget})
         db.commit()
         raise Problem(422, "This request exceeds the local per-call token budget. Shorten the wording.")
-    # Reserve before network I/O. Short-lived SQLite writer lock covers every worker.
-    windows = [(60, "RPM", 1, "1"), (86400, "RPD", 1, "1"), (60, "TPM", budget, "tokens"),
-               (86400, "TPD", budget, "tokens")]
+    cooldown = db.execute("SELECT until FROM cooldowns WHERE model=?", (model,)).fetchone()
+    wait, reason, message = (max(0, cooldown[0] - now) if cooldown else 0), "quota", None
+
+    # (window seconds, limit, what this call adds, column counted, whose calls, reason, message)
+    account = ("model=?", (model,))
+    checks = [(60, limits["RPM"], 1, "1", account, "quota", None),
+              (86400, limits["RPD"], 1, "1", account, "quota", None),
+              (60, limits["TPM"], budget, "tokens", account, "quota", None),
+              (86400, limits["TPD"], budget, "tokens", account, "quota", None)]
     if "OTPM" in limits:
-        windows.append((60, "OTPM", output_tokens, "output"))
-    for window, name, units, column in windows:
-        rows = db.execute(f"SELECT started,{column} FROM calls WHERE model=? AND started>? ORDER BY started",
-                          (model, now - window)).fetchall()
+        checks.append((60, limits["OTPM"], output_tokens, "output", account, "quota", None))
+    if charge == "research":
+        checks.append((86400, allowances["QWIKLOG_RESEARCH_DAILY_TOKENS"], budget, "tokens",
+                       ("charge=?", ("research",)), "research_budget",
+                       "Today's research and evaluation allowance is used up."))
+    elif shop:
+        checks.append((86400, allowances["QWIKLOG_SHOP_DAILY_TOKENS"], budget, "tokens",
+                       ("shop=? AND charge='product'", (shop,)), "shop_allowance",
+                       "This shop has used today's model allowance. Try again later."))
+    if actor:
+        checks.append((60, allowances["QWIKLOG_ACTOR_RPM"], 1, "1", ("actor=?", (actor,)), "actor_rate",
+                       "You have sent too many requests in a minute. Wait a moment and try again."))
+
+    # Reserve before network I/O. Short-lived SQLite writer lock covers every worker.
+    for window, limit, units, column, (whose, params), why, said in checks:
+        rows = db.execute(f"SELECT started,{column} FROM calls WHERE {whose} AND started>? ORDER BY started",
+                          (*params, now - window)).fetchall()
         total = sum(row[1] for row in rows)
+        blocked = window if units > limit else 0  # more than the whole allowance never fits
         for started, spent in rows:
-            if total + units <= limits[name]:
+            if blocked or total + units <= limit:
                 break
-            wait = max(wait, started + window - now)
+            if total - spent + units <= limit:
+                blocked = started + window - now
             total -= spent
+        if blocked > wait:
+            wait, reason, message = blocked, why, said
     if wait > 0:
-        _event(db, "model.denied", {"role": role, "model": model, "reason": "quota"})
+        _event(db, "model.denied", {"role": role, "model": model, "reason": reason})
         db.commit()
-        raise _limited(wait)
-    db.execute("INSERT INTO calls(id,model,started,tokens,output) VALUES(?,?,?,?,?)",
-               (call_id, model, now, budget, output_tokens))
+        raise _limited(wait, message)
+    db.execute("INSERT INTO calls(id,model,started,tokens,output,shop,actor,charge) VALUES(?,?,?,?,?,?,?,?)",
+               (call_id, model, now, budget, output_tokens, shop, actor, charge))
     _event(db, "model.request", {"role": role, "model": model, "reserved_tokens": budget,
                                  "reserved_output_tokens": output_tokens, "call_id": call_id})
     db.commit()
@@ -224,6 +278,9 @@ def _cooldown(model, wait):
 def completion(role, instruction, text, response_format, output_tokens):
     if role not in ROLES:
         raise ValueError("Unknown model role")
+    if role != "research" and not _uuid((_context.get() or (None, None, None))[1]):
+        # Every shop call counts against that shop's allowance, so none may go uncounted.
+        raise Problem(503, "This model call does not name its shop, so it was refused.")
     if _context.get() is None:
         with trace():
             return completion(role, instruction, text, response_format, output_tokens)

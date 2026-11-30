@@ -12,8 +12,9 @@ from qwiklog.errors import Problem
 
 
 ROLE_PERMISSIONS = {
-    "owner": frozenset({"shop.read", "entry.draft", "ledger.post", "catalogue.write", "audit.write"}),
-    "viewer": frozenset({"shop.read", "audit.write"}),
+    # model.use and audit.write: anything that calls the model, and its record, is the owner's.
+    "owner": frozenset({"shop.read", "entry.draft", "ledger.post", "catalogue.write", "model.use", "audit.write"}),
+    "viewer": frozenset({"shop.read"}),
 }
 
 

@@ -22,11 +22,20 @@ def store(monkeypatch, tmp_path):
     return db
 
 
-def interpret():
-    return gateway.structured("entry", "Return JSON.", "private shop words", {
-        "type": "object", "properties": {"kind": {"type": "string"}},
-        "required": ["kind"], "additionalProperties": False,
-    })
+SHOP, ACTOR = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+
+
+def interpret(shop=SHOP, actor=ACTOR, role="entry"):
+    with gateway.trace(shop, actor):
+        return gateway.structured(role, "Return JSON.", "private shop words", {
+            "type": "object", "properties": {"kind": {"type": "string"}},
+            "required": ["kind"], "additionalProperties": False,
+        })
+
+
+def send(role, words):
+    with gateway.trace(SHOP, ACTOR):
+        return gateway.structured(role, "System", words, {})
 
 
 def successful(url, *, headers, json, timeout):
@@ -65,7 +74,7 @@ def test_a_refused_call_holds_no_tokens_but_honors_shared_retry_after(store, mon
     monkeypatch.setattr(gateway.httpx, "post", limited)
     for role in ("entry", "question"):
         with pytest.raises(Problem) as err:
-            gateway.structured(role, "System", "hello", {})
+            send(role, "hello")
         assert err.value.status == 429
         assert 95 <= err.value.retry_after <= 97
     assert sent == [1]
@@ -77,7 +86,10 @@ def test_audit_correlates_without_text_or_credentials(store, monkeypatch):
     monkeypatch.setattr(gateway.httpx, "post", successful)
     shop, actor, evidence = uuid4(), uuid4(), uuid4()
     with gateway.trace(shop, actor) as trace_id:
-        assert interpret() == {"kind": "sale"}
+        assert gateway.structured("entry", "Return JSON.", "private shop words", {
+            "type": "object", "properties": {"kind": {"type": "string"}},
+            "required": ["kind"], "additionalProperties": False,
+        }) == {"kind": "sale"}
         gateway.audit("report.read", evidence_ids=[str(evidence), "untrusted string"],
                       credential="fixture-secret", text="private shop words")
     with sqlite3.connect(store) as db:
@@ -104,7 +116,7 @@ def test_oversized_input_and_daily_tokens_are_checked_before_transport(store, mo
     monkeypatch.setenv("QWIKLOG_GROQ_TPD", "2000")
     monkeypatch.setattr(gateway.httpx, "post", successful)
     with pytest.raises(Problem, match="per-call") as oversized:
-        gateway.structured("entry", "System", "a"*6000, {})
+        send("entry", "a"*6000)
     assert oversized.value.status == 422
     interpret()
     with sqlite3.connect(store) as db:
@@ -218,3 +230,72 @@ def test_the_output_cap_covers_the_measured_replies_with_room_to_spare():
         words = {case["id"]: case["text"] for case in map(json.loads, (root / suite / "dev.jsonl").open(encoding="utf-8"))}
         for item in map(json.loads, (root / "replies" / f"{suite}-dev.jsonl").open(encoding="utf-8")):
             assert item["completion_tokens"] * 1.2 <= gateway.output_cap(role, words[item["id"]]), item["id"]
+
+
+OTHER_SHOP, OTHER_ACTOR = "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"
+
+
+def test_a_shop_over_its_allowance_is_refused_while_another_still_works(store, monkeypatch):
+    monkeypatch.setenv("QWIKLOG_SHOP_DAILY_TOKENS", "900")
+    monkeypatch.setattr(gateway.httpx, "post", reply())  # each call uses 700 tokens
+    interpret()
+    with pytest.raises(Problem, match="This shop has used today's model allowance") as err:
+        interpret()
+    assert err.value.status == 429 and err.value.retry_after > 86000
+    assert interpret(OTHER_SHOP, OTHER_ACTOR) == {"kind": "sale"}
+
+
+def test_one_person_cannot_send_faster_than_their_rate(store, monkeypatch):
+    monkeypatch.setenv("QWIKLOG_ACTOR_RPM", "2")
+    monkeypatch.setattr(gateway.httpx, "post", successful)
+    interpret()
+    interpret()
+    with pytest.raises(Problem, match="too many requests") as err:
+        interpret()
+    assert err.value.status == 429 and 55 <= err.value.retry_after <= 61
+    assert interpret(actor=OTHER_ACTOR) == {"kind": "sale"}
+
+
+@pytest.mark.parametrize("how", ["research role", "evaluation setting"])
+def test_research_has_its_own_budget_and_cannot_use_up_the_shops(store, monkeypatch, how):
+    monkeypatch.setenv("QWIKLOG_RESEARCH_DAILY_TOKENS", "800")
+    monkeypatch.setenv("QWIKLOG_SHOP_DAILY_TOKENS", "2000")
+    monkeypatch.setattr(gateway.httpx, "post", reply())
+
+    def research():
+        if how == "research role":
+            return gateway.completion("research", "System", "words", {"type": "json_object"}, 100)
+        monkeypatch.setenv("QWIKLOG_BUDGET", "research")
+        try:
+            return interpret(actor=OTHER_ACTOR)
+        finally:
+            monkeypatch.delenv("QWIKLOG_BUDGET")
+
+    research()
+    with pytest.raises(Problem, match="research and evaluation allowance"):
+        research()
+    interpret()  # the shop is untouched by research spending
+    interpret()
+
+
+@pytest.mark.parametrize("role", ["entry", "question"])
+@pytest.mark.parametrize("shop", [None, "not-a-shop"])
+def test_a_shop_call_without_a_shop_is_refused(store, monkeypatch, role, shop):
+    monkeypatch.setattr(gateway.httpx, "post", lambda *a, **k: pytest.fail("unexpected network call"))
+    with pytest.raises(Problem, match="does not name its shop"):
+        if shop is None:
+            gateway.structured(role, "System", "words", {})
+        else:
+            interpret(shop, ACTOR, role)
+
+
+@pytest.mark.parametrize(("name", "value"), [
+    ("QWIKLOG_SHOP_DAILY_TOKENS", "0"), ("QWIKLOG_ACTOR_RPM", "many"),
+    ("QWIKLOG_RESEARCH_DAILY_TOKENS", "-5"), ("QWIKLOG_BUDGET", "free"),
+])
+def test_a_bad_allowance_setting_stops_before_transport(store, monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    monkeypatch.setattr(gateway.httpx, "post", lambda *a, **k: pytest.fail("unexpected network call"))
+    with pytest.raises(Problem) as err:
+        interpret()
+    assert err.value.status == 503

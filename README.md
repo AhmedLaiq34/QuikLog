@@ -78,9 +78,22 @@ Code also checks what the words say, and the card shows what it filled in:
 
 To enable speech, set `QWIKLOG_TRANSCRIPTION_MODE=groq` and restart the API. Recorded browser audio uses local FFmpeg to convert the clip to mono PCM before Groq transcription. A 16 kHz mono PCM WAV works directly. Keep clips within 10 MiB and two minutes. Audio budgets use `QWIKLOG_GROQ_AUDIO_RPM`, `QWIKLOG_GROQ_AUDIO_RPD`, `QWIKLOG_GROQ_AUDIO_ASH` and `QWIKLOG_GROQ_AUDIO_ASD`. Review the transcript before creating an entry.
 
-Every model call uses the local gateway. Set `QWIKLOG_GROQ_RPM`, `QWIKLOG_GROQ_RPD`, `QWIKLOG_GROQ_TPM`, `QWIKLOG_GROQ_TPD` and `QWIKLOG_GROQ_OTPM` (output tokens a minute, which Groq limits on the default model) at or below the organization’s actual limits. All API and experiment workers share `QWIKLOG_GATEWAY_DB` (default `.local/groq-gateway.sqlite3`). API workers also share `QWIKLOG_CONTINUATION_KEY_FILE` (default `.local/continuation.key`). Keep these files private. SQLite stores model-call reservations, cooldowns and redacted audit events.
+Every model call uses the local gateway. Set `QWIKLOG_GROQ_RPM`, `QWIKLOG_GROQ_RPD`, `QWIKLOG_GROQ_TPM`, `QWIKLOG_GROQ_TPD` and `QWIKLOG_GROQ_OTPM` (output tokens a minute, which Groq limits on the default model) at or below the organization’s actual limits. 
 
-Migration 005 gives each shop actor an owner or viewer role. Run `make -C ops init-db` then restart the API after upgrading. Existing actors retain owner rights. A viewer may inspect the shop’s books and ask questions. Drafting, adding catalogue records, and confirming payments or invoices require owner permission. Administrators manage these roles in `shop_actors`.
+Beneath the account's limits, the gateway keeps its own allowances:
+
+| Setting | Default | Limits |
+| --- | ---: | --- |
+| `QWIKLOG_SHOP_DAILY_TOKENS` | 100,000 | Tokens one shop may use in 24 hours |
+| `QWIKLOG_ACTOR_RPM` | 10 | Model requests one person may send in a minute |
+| `QWIKLOG_RESEARCH_DAILY_TOKENS` | 50,000 | Tokens experiment and evaluation runs may use in 24 hours, so they cannot use up the shops' quota |
+| `QWIKLOG_BUDGET` | `product` | Set to `research` to charge a process's calls to that allowance |
+
+`GET /api/health` says the process is up. `GET /api/ready` says it can serve: database (migrated), quota store and follow-up key. It does not check the model key, because the books can be read without one.
+
+All API and experiment workers share `QWIKLOG_GATEWAY_DB` (default `.local/groq-gateway.sqlite3`). API workers also share `QWIKLOG_CONTINUATION_KEY_FILE` (default `.local/continuation.key`). Keep these files private. SQLite stores model-call reservations, cooldowns and redacted audit events.
+
+Migration 005 gives each shop actor an owner or viewer role. Run `make -C ops init-db` then restart the API after upgrading. Existing actors retain owner rights. A viewer may inspect the shop’s books. Everything that uses the model (entries, questions and voice), adding catalogue records, and confirming payments or invoices require owner permission. Administrators manage these roles in `shop_actors`.
 
 `/api/ask` serves only the shop's own questions. The research experiment runs from the command line, never through the API. See the [research guide](research/README.md) and the [illustrated design and implementation guide](docs/guides/groq-workflows.pdf).
 
