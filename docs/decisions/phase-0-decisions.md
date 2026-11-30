@@ -1,7 +1,41 @@
 # Phase 0 decisions taken without the owner
 
-Choices made while building Phase 0 unattended (from 1 December 2026). Each can be reversed: read the
-reason, then say what to change. Decisions the owner made are in the build plan, section 17.
+Choices made while building Phase 0 unattended on 1 December 2026, and what was confusing along the way. Each decision can be changed: read the reason, then say what you want. Decisions the owner made are in the build plan, section 17.
+
+## Check these first
+
+These affect money, your repository or your quota. Numbers refer to the full table below.
+
+| # | In short | Shop example |
+| --- | --- | --- |
+| 1 | Every step was merged to `main` after CI passed, with no human review | 11 pull requests |
+| 16 | **The live app was completely broken before this phase**, and the gateway now enforces the limit that broke it | Every sentence you typed would have said "quota is busy" |
+| 22, 39, 40 | Code, not the model, decides cash. It leaves cash or price blank whenever the words might hold another figure | "2 doodh 150 each, easypaisa se diye": cash stays blank |
+| 38 | Every draft needs its "check the reading" box ticked and saved before approval | One extra step on every sale |
+| 28 | Allowances: 100,000 tokens a day per shop, 10 requests a minute per person, 50,000 a day for research | About 120 entries a day for one shop |
+| 18 | A very long entry can be refused with "split it into smaller entries" | A 30-item delivery bill |
+| 33 | While an approval's outcome is unknown, the card is locked | Power cut during Approve: only Retry works |
+| 30 | Viewers can read the books but no longer ask questions | |
+| 19, 27 | Live Groq runs used about 80,000 tokens, 40% of one day's free quota, without asking again | |
+| 21 | ADR 001 is marked final although two console checks are open | |
+
+## Confusions found in the plan
+
+| What | What was done |
+| --- | --- |
+| Section 6 and task 0.4 both used migration 006 | The audit store took 006. The Phase 1 ledger schema is now 007 |
+| Task 0.9 assumed a sale with no price already showed the catalogue price. Only offline mode did, silently | Built it, with a marker on the card |
+| An exit check said viewers cannot spend quota; the README said they could ask | You decided: only the owner uses the model |
+| The plan's token target assumed total tokens per minute bind. The binding limit turned out to be output tokens | Recalibrated. Eight one-line entries a minute fits, with little room to spare: longer entries will fit fewer |
+| Several tasks had no exit check | Added, in the phase log section 6 |
+| Task 0.7 asks to re-test the model on a Track E validation set, which does not exist yet | Left open |
+| You asked for a file named "phase 0 decisions.md" | Named `phase-0-decisions.md` and kept in `docs/decisions/`, following the repository's rules |
+
+## Still yours to do
+
+See section 10 of the [phase log](../implementation/phases/phase-0.md).
+
+## All decisions
 
 | # | Task | Decision | Why | To change it |
 | --- | --- | --- | --- | --- |

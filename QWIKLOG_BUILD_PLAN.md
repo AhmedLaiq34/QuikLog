@@ -236,16 +236,16 @@ Phases 1 and 2 can overlap once migration 007 (the ledger schema) is in. Migrati
 
 ### Exit checks
 
-- [ ] CI is green on a pull request: tests, build, pilot, lint and dependency scan.
-- [ ] The partial-entry sentences above keep every recognised field, with recorded replies.
-- [ ] Live and in tests: the udhaar sale records zero cash paid, and "Aslam se abhi kitne paise lene hain?" answers without asking for the period.
-- [ ] No product code path uses the offline rule parser, and tests pass with outbound access to Groq blocked.
-- [ ] With the key removed, entry and questions fail with a clear error and nothing substitutes for the model.
-- [ ] The lost-approval smoke test passes, with one event.
-- [ ] Every entry and question, including failures, can be reconstructed from PostgreSQL: words, mode, model, prompt hash, raw output, result and evidence.
-- [ ] A viewer cannot spend model quota or run the experiment. A shop over its allowance gets a clear refusal.
-- [ ] The pilot output is unchanged after the package split.
-- [ ] ADR 001 is final, and eight entries in one minute are accepted.
+- [x] CI is green on a pull request: tests, build, pilot, lint and dependency scan.
+- [x] The partial-entry sentences above keep every recognised field, with recorded replies.
+- [x] Live and in tests: the udhaar sale records zero cash paid, and "Aslam se abhi kitne paise lene hain?" answers without asking for the period.
+- [x] No product code path uses the offline rule parser, and tests pass with outbound access to Groq blocked.
+- [x] With the key removed, entry and questions fail with a clear error and nothing substitutes for the model.
+- [x] The lost-approval smoke test passes, with one event.
+- [x] Every entry and question, including failures, can be reconstructed from PostgreSQL: words, mode, model, prompt hash, raw output, result and evidence.
+- [x] A viewer cannot spend model quota or run the experiment. A shop over its allowance gets a clear refusal.
+- [x] The pilot output is unchanged after the package split.
+- [x] ADR 001 is final, and eight entries in one minute are accepted.
 
 ---
 
@@ -606,7 +606,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 
 | Phase | Started | Finished | Log | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | 30 Nov 2026 | | [phase-0.md](docs/implementation/phases/phase-0.md) | Test suite and CI built. CI not yet proven on a pull request |
+| 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/implementation/phases/phase-0.md) | All tasks and exit checks done. Review the [decisions taken](docs/decisions/phase-0-decisions.md). Open: Groq console checks, Track E review and splits |
 | R0 | | | | |
 | 1 | | | | |
 | 2 | | | | |

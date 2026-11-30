@@ -1,6 +1,8 @@
 # Phase 0: Foundations and safety net
 
-Working plan and log for Phase 0 of `QWIKLOG_BUILD_PLAN.md` (section 7). Status: **in progress. Test suite and CI (0.1) built and passing locally; not yet proven on a pull request. No product code has changed.**
+Working plan and log for Phase 0 of `QWIKLOG_BUILD_PLAN.md` (section 7). Status: **complete, 1 December 2026.** All ten tasks are merged to `main` through pull requests 1 to 11 with green CI, and every exit check in section 6 was run. What is left for people to do is in section 10. Choices made without the owner are in [phase-0-decisions.md](../../decisions/phase-0-decisions.md).
+
+Sections 1 to 4 describe the starting point and the plan as agreed; sections 5a, 6, 9 and 10 describe the result.
 
 ## 1. Baseline (30 November 2026, commit `0e1a4c3`)
 
@@ -173,49 +175,38 @@ Each task lists what changes, how it is tested and its exit check. "Recorded rep
 
 ## 5a. Test suite
 
+358 backend tests, 3 web tests, 17 browser tests and the research pilot. None calls Groq.
+
 | Layer | Where | What it proves | Model |
 | --- | --- | --- | --- |
-| Module and database tests | `tests/capture`, `tests/ledger`, `tests/platform`, `tests/research` | Rules, constraints, tenant isolation, gateway quotas | Stubbed |
-| HTTP workflow tests | `tests/system` | Shop workflows through the public API on real PostgreSQL | Stubbed |
-| Phase 0 acceptance | `tests/system/test_phase0_acceptance.py` | What 0.2 and 0.5 to 0.10 must do | Hand-written replies |
+| Module and database tests | `tests/capture`, `tests/ledger`, `tests/platform`, `tests/ask`, `tests/research` | Rules, constraints, tenant isolation, gateway quotas | Stubbed |
+| HTTP workflow tests | `tests/system` | Shop workflows through the public API on real PostgreSQL, the audit store | Stubbed |
+| Phase 0 acceptance | `tests/system/test_phase0_acceptance.py` | The tasks' required behaviour, written before the code | Hand-written replies |
+| Review findings | `tests/capture/test_review_findings.py`, `tests/ledger/test_filled_values.py` | The ten defects found at review stay fixed | Hand-written replies |
+| Recorded live replies | `tests/evals`, `evals/replies` | The code does not score worse on what the model really replied | Saved replies |
 | Suite safety | `tests/conftest.py`, `tests/platform/test_suite_safety.py` | No test can reach Groq or use `.env` model settings | None |
 | Web unit tests | `apps/web/tests` | Money parsing and request handling | None |
-| Browser, real stack | `apps/web/e2e/ledger.spec.mjs`, `phase0.spec.mjs` | What a shopkeeper does, on the real API and database | `tests/e2e/replies.json` |
+| Browser, real stack | `apps/web/e2e/ledger.spec.mjs`, `phase0.spec.mjs` | What a shopkeeper does, on the real API and database | `tests/replies.json` |
 | Browser, forced failures | `apps/web/e2e/payment-retry.spec.mjs`, `clarification.spec.mjs` | Lost responses and quota refusals, with a synthetic API | None |
 | Research pilot | `research/pilot.py` against `research/results/dev-pilot-1-offline.json` | Experiment output unchanged | None |
 | Repository guards | `scripts/check_commits.sh` | Migrations append-only, single commit author | None |
-| Live checks (by hand) | 0.7 and 0.9 | Prompt behaviour a stub cannot show | Real Groq |
 
-**Expected failures.** Behaviour not yet built is marked `xfail(strict=True)` in pytest and `test.fail()` in Playwright. Building a task includes removing its markers. Each marker was checked by running the test without it: every one fails for the defect it names.
-
-| Task | Backend acceptance | Browser | Still to write with the task |
-| --- | --- | --- | --- |
-| 0.2 | 3 | 1 | |
-| 0.3 | | 1 | |
-| 0.4 | | | Table, isolation and reconstruction tests (columns are not designed yet) |
-| 0.5 | 1 | | Pilot comparison already runs in CI |
-| 0.6 | 2 | | Shop allowance, per-actor rate, research budget |
-| 0.7 | 3 | | Live check of eight entries |
-| 0.8 | 2 | | |
-| 0.9 | 5 | | Catalogue price marker on the card. "chai liye" is a live check |
-| 0.10 | 1 | 1 | |
-
-Contracts the tests fix ahead of the build: `create-shop --shop-name X` prints the token last. The recovery button reads "Check this approval". A credit warning is part of the draft's own issues and names "udhaar" or "credit".
+CI blocks on any `pip-audit` finding and on `npm audit` findings of high severity or worse.
 
 ## 6. Exit checks (plan section 7, plus additions)
 
-- [ ] CI is green on a pull request: tests, build, pilot, lint, type check, dependency scan, browser smoke tests, migration guard and co-author check.
-- [ ] The partial-entry sentences keep every recognised field, with recorded replies.
-- [ ] Live and in tests: the udhaar sale records zero cash paid, "Aslam ne 3 packet chai liye" is a sale, and "Aslam se abhi kitne paise lene hain?" answers without asking for the period.
-- [ ] No product code path uses the offline rule parser, and tests pass with outbound access to Groq blocked.
-- [ ] With the key removed, entry and questions fail with a clear error and nothing substitutes for the model.
-- [ ] The lost-approval smoke test passes, with one event.
-- [ ] Every entry and question, including failures, can be reconstructed from PostgreSQL.
-- [ ] A viewer cannot spend model quota or run the experiment. A shop over its allowance gets a clear refusal.
-- [ ] The pilot output is unchanged after the package split.
-- [ ] ADR 001 is final, and eight entries in one minute are accepted.
-- [ ] *(added)* `create-shop` makes an empty shop, and no default token remains.
-- [ ] *(added)* `/api/ready` reports a stopped database.
+- [x] CI is green on a pull request: tests, build, pilot, lint, type check, dependency scan, browser tests, migration guard and co-author check. *Pull requests 1 to 11; the guards were shown to block bad changes.*
+- [x] The partial-entry sentences keep every recognised field, with recorded replies. *Acceptance and browser tests.*
+- [x] Live and in tests: the udhaar sale records zero cash paid, "Aslam ne 3 packet chai liye" is a sale, and "Aslam se abhi kitne paise lene hain?" answers without asking for the period. *Live runs of 1 December; `tests/evals`.*
+- [x] No product code path uses the offline rule parser, and tests pass with outbound access to Groq blocked. *`tests/research/test_frozen.py`; 358 passed with the blocked-network command.*
+- [x] With the key removed, entry and questions fail with a clear error and nothing substitutes for the model. *Live walkthrough and acceptance test.*
+- [x] The lost-approval browser test passes, with one event.
+- [x] Every entry and question, including failures, can be reconstructed from PostgreSQL. *`tests/system/test_audit.py`. Voice transcription is not covered (Phase 5).*
+- [x] A viewer cannot spend model quota or run the experiment. A shop over its allowance gets a clear refusal.
+- [x] The pilot output is unchanged after the package split. *Byte-identical, checked in CI on every pull request.*
+- [x] ADR 001 is final, and eight entries in one minute are accepted. *Live: eight in 5.5 seconds. The ADR has two console checks open for the owner.*
+- [x] *(added)* `create-shop` makes an empty shop, and no default token remains.
+- [x] *(added)* `/api/ready` reports an unreachable database.
 
 ## 7. Risks
 
@@ -254,3 +245,15 @@ Contracts the tests fix ahead of the build: `create-shop --shop-name X` prints t
 | 1 Dec 2026 | 0.3 | Owner | Checkpoint before confirming, locked card while unresolved, "Check this approval" after reload | Browser: lost reply, request never sent, refusal and another shop. One event each time |
 | 1 Dec 2026 | 0.10 | Owner | Offline parser, rule question interpreter and mode settings removed. Tests use recorded replies. README, `.env.example` and fallback register updated | 336 backend and 15 browser tests, no expected failures left. Pilot unchanged. Live walkthrough on a fresh database matched every README figure, and with the key removed entry and questions returned a clear error |
 | 1 Dec 2026 | Review | Owner | Code review of the phase diff (`0e1a4c3..a9b8f4b`) found 10 defects, 7 of them able to record or answer something wrong: a spelled part payment becoming the full total, digital payments booked as cash, a spoken price replaced by the catalogue price, a qualified period answered for the wrong dates, a stale cash total after edits, a sale price carried into a purchase, and follow-ups refused over capitals. All 10 fixed, each with a test | 358 backend and 17 browser tests. Saved-reply scores unchanged. Live browser pass on a throwaway database: purchase, udhaar sale, balance question and an Easypaisa sale, no page errors |
+| 1 Dec 2026 | Close | Owner | Exit checks ticked here and in the plan. Section 19 updated | `main` CI green. 22 CI runs, all passed, about 68 of the free plan's 2,000 monthly minutes. All commits single-author |
+
+## 10. Left for the team
+
+| Item | Why it is open |
+| --- | --- |
+| Groq console: hover over tokens per minute for an input limit; decide on Zero Data Retention in Data Controls; read the terms of use before real shop data | Only the account owner can see the console |
+| A second person reviews `evals/*/dev.jsonl`; write validation and test splits (Track E targets 60/40/40) | One unreviewed author wrote the 52 development cases |
+| Re-test the model choice on a validation set (task 0.7) | There is no validation set yet |
+| Regenerate `QWIKLOG_BUILD_PLAN.pdf` and `docs/guides/groq-workflows.pdf` | They predate Phase 0. The guide still describes offline behaviour |
+| Remove `QWIKLOG_CAPTURE_MODE` and `QWIKLOG_QUERY_MODE` from each `.env` | No longer read |
+| Assign streams A, B and C | Owner's decision, after Phase 0 |
