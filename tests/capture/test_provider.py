@@ -24,7 +24,7 @@ def _extraction():
 
 
 def test_extraction_uses_strict_schema_and_only_source_words(monkeypatch):
-    from qwiklog import gateway
+    from qwiklog.ai import gateway
 
     def structured(role, instruction, text, schema):
         assert role == "entry" and text == _TEXT
@@ -42,7 +42,7 @@ def test_extraction_uses_strict_schema_and_only_source_words(monkeypatch):
 
 
 def _extract(monkeypatch, extraction, text=_TEXT):
-    from qwiklog import gateway
+    from qwiklog.ai import gateway
 
     monkeypatch.setattr(gateway, "structured", lambda *_: extraction)
     return provider.extract_mentions(text)
@@ -105,7 +105,7 @@ def test_an_unverifiable_total_stays_blank_never_zero(monkeypatch, field, value,
 
 
 def test_source_amount_without_per_unit_basis_stays_unresolved(monkeypatch):
-    from qwiklog import gateway
+    from qwiklog.ai import gateway
 
     extraction = _extraction()
     extraction["lines"][0]["unit_price_paisa"]["source"] = "125.50 rupay"

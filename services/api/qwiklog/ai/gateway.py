@@ -20,7 +20,7 @@ from uuid import UUID, uuid4
 
 import httpx
 
-from .errors import Problem
+from ..errors import Problem
 
 ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 MODELS = {"openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"}

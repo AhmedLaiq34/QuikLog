@@ -1,7 +1,7 @@
 """Freeze the three generator conditions. Evaluation golds are never imported here."""
 
 import json
-from .. import gateway
+from ..ai import gateway
 from ..errors import Problem
 
 from .registry import METRICS, REGISTRY_VERSION

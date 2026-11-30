@@ -31,7 +31,7 @@ def recorded(url, **kwargs):
 
 
 def main():
-    from qwiklog import gateway
+    from qwiklog.ai import gateway
     from qwiklog.main import app
     from qwiklog.platform import manage
 

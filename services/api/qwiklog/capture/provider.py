@@ -87,7 +87,7 @@ def extract_mentions(text: str) -> dict:
     A reply that breaks the schema is refused. A single phrase or number that cannot be checked
     against the words blanks only its own field, with an issue naming it for the owner.
     """
-    from qwiklog import gateway
+    from qwiklog.ai import gateway
 
     result = gateway.structured("entry", _PROMPT, text, _Extraction.model_json_schema())
     try:

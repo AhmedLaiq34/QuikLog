@@ -2,8 +2,7 @@
 
 import os
 
-from qwiklog import gateway
-from qwiklog import audio_gateway
+from qwiklog.ai import audio_gateway, gateway
 from qwiklog.errors import Problem
 
 from . import provider

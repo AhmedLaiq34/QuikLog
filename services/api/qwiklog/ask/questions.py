@@ -188,7 +188,7 @@ def _prepare(question, catalog, as_of, mode, plan, selection, turns=()):
 def prepare_product(question, catalog, as_of, *, mode, selection=None):
     """Interpret using question text alone. Local tools bind records and build SQL."""
     if mode == "groq":
-        from qwiklog import gateway
+        from qwiklog.ai import gateway
 
         raw = gateway.structured("question", INSTRUCTIONS, question, QuestionPlan.model_json_schema())
         plan = _plan(raw, question)
@@ -256,7 +256,7 @@ def reply_product(question, catalog, as_of, state, reply, *, mode):
     transcript = _transcript(question, turns)
     previous = state.get("plan")
     if mode == "groq":
-        from qwiklog import gateway
+        from qwiklog.ai import gateway
 
         context = json.dumps({"question": question, "previous_replies": history,
                               "clarification": state["prompt"], "reply": reply}, ensure_ascii=False)

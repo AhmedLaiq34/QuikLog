@@ -11,7 +11,7 @@ import wave
 import httpx
 
 from . import gateway
-from .errors import Problem
+from ..errors import Problem
 
 
 MODEL = "whisper-large-v3-turbo"

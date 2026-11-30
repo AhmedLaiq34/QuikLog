@@ -17,7 +17,7 @@ def chat_response(reply, *, status=200, tokens=650):
 
 def stub_groq(monkeypatch, reply, *, status=200, expected_text=None):
     """Answer every model call with one recorded reply. Returns the request bodies."""
-    from qwiklog import gateway
+    from qwiklog.ai import gateway
 
     calls = []
     monkeypatch.setenv("GROQ_API_KEY", "test-only")

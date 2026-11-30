@@ -7,7 +7,7 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from qwiklog import gateway
+from qwiklog.ai import gateway
 from qwiklog.errors import Problem
 
 

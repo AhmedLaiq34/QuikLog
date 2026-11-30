@@ -11,7 +11,8 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import capture, continuation, gateway, ledger
+from . import capture, continuation, ledger
+from .ai import gateway
 from .ask import questions
 from .api_models import (
     ConfirmInput, DraftInput, EditInput, PartyInput, PartyStatement, ProductInput,

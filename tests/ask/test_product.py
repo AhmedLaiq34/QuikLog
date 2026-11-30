@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from qwiklog import gateway
+from qwiklog.ai import gateway
 from qwiklog.ask.questions import prepare_product, reply_product, resume_product
 from qwiklog.errors import Problem
 from qwiklog.reporting import run_prepared

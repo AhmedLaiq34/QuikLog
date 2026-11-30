@@ -8,7 +8,7 @@ import wave
 import httpx
 import pytest
 
-from qwiklog import audio_gateway as audio
+from qwiklog.ai import audio_gateway as audio
 from qwiklog.capture import transcribe
 from qwiklog.errors import Problem
 
