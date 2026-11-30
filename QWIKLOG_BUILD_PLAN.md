@@ -11,15 +11,19 @@ Each phase is built in its own working sessions. Start a phase by reading this f
 Checked against the code and by running it on 30 November 2026:
 
 - **Baseline passes.** 267 backend tests, 3 web tests, the production build and the offline research pilot (144 of 144) all pass.
-- **Working today:** typed purchase and sale drafts with review and approval, moving-average stock and cost, cash and credit, customer receipts and supplier payments, party statements, tenant isolation, owner and viewer roles, a quota gateway for Groq, and offline Ask for four measures.
+- **Working today:** typed purchase and sale drafts with review and approval, moving-average stock and cost, cash and credit, customer receipts and supplier payments, party statements, tenant isolation, owner and viewer roles, a quota gateway for Groq, and Ask for four measures.
 - **Defects to fix first** (Phase 0):
   - One failed check on a Groq reply rejects the whole entry. If the model writes "noor" for "Noor", nothing is kept.
-  - The offline parser often keeps nothing. "Aslam ko 2 doodh becha 150 ka" gives no customer, product or quantity.
+  - A product named without a unit loses its quantity and price. "Aslam ko 2 doodh becha 150 ka" loses the 2 (`capture/__init__.py` treats a missing unit as a wrong unit).
+  - "Aslam ko do botal doodh udhaar diye." is not recorded as zero cash paid, and the sale price is left blank.
+  - The worked example "Aslam se abhi kitne paise lene hain?" asks for the period instead of answering.
+  - The gateway reserves about eight times the tokens an entry uses on the chosen model, so a fifth entry within a minute is refused.
+  - "Aslam ne 3 packet chai liye" (a sale) was read as a purchase by every model tested.
   - If an approval response is lost and the page reloads, a sale or purchase draft disappears from the screen. Re-entering it could post it twice. Payments already recover from this.
   - Questions, their interpretation and the model's raw output are not stored, so a wrong answer cannot be traced.
   - Model quota is shared by every shop, and a viewer can spend it, including through the research option on `/api/ask`.
 - **The research experiment cannot measure a model yet** (details in Phase R0). The rule parser decides what the model may answer, only the graph arm is told the chosen measure, joins are forbidden, and a live run has no pacing.
-- **No model has ever run against this code.** There is no Groq key yet, and FFmpeg is not installed.
+- **First live Groq run (30 November 2026, five fictional sentences).** The calls and strict schemas work. An entry used about 1,270 tokens and a question about 515. The account's Free-plan limits match the numbers in `gateway.py`. Speech is untested, and FFmpeg is not installed. Five sentences are a smoke test, not a measure of accuracy. Those readings were on `gpt-oss-20b`. A comparison the same day moved the project to `qwen/qwen3.8-27b` (ADR 001).
 
 Supporting documents:
 
@@ -43,6 +47,7 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 - Entries and payments by typing or speaking in Roman Urdu, Urdu script, English or a mix, with clarification that keeps every other field.
 - Questions and reports on stock, sales, purchases, expenses, customer and supplier balances, profit and period comparisons, each figure linked to its records.
 - A Telegram channel using the same drafts and approval.
+- Groq models interpret words, and nothing substitutes for them. If the models cannot be used, entry and questions fail with a clear error.
 - Packaged to run on one host with Docker Compose, with backups and a rehearsed restore.
 
 **Where we stop.** No paid hosting, scaling or production identity provider. Before real users, the owner plans to move to paid model APIs behind a privacy gateway. That is outside this plan.
@@ -63,6 +68,9 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 **Engineering rules**
 
 - **The principle stays:** the model interprets words, Python validates and resolves, PostgreSQL computes every amount, and the human approves every posting.
+- **No fallbacks unless they make sense.** The product is built around LLMs and is not expected to work without them. Every fallback that is added, kept or found is reported to the owner and listed in the register below.
+- **No offline interpretation mode** (after task 0.10). Deterministic Python stays for name resolution, number and wording checks, validation and every calculation.
+- **Tests and CI never call Groq.** They use recorded or stubbed model replies. Each developer uses their own free-plan key, kept in `.env`.
 - **Never edit an applied migration.** Add `006_*.sql` onwards. A new event kind needs its own balance validator, a review of the reporting views and reader grants, and (if it moves money out) the posting-lock and cash-availability triggers.
 - **Money is integer paisa, quantities are decimal strings,** the business calendar is Asia/Karachi and IDs are UUIDs.
 - **Prompts, schemas and model settings are versioned.** Any change to them is re-evaluated against the evaluation sets before it is merged (Track E).
@@ -70,6 +78,25 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 - **Frontend:** read the relevant guide under `apps/web/node_modules/next/dist/docs/` before writing Next.js code (`apps/web/AGENTS.md`).
 - **Repository:** no loose files in the root apart from this plan, the README and standard configuration. Decisions go in `docs/decisions/`, and phase logs in `docs/implementation/phases/`.
 - **Git:** commit and push only when the owner asks. Commits are authored by `i230657@isb.nu.edu.pk`, the account signed in to the GitHub CLI. **Every commit has a single author: never add a `Co-authored-by` trailer**, even if a tool suggests one (`CLAUDE.md`). Check outgoing commits before pushing. Never commit `.env`, keys, `.local/`, the brief or `course-lectures/`.
+
+### Fallback register
+
+Every fallback or silent default that changes what the product does. Update it whenever one is added, changed or removed. Ordinary settings with defaults (quota ceilings, file paths, ports, local API address) are not listed.
+
+| Fallback | Where | Decision |
+| --- | --- | --- |
+| An unset capture or question mode silently uses the offline rules | `capture/__init__.py`, `main.py`, `research/__init__.py` | Remove (0.10) |
+| Offline rule parser and rule question interpreter | `capture/offline.py`, `research/` | Remove from the product (0.10) |
+| Error messages telling the user to enter it manually, though no manual entry exists | `gateway.py`, `capture/provider.py` | Remove (0.10) |
+| With no model setting, the code uses `gpt-oss-20b` instead of the chosen model | `gateway.py` | Change (0.7): make the chosen model the default |
+| Seeding uses the guessable token `qwiklog-demo-token` when none is set | `platform/manage.py` | Remove (0.8) |
+| A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
+| A wrong transcript can be re-recorded, edited or typed instead | Voice review (Phase 5) | Keep: typing is a normal input and still uses the model |
+| A sale with no stated price takes the catalogue price, marked as such | Draft card (0.9, from the language spec) | Keep: shown before approval |
+| No stated discount means zero | `capture/provider.py` | Keep: shown before approval |
+| An unreadable `Retry-After` from Groq means waiting 60 seconds | `gateway.py` | Keep |
+| If browser storage is blocked, the sign-in is silently not remembered after a reload | `apps/web/app/page.tsx` | Keep until 2.1 replaces sign-in |
+| The study shrinks to 24 question families if review time or quota runs short | Research protocol (R1, R2) | Keep: declared before the test set is opened |
 
 ## 4. Team and workstreams
 
@@ -106,7 +133,7 @@ Voice testing needs three consenting speakers. One speaker's recordings are rese
 
 | Phase | Name | Depends on | Size |
 | --- | --- | --- | --- |
-| **0** | Foundations and safety net | none | M |
+| **0** | Foundations and safety net | none | L |
 | **R0** | Research harness repair and headroom check | 0.5 | M |
 | **1** | Ledger completion | 0 | L |
 | **2** | Accounts, catalogue and vocabulary | 0, ledger schema from 1.1 | L |
@@ -132,23 +159,23 @@ Phases 1 and 2 can overlap once migration 006 (the ledger schema) is in. R0 runs
 
 ## 7. Phase 0: Foundations and safety net
 
-**Goal.** Make every later change safe, traceable and measurable, and fix the defects that lose shop data.
+**Goal.** Make every later change safe, traceable and measurable, fix the defects that lose shop data or fail on the headline sentences, and remove offline mode.
 
-**Entry conditions.** None. The Groq key from the owner is needed for task 0.7 only.
+**Entry conditions.** None. A Groq free-plan key is in place.
 
 ### Tasks
 
 **0.1 Repository hygiene and CI** (Stream C)
 - `.gitignore` already ignores the brief and `course-lectures/` (done 30 November 2026).
 - Add `.env.example` listing every variable, with model settings commented out.
-- Add GitHub Actions: backend tests with a PostgreSQL service, web tests, production build, offline pilot and a dependency vulnerability scan (`pip-audit`, `npm audit`). Check the free minutes for a private repository. CI never calls Groq.
+- Add GitHub Actions: backend tests with a PostgreSQL service, web tests, production build, offline pilot and a dependency vulnerability scan (`pip-audit`, `npm audit`). Check the free minutes for a private repository. CI never calls Groq. The "offline pilot" is the research harness's deterministic regression check, not a product mode; it stays until R0 replaces it with recorded replies.
 - Add `ruff` and TypeScript `--noEmit` checks.
 
 **0.2 Keep partial entries** (Stream B)
 - In `capture/provider.py`, a phrase or number that fails its check blanks that field and adds an issue naming it. The rest of the entry is kept. Only an invalid schema rejects the reply.
 - Compare source phrases after normalising case, Unicode and whitespace (`vocab.normalize`), not byte for byte.
-- In the offline parser, keep whatever was recognised (party, quantity, price) when the sentence is not fully understood, as the Groq path does.
-- Test with: "Noor se 10 bottles khareedi 100 rupay each ki" (keep purchase, Noor, 10 bottles and PKR 100 each, then ask which product and how much was paid), "noor" and "bottles" variants, and "Aslam ko 2 doodh becha 150 ka".
+- In `capture/__init__.py`, a missing unit is not a unit mismatch. Keep the quantity and price, read them in the product's base unit, and show that unit on the card. Block them only when a different unit was actually said.
+- Test with recorded replies: "Noor se 10 bottles khareedi 100 rupay each ki" (keep purchase, Noor, 10 bottles and PKR 100 each, then ask which product and how much was paid), "noor" and "bottles" variants, and "Aslam ko 2 doodh becha 150 ka" (keep Aslam, milk and 2, then ask whether 150 is per bottle or the total).
 
 **0.3 Lost approval recovery** (Streams A and C)
 - Add `GET /api/drafts/{id}`, returning the draft, its current revision and its event if posted.
@@ -173,28 +200,49 @@ Phases 1 and 2 can overlap once migration 006 (the ledger schema) is in. R0 runs
 - Per-shop daily token allowance and per-actor request rate limit, alongside the per-model ceilings.
 - A separate research budget, so an experiment run cannot use up product quota.
 - Add `GET /api/ready`, which checks the database, the gateway store and the continuation key. `/api/health` stays liveness only.
-- Return a clear message when a shop's daily allowance is used up. Offline mode and manual entry keep working.
+- A refused call returns a clear error.
 
-**0.7 Groq onboarding and measurement** (Stream B, needs the owner's key)
+**0.7 Groq onboarding and measurement** (Stream B)
 - The key goes in `.env` only, never in a commit, log or test.
-- Check the account: available model IDs, per-model limits, whether limits are per model, strict `json_schema` support for these schemas, and the data-use terms. Update the allow-list and `CEILINGS` in `gateway.py`.
-- Run about 30 real sentences through entry and questions. Record actual tokens against the byte-based reservation, latency, truncations and schema failures.
-- Calibrate the reservation (actual tokens with a safety margin), so entries up to the API's 4,000-character limit are accepted.
-- Write the findings to `docs/decisions/001-groq-free-tier-measurements.md`. Its numbers set how many model calls per turn are affordable, which decides part of Phase 3.
+- Done on 30 November 2026: the four models in use are listed on the account; the limits match `gateway.py` (text models 30 requests and 8,000 tokens a minute, 1,000 requests and 200,000 tokens a day; speech 20 and 2,000 requests, 7,200 and 28,800 audio seconds an hour and a day); strict `json_schema` works for the entry and question schemas.
+- Still to check: whether usage is counted per model, the data-use terms and Data Controls page, and whether the account has separate input and output token limits (hover over tokens per minute on the Limits page).
+- Run about 30 real sentences through entry and questions. Record actual tokens against the byte-based reservation, latency, truncations and schema failures. First readings: an entry reserved about 5,830 and used 690 on Qwen (1,270 on `gpt-oss-20b`); a question reserved about 2,970 and used 265 (515).
+- Calibrate the reservation (actual tokens with a safety margin), so eight entries in a minute are accepted and entries up to the API's 4,000-character limit are accepted. Longer Urdu-script entries need their own measurement.
+- **Model (provisional, ADR 001):** `qwen/qwen3.8-27b`, chosen after comparing it with `gpt-oss-20b`, `gpt-oss-120b` and `allam-2-7b`. It uses about 690 tokens an entry and 265 a question, so roughly 290 entries a day on one account. It is a Groq preview model that may be withdrawn. Make it the code default, and re-test the choice on the Track E validation set.
+- Keep evaluation runs off the product's allowance.
+- Complete `docs/decisions/001-groq-free-tier-measurements.md`, which is provisional. Its numbers set how many model calls per turn are affordable, which decides part of Phase 3.
 
 **0.8 Shop provisioning without demo data** (Stream A)
 - Split `manage.py seed` into `create-shop` (a shop and an owner credential, with no products, parties or opening cash) and `seed-demo` (the current fixture).
 - This lasts until Phase 2 adds self-service accounts.
 
+**0.9 Fix the live Groq path** (Stream B)
+- "udhaar", "ادھار" and "on credit" mean zero cash paid. Strengthen the prompt, and add a Python check that flags a draft whose words state credit but whose payment is blank.
+- A sale with no stated price shows the catalogue price, marked as coming from the catalogue.
+- The prompt takes the shopkeeper's point of view. "Aslam ne 3 packet chai liye" is a sale, although all three tested models read it as a purchase.
+- A quantity returned as a number word ("دس", "do", "آدھا") is converted, not rejected.
+- For a cash sale with no amount, Python fills in the total. The model never calculates it.
+- Questions: "abhi", "aaj" and "now" in the words must not be lost when the model returns no period. Code reads the period from the original question and asks only when the two truly conflict.
+- Add each failing sentence and its recorded reply as a regression test, and to the Track E development set.
+
+**0.10 Retire offline mode** (Stream B)
+- Replace offline-mode tests with recorded or stubbed model replies. Remove `capture/offline.py`, the product's rule-based question interpreter, and the capture and question mode settings.
+- The research harness keeps its own frozen copy of the rules (0.5) until R0 removes its dependence on them.
+- A missing or unusable key makes entry and questions fail with a clear error. Remove error messages that suggest manual entry.
+- Update the README, `.env.example` and the fallback register (section 3).
+
 ### Exit checks
 
 - [ ] CI is green on a pull request: tests, build, pilot, lint and dependency scan.
-- [ ] The three partial-entry sentences above keep every recognised field, in offline and Groq-stub modes.
+- [ ] The partial-entry sentences above keep every recognised field, with recorded replies.
+- [ ] Live and in tests: the udhaar sale records zero cash paid, and "Aslam se abhi kitne paise lene hain?" answers without asking for the period.
+- [ ] No product code path uses the offline rule parser, and tests pass with outbound access to Groq blocked.
+- [ ] With the key removed, entry and questions fail with a clear error and nothing substitutes for the model.
 - [ ] The lost-approval smoke test passes, with one event.
 - [ ] Every entry and question, including failures, can be reconstructed from PostgreSQL: words, mode, model, prompt hash, raw output, result and evidence.
 - [ ] A viewer cannot spend model quota or run the experiment. A shop over its allowance gets a clear refusal.
 - [ ] The pilot output is unchanged after the package split.
-- [ ] ADR 001 records real Groq measurements, or the task is marked blocked on the key.
+- [ ] ADR 001 is final, and eight entries in one minute are accepted.
 
 ---
 
@@ -259,7 +307,8 @@ Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, e
 - Bearer tokens remain only for API clients and Telegram linking, can be rotated and revoked, and are stored hashed as today.
 - Row-level security now keys on the session's actor and shop. Keep the token-digest binding for bearer clients.
 - Rate-limit sign-in attempts. Add CSRF protection for cookie requests.
-- Remove the "enter your shop token" screen, keeping it only behind a developer flag.
+- Read-only endpoints use the reader database role. Today the summary, statement and receipt endpoints use the writer role in a read-only transaction.
+- Remove the "enter your shop token" screen.
 
 **2.2 Catalogue maintenance**
 - Edit product name, sale price and aliases. A unit change is allowed only before the product has any movements.
@@ -310,18 +359,18 @@ The owner's earlier design (rewriter, tool-using agent with read-only database t
 - **Research:** current practice for structured extraction and for agent and tool-calling designs in low-resource and code-mixed languages, entity resolution against a catalogue, clarification dialogue, and small-model reviewers. Use primary sources and say which claims are measured and which are opinion.
 - **Candidates to compare,** at minimum:
   1. a single structured call per turn, with Python doing resolution and clarification (today's design, improved);
-  2. rules first, using the model only when the rules do not fully succeed;
-  3. a single call plus one conditional second call that sees a shortlist of candidates and returns one offered ID or "ask";
-  4. a tool-calling agent with read-only lookup tools and a step limit;
-  5. any of these with a query rewriter or a reviewer model added.
+  2. a single call plus one conditional second call that sees a shortlist of candidates and returns one offered ID or "ask";
+  3. a tool-calling agent with read-only lookup tools and a step limit;
+  4. any of these with a query rewriter or a reviewer model added.
+- **Not a candidate:** an offline rule parser as a first step or fallback (owner's decision, 30 November 2026). Deterministic checks on the model's reply, such as for credit wording and numbers, are in scope.
 - **For each candidate:** expected accuracy, Groq calls and tokens per turn under the free-tier limits, latency, how often quota would refuse it, failure modes, what shop data the model sees, and how it is audited.
 - **Prototype and measure** the two or three strongest candidates on the development set only. Report field accuracy, the rate of wrong values shown without a warning, calls and tokens per successful draft, and latency.
-- **Deliver** ADR 004 with the recommendation, the evidence and the rejected options, and apply the same decision to questions (Phase 4). Decide the role of the offline parser: fallback, router, or retired.
+- **Deliver** ADR 004 with the recommendation, the evidence and the rejected options, and apply the same decision to questions (Phase 4).
 - **The owner approves ADR 004 before 3.1 starts.**
 
 ### Tasks after the decision
 
-1. **Transaction kinds.** Extract every kind from Phase 1, each with its own typed schema and validator: sale, purchase, customer receipt, supplier payment, expense, sales return, supplier return. Recognise the kind first (by rules or the model, per ADR 004), then extract with that kind's schema, so each request stays small.
+1. **Transaction kinds.** Extract every kind from Phase 1, each with its own typed schema and validator: sale, purchase, customer receipt, supplier payment, expense, sales return, supplier return. Recognise the kind first (per ADR 004), then extract with that kind's schema, so each request stays small.
 2. **Multi-item entries**, with item order preserved.
 3. **Settlement details:** split tenders, credit, discount scope (whole bill or per item, asking when unclear), the stated price basis (each, per weight or line total), and a stated bill total that differs from the computed total blocks approval.
 4. **Number handling:** a deterministic table of Roman Urdu and Urdu number words ("do", "dhai sau", "ڈیڑھ سو") and Urdu digits. Every extracted number is checked against its source words, or is highlighted as unverified on the card.
@@ -333,7 +382,8 @@ The owner's earlier design (rewriter, tool-using agent with read-only database t
 
 ### Acceptance
 
-- Every `refinement/language.md` acceptance fixture behaves as specified in Groq mode.
+- Every `refinement/language.md` acceptance fixture behaves as specified with the live model.
+- The Phase 0 sentences (acceptance purchase, udhaar sale, quantity without a unit) still behave as specified.
 - On the Track E **validation** set, then once on the frozen **test** set (typed): at least 14 of 16 complete inputs give the exact draft before editing, all 8 ambiguous inputs are held for clarification, and no wrong quantity, amount, party or payment direction is shown without a warning. These are the spec's targets. If one is missed, publish the scores, fix on development cases and label any rerun.
 - No unconfirmed or duplicate postings in the approval, cancellation, stale-card and retry checks.
 - Measured calls, tokens and latency per successful draft are recorded against ADR 001's budget.
@@ -350,7 +400,7 @@ The owner's earlier design (rewriter, tool-using agent with read-only database t
 
 1. **Metric registry v2** in `qwiklog/reporting/`: stock (quantity and value), quantity sold, net sales, sales returns, purchases, expenses by category, gross and operating profit, customer receivable, supplier payable, tender balances, and stock count differences. Each metric records its source, grain, date basis, unit and allowed groupings. The research copy stays frozen (0.5).
 2. **Question shapes:** a single measure for a period or cutoff, grouped totals (top items, by customer, by expense category), period comparisons (this week against last week, with direction and difference), and multi-part questions answered per part, with unsupported parts named.
-3. **Interpretation** per ADR 004: the model, if used, produces a typed plan, and code builds and validates the SQL. Supplier and customer roles are told apart ("mujhe Noor ko kitne dene hain" against "Aslam se kitne lene hain").
+3. **Interpretation** per ADR 004: the model produces a typed plan, and code builds and validates the SQL. Supplier and customer roles are told apart ("mujhe Noor ko kitne dene hain" against "Aslam se kitne lene hain").
 4. **Clarification** for measure, entity, period and role, keeping earlier constraints. Allow at most three turns, as today.
 5. **Answers** show the interpretation in the shopkeeper's terms (who, what measure, which dates) next to the figure. Evidence is paged instead of capped at 8. Profit answers state that they depend on the costs and expenses entered.
 6. **Reports in the dashboard:** sales, stock, credit (customers and suppliers), expenses and profit, each with drill-down to events. These share the registry with Ask, so the two can never disagree.
@@ -360,6 +410,7 @@ The owner's earlier design (rewriter, tool-using agent with read-only database t
 
 - On the Track E question set (development, then validation, then the frozen test): correct figures, entities, units and periods, the right clarification on ambiguous questions, and refusal of unsupported ones. Report silently wrong answers separately.
 - Every figure in Ask equals the same figure in the dashboard report for the same period.
+- "Aslam se abhi kitne paise lene hain?" and "doodh kitna bacha hai?" answer directly, without a needless clarification.
 - The sugar and milk fixtures answer correctly: "is mahine ka munafa", "Noor ko kitne dene hain", "pichlay hafte kitni cheeni biki" and "is hafte aur pichlay hafte ki sale ka farq".
 
 ---
@@ -372,7 +423,7 @@ The owner's earlier design (rewriter, tool-using agent with read-only database t
 
 ### Tasks
 
-1. Install FFmpeg locally and in the packaged image. Check WebM, Ogg and MP4 from Chrome, Firefox and a phone browser.
+1. Install FFmpeg locally and in the packaged image. Check WebM, Ogg and MP4 from Chrome, Firefox and a phone browser. Speech has never run against Groq, so start with a few real clips and check which script the transcript comes back in (Roman, Urdu or another) and whether a language setting is needed.
 2. **Transcription vocabulary hints:** test passing shop names and product aliases as Whisper's `prompt` (it is sent to Groq, so it is shop data). Adopt it only if the evaluation shows fewer name errors.
 3. **Review step:** show the transcript, offer re-recording or typing, and highlight numbers and names. Keep `original_transcript` separate from the edited text.
 4. **Recording protocol** (`refinement/language.md`): fictional shop details, three consenting speakers, and one speaker reserved for testing before any tuning. Record quiet and mildly noisy clips. Store audio in `.local/` or an encrypted archive, never in Git, and keep the human reference transcript with each clip.
@@ -453,7 +504,7 @@ The owner's earlier design (rewriter, tool-using agent with read-only database t
 
 ### R2: Frozen run and analysis
 
-- **Quota planning.** 576 generations at about 3,000 to 5,000 tokens each is roughly 1.7 to 2.9 million tokens. At 200,000 tokens per day, that is 9 to 15 days on one model. Measure actual tokens in R0 and plan a paced multi-day run on a model the product is not using, if Groq's limits are per model. Otherwise use the 24-family fallback.
+- **Quota planning.** Research prompts have not been measured. Measure them in R0: the run takes about 576 × tokens per generation ÷ 200,000 days. At 1,000 to 1,500 tokens that is 3 to 5 days. Plan a paced multi-day run on a model the product is not using, if Groq counts usage per model. Otherwise use the 24-family fallback. Do not freeze the study on a preview model.
 - Repeat a small subset to measure run-to-run variation, since temperature 0 does not guarantee identical output.
 - Metrics:
   - primary: paired complete-and-correct rate on the answerable Roman Urdu intents;
@@ -484,7 +535,7 @@ Prompt, model and architecture choices cannot be made without data. This track s
 
 **Sources:** the team writes sentences in the way shopkeepers talk. Each sentence is reviewed by a second person for natural wording and correct expected output.
 
-**Scorer:** `python -m evals.run --suite entry --split validation --mode groq`. It reports:
+**Scorer:** `python -m evals.run --suite entry --split validation`, run by hand against Groq. It reports:
 - schema validity;
 - correctness per field;
 - exact draft match;
@@ -492,9 +543,9 @@ Prompt, model and architecture choices cannot be made without data. This track s
 - **wrong values shown without a warning**, the main harm measure;
 - tokens, calls, latency and quota refusals.
 
-Results are saved with the release manifest. CI runs the offline mode only.
+Results are saved with the release manifest. CI scores recorded replies only. A full pass over 140 entry cases costs roughly 100,000 tokens on the chosen model, half a day's allowance, so pace runs, save every reply and re-score from the saved replies.
 
-**Product signal:** a report of how often each field is corrected between a draft's first revision and the posted revision, by interpreter mode.
+**Product signal:** a report of how often each field is corrected between a draft's first revision and the posted revision, by model and prompt version.
 
 **Sizes to reach** (adjust after measuring authoring time): entry 60 development, 40 validation and 40 test cases; questions 60, 40 and 40; voice 12 development and 24 held-out clips.
 
@@ -536,10 +587,12 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | 30 Nov 2026 | Groq free tier for development. Sending shop sentences to Groq is acceptable before production |
 | 30 Nov 2026 | Commits use the `i230657@isb.nu.edu.pk` account and carry a single author |
 | 30 Nov 2026 | Scope: everything in the `refinement/` specifications, including split payments, packs and Telegram |
+| 30 Nov 2026 | No offline interpretation mode and no manual-entry substitute. The product is not expected to work without its models. Fallbacks only where they make sense, and always listed (section 3) |
+| 30 Nov 2026 | Interpretation model: `qwen/qwen3.8-27b`, provisional (ADR 001) |
 
 ## 18. Open items
 
-- **Groq key:** the owner will provide it. Phase 0.7 and all live evaluation depend on it.
+- **Groq account checks** (0.7): per-model counting, data-use terms and any separate input and output limits. Teammates need their own keys.
 - **Research venue and the supervisor's agreement** to any change of question: settle during R0.
 - **Party merging** (2.2): support it, or retire one record and redirect.
 - **A free demo host** (6): decide only if one fits the terms.

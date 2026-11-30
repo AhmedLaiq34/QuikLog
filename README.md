@@ -44,14 +44,26 @@ For an existing checkout, run `make -C ops init-db` and restart the API after up
 
 ## Interactive workflows and model settings
 
-Local rules are the default. To enable Groq, use a key from a Groq **Free** organization, put it in the untracked root environment file as `GROQ_API_KEY`, set the following modes and restart the API. The confirmation flag records the operator’s account check. It cannot change the provider’s billing plan. The dashboard needs only its shop token.
+Local rules are the default. To enable Groq, use a key from a Groq **Free** organization, put it in the untracked root environment file as `GROQ_API_KEY`, add the following settings and restart the API. The dashboard needs only its shop token.
 
 ```dotenv
 QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1
 QWIKLOG_CAPTURE_MODE=groq
 QWIKLOG_QUERY_MODE=groq
-QWIKLOG_GROQ_MODEL=openai/gpt-oss-20b
+QWIKLOG_GROQ_MODEL=qwen/qwen3.8-27b
 ```
+
+The model choice and its risks are recorded in [ADR 001](docs/decisions/001-groq-free-tier-measurements.md). If the line is left out, the code uses `openai/gpt-oss-20b`.
+
+**Why the free-plan confirmation is needed.** The project spends no money. Qwiklog refuses every Groq call unless it has both `GROQ_API_KEY` and `QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1`. The code cannot tell from a key whether the account is free or pay-as-you-go, so a person checks and records it. Without this, a key from a paid account would be billed for every typed entry and question.
+
+Before adding the line, open the [Groq console](https://console.groq.com) and check your plan. A console that offers **Upgrade to Dev Plan** is on the Free plan.
+
+The line only records that check. It does not change anything at Groq, and nothing re-checks it. If the account is ever upgraded, remove the line.
+
+Each team member sets these in their own `.env`. Never commit `.env` or share a key in chat.
+
+The fallbacks and silent defaults in the code, and which are being removed, are listed in the [build plan](QWIKLOG_BUILD_PLAN.md), section 3.
 
 The entry model extracts facts from the supplied words. Python resolves catalogue records and preserves partial lines for human review. Ask Qwiklog interprets a question into a supported measure, then reads the figure and its receipts from PostgreSQL. Choosing an offered customer or product resumes the question without another model call. If the measure or time period is unclear, the shopkeeper can type a short reply. Each typed follow-up in Groq mode uses one call. Both options use a signed continuation that expires after 15 minutes. In Groq mode the UI retains the input when quota or the provider is unavailable.
 
