@@ -10,3 +10,5 @@ reason, then say what to change. Decisions the owner made are in the build plan,
 | 3 | 0.1 | A failed run keeps the browser report for 3 days | Free storage is limited | Delete the upload step in `.github/workflows/ci.yml` |
 | 4 | 0.5 | The experiment has no HTTP route at all, not even an owner-only one. It runs from `python -m research.pilot` | The plan allowed either. No route means nothing for a viewer or a leaked token to spend quota through | Add a configuration-gated owner route |
 | 5 | 0.5 | The product and the experiment now hold two copies of the registry, SQL grammar, date parsing and answer renderer | The plan asks for a frozen copy, so a product fix cannot change research results | |
+| 6 | 0.8 | `create-shop` generates a random owner token, prints it once and stores only its digest. There is no way to show or reissue it yet | A chosen or default token is guessable. Accounts and sign-in arrive in Phase 2 | Add a `new-token` command |
+| 7 | 0.8 | The command `seed` is renamed `seed-demo`. Running `create-shop` twice makes two shops | The name now says the records are fictional. "Twice adds nothing" applies to the demo seed | |

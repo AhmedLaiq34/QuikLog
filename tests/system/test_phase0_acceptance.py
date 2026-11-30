@@ -148,20 +148,18 @@ async def test_longest_allowed_entry_is_accepted(client, groq):
 
 # 0.8 Shop provisioning
 
-@pending("0.8")
 async def test_create_shop_starts_empty(client, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["manage", "create-shop", "--shop-name", "Naya Store"])
-    try:
-        assert manage.main() == 0
-    except SystemExit as exit:  # an unknown command must not escape the async test loop
-        pytest.fail(f"create-shop is not a command (exit {exit.code})")
+    assert manage.main() == 0
     token = capsys.readouterr().out.split()[-1]  # the token is the last thing printed
     headers = {"Authorization": f"Bearer {token}"}
     assert (await client.get("/api/catalog", headers=headers)).json() == {"products": [], "parties": []}
     assert (await client.get("/api/summary", headers=headers)).json()["cash_paisa"] == 0
+    with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:  # the token itself is never stored
+        stored = conn.execute("SELECT count(*) FROM shop_credentials WHERE token_hash = %s", (token,)).fetchone()
+    assert stored == (0,)
 
 
-@pending("0.8")
 async def test_seeding_without_a_token_is_refused(disposable_database, monkeypatch):
     monkeypatch.delenv("QWIKLOG_DEMO_TOKEN", raising=False)
     with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
@@ -170,6 +168,19 @@ async def test_seeding_without_a_token_is_refused(disposable_database, monkeypat
                 manage.seed(conn, manage.DEMO_SHOP_ID, manage.DEMO_ACTOR_ID, "Demo")
         finally:
             conn.rollback()
+
+async def test_seeding_the_demo_twice_adds_nothing(disposable_database, monkeypatch):
+    token, shop, actor = uuid4().hex, uuid4(), uuid4()
+    monkeypatch.setenv("QWIKLOG_DEMO_TOKEN", token)
+    counts = []
+    for _ in range(2):
+        with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
+            manage.seed(conn, shop, actor, "Demo")
+            counts.append(conn.execute(
+                "SELECT (SELECT count(*) FROM products WHERE shop_id = %(s)s),"
+                " (SELECT count(*) FROM parties WHERE shop_id = %(s)s),"
+                " (SELECT count(*) FROM shop_credentials WHERE shop_id = %(s)s)", {"s": shop}).fetchone())
+    assert counts == [(1, 2, 1), (1, 2, 1)]
 
 
 # 0.9 Live path fixes. The "chai liye is a sale" check depends on the prompt, so it is live only.

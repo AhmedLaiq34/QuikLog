@@ -245,3 +245,4 @@ Contracts the tests fix ahead of the build: `create-shop --shop-name X` prints t
 
 | 1 Dec 2026 | 0.1 | Owner | Pull request 1: CI green on GitHub (under 3 minutes) and merged. `actions/checkout`, `setup-node`, `upload-artifact` v7 and `setup-uv` v10.4.0 | 0.1 exit met |
 | 1 Dec 2026 | 0.5 | Owner | Product questions moved to `qwiklog/ask/` and `qwiklog/reporting/`, with their own copies of the registry, SQL builder, language helpers and renderer. `/api/ask` no longer accepts `arm`. A test fails if `research/` imports product code. Until 0.10 the product's offline mode still calls `research.intent.analyze` | 270 passed, 16 expected failures, pilot output byte-identical |
+| 1 Dec 2026 | 0.8 | Owner | `create-shop` and `seed-demo`. No default token anywhere. README, database guide and Makefile updated | See exit checks |

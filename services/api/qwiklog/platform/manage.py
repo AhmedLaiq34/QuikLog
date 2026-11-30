@@ -1,12 +1,13 @@
-"""Provision the dedicated PostgreSQL roles, apply migrations, and seed a demo shop."""
+"""Provision the dedicated PostgreSQL roles, apply migrations, and create shops."""
 
 import argparse
 from hashlib import sha256
 import os
 from pathlib import Path
 import re
+import secrets
 import sys
-from uuid import UUID, uuid5
+from uuid import UUID, uuid4, uuid5
 
 import psycopg
 from psycopg import sql
@@ -113,12 +114,24 @@ def migrate(conn: psycopg.Connection) -> list[str]:
     return changes
 
 
+def create_shop(conn: psycopg.Connection, shop_name: str) -> tuple[UUID, str]:
+    """An empty shop and its owner's token. Only the token's digest is stored."""
+    if not shop_name.strip():
+        raise ValueError("Give the shop a name")
+    shop_id, actor_id, token = uuid4(), uuid4(), secrets.token_hex(24)
+    conn.execute("SELECT set_config('app.shop_id', %s, true)", (str(shop_id),))
+    conn.execute("INSERT INTO public.shops (id, name, opening_cash_paisa) VALUES (%s, %s, 0)",
+                 (shop_id, shop_name.strip()))
+    conn.execute("INSERT INTO public.shop_credentials (token_hash, shop_id, actor_id) VALUES (%s, %s, %s)",
+                 (sha256(token.encode("utf-8")).hexdigest(), shop_id, actor_id))
+    return shop_id, token
+
+
 def seed(conn: psycopg.Connection, shop_id: UUID, actor_id: UUID, shop_name: str) -> None:
-    token = os.environ.get("QWIKLOG_DEMO_TOKEN", "qwiklog-demo-token")
+    """The fictional demo shop, opened with the token in QWIKLOG_DEMO_TOKEN."""
+    token = os.environ.get("QWIKLOG_DEMO_TOKEN", "")
     if not token.strip() or token != token.strip():
-        raise ValueError("QWIKLOG_DEMO_TOKEN must be nonblank without surrounding whitespace")
-    if shop_id != DEMO_SHOP_ID and token == "qwiklog-demo-token":
-        raise ValueError("Set a distinct QWIKLOG_DEMO_TOKEN for the additional shop")
+        raise ValueError("Set QWIKLOG_DEMO_TOKEN to a nonblank token without surrounding whitespace")
     digest = sha256(token.encode("utf-8")).hexdigest()
     conn.execute("SELECT set_config('app.shop_id', %s, true)", (str(shop_id),))
     conn.execute(
@@ -155,7 +168,9 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("provision", help="Create or configure dedicated application roles")
     commands.add_parser("migrate", help="Verify migration history and apply pending files")
-    demo = commands.add_parser("seed", help="Add fictional shop records and a bearer credential")
+    new = commands.add_parser("create-shop", help="Create an empty shop and print its owner token once")
+    new.add_argument("--shop-name", required=True)
+    demo = commands.add_parser("seed-demo", help="Add fictional shop records for QWIKLOG_DEMO_TOKEN")
     demo.add_argument("--shop-id", type=UUID, default=DEMO_SHOP_ID)
     demo.add_argument("--actor-id", type=UUID, default=DEMO_ACTOR_ID)
     demo.add_argument("--shop-name", default="Qwiklog Demo")
@@ -169,9 +184,12 @@ def main() -> int:
             elif args.command == "migrate":
                 changes = migrate(conn)
                 message = "Applied " + ", ".join(changes) if changes else "Migrations up to date."
+            elif args.command == "create-shop":
+                shop_id, token = create_shop(conn, args.shop_name)
+                message = f"Created shop {shop_id}. Owner token, shown once, keep it private:\n{token}"
             else:
                 seed(conn, args.shop_id, args.actor_id, args.shop_name)
-                message = f"Seeded shop {args.shop_id}."
+                message = f"Seeded demo shop {args.shop_id}."
     except (ValueError, psycopg.Error, OSError) as exc:
         print(f"Setup failed: {exc}", file=sys.stderr)
         return 1

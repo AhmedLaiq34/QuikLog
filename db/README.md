@@ -9,10 +9,11 @@ export QWIKLOG_WRITER_DSN='postgresql://qwiklog_writer:local-writer-password@127
 export QWIKLOG_READER_DSN='postgresql://qwiklog_reader:local-reader-password@127.0.0.1:5432/qwiklog'
 python -m qwiklog.platform.manage provision
 python -m qwiklog.platform.manage migrate
-python -m qwiklog.platform.manage seed
+QWIKLOG_DEMO_TOKEN="$(python3 -c 'import secrets; print(secrets.token_hex(24))')" python -m qwiklog.platform.manage seed-demo
+python -m qwiklog.platform.manage create-shop --shop-name 'Ali General Store'
 ```
 
-**Use the example passwords and the default bearer token `qwiklog-demo-token` only for local development.** Set `QWIKLOG_DEMO_TOKEN` before the first seed to choose your own token. The browser uses this bearer token. The API needs only the writer and reader DSNs.
+**Use the example passwords only for local development.** `seed-demo` needs `QWIKLOG_DEMO_TOKEN` and has no default token. `create-shop` makes an empty shop and prints its owner token once. The browser uses these bearer tokens. The API needs only the writer and reader DSNs.
 
 ## Roles and migration history
 
@@ -26,14 +27,14 @@ Use a separate local PostgreSQL superuser for setup. Provisioning configures clu
 
 On an existing installation, run `python -m qwiklog.platform.manage migrate` with the migrator DSN before starting the updated API. Migration 004 adds the customer receipt and supplier payment event kinds and the `ledger_allocations` table. Existing credit sales and purchase bills are eligible for payment immediately. Their opening outstanding amount is their posted `due_paisa`, and each subsequent allocation reduces it. Existing shops and draft revisions carry forward without a seed run.
 
-## Seeded records
+## Demo records
 
 The default shop ID is `10000000-0000-0000-0000-000000000001` and its actor ID is `20000000-0000-0000-0000-000000000001`. The shop opens with 100,000 paisa (PKR 1,000) and no stock. Its catalogue contains Full Cream Milk 1 L at 15,000 paisa per bottle, customer Aslam and supplier Noor. Fresh catalogue rows include the Urdu aliases دودھ, اسلم and نور respectively. Seed uses stable identifiers and preserves existing catalogue rows, opening cash and transactions on repeat runs. Credentials are stored as SHA-256 hex digests. Seeding with a new token adds a credential and keeps the previous token active.
 
-To create another fictional shop for tenant-isolation checks, supply distinct IDs and a distinct bearer token. This example token is also for local use.
+To create another fictional shop for tenant-isolation checks, supply distinct IDs and a distinct bearer token.
 
 ```bash
-QWIKLOG_DEMO_TOKEN=qwiklog-second-demo-token python -m qwiklog.platform.manage seed \
+QWIKLOG_DEMO_TOKEN='a second long random token' python -m qwiklog.platform.manage seed-demo \
   --shop-id 10000000-0000-0000-0000-000000000002 \
   --actor-id 20000000-0000-0000-0000-000000000002 \
   --shop-name 'Second shop'

@@ -5,7 +5,7 @@ PY := .venv/bin/python
 # Use the checkout name for the Compose project and retain its existing volumes.
 COMPOSE := docker compose --project-directory . --env-file .env -f ops/compose.yaml
 
-.PHONY: setup local-db stop-local-db compose-db stop-compose-db init-db api web test lint e2e shop-token
+.PHONY: setup local-db stop-local-db compose-db stop-compose-db init-db api web test lint e2e shop-token create-shop
 setup:
 	cd "$(ROOT)" && python3 scripts/configure.py
 	cd "$(ROOT)" && UV_PROJECT_ENVIRONMENT="$(ROOT)/.venv" "$(UV)" sync --project services/api --locked
@@ -24,7 +24,7 @@ stop-compose-db:
 	cd "$(ROOT)" && $(COMPOSE) stop db
 
 init-db:
-	@cd "$(ROOT)" && set -a && . ./.env && set +a && for action in provision migrate seed; do $(PY) -m qwiklog.platform.manage $$action || exit 1; done
+	@cd "$(ROOT)" && set -a && . ./.env && set +a && for action in provision migrate seed-demo; do $(PY) -m qwiklog.platform.manage $$action || exit 1; done
 
 api:
 	@cd "$(ROOT)" && set -a && . ./.env && set +a && unset POSTGRES_PASSWORD QWIKLOG_MIGRATOR_DSN QWIKLOG_DEMO_TOKEN && exec $(PY) -m uvicorn qwiklog.main:app --host 127.0.0.1 --port 8000
@@ -41,6 +41,10 @@ lint:
 # Browser tests: start the database first. The model is replaced by recorded replies.
 e2e:
 	@cd "$(ROOT)" && set -a && . ./.env && set +a && npm run e2e --prefix apps/web
+
+# make -C ops create-shop SHOP_NAME="Ali General Store"
+create-shop:
+	@cd "$(ROOT)" && set -a && . ./.env && set +a && $(PY) -m qwiklog.platform.manage create-shop --shop-name "$$SHOP_NAME"
 
 shop-token:
 	@cd "$(ROOT)" && . ./.env && printf '%s\n' "$$QWIKLOG_DEMO_TOKEN"

@@ -19,7 +19,9 @@ On other platforms, or to use Docker on Linux, run `make -C ops compose-db` in p
 
 In a second terminal, run `make -C ops web`. Open [the shop dashboard](http://127.0.0.1:3000) and enter the token printed by `make -s -C ops shop-token` in your local terminal. The [local API reference](http://127.0.0.1:8000/docs) lists the routes. Credentials and database files stay outside Git.
 
-The seeded shop starts with PKR 1,000 cash, zero stock, one milk product, customer Aslam and supplier Noor. Re-running setup, migrations or the seed preserves posted entries. The native database stores its files under `.local/pgdata`. Use `make -C ops stop-local-db` and `make -C ops local-db` to stop and restart it. Compose stores data in its named volume and can be stopped with `make -C ops stop-compose-db`.
+`init-db` seeds a fictional demo shop, opened with that token. It starts with PKR 1,000 cash, zero stock, one milk product, customer Aslam and supplier Noor. Re-running setup, migrations or the seed preserves posted entries. The native database stores its files under `.local/pgdata`. Use `make -C ops stop-local-db` and `make -C ops local-db` to stop and restart it. Compose stores data in its named volume and can be stopped with `make -C ops stop-compose-db`.
+
+To create a real shop with no demo records, run `make -C ops create-shop SHOP_NAME="Ali General Store"`. It has no products, parties or opening cash, and its owner token is printed once. Only the token's digest is stored, so a lost token cannot be shown again. This lasts until self-service accounts arrive.
 
 ## Reconcile a purchase and a credit sale
 
