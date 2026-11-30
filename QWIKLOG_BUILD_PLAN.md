@@ -1,0 +1,559 @@
+# Qwiklog build plan
+
+The working agenda for building Qwiklog into a complete product and writing its research paper, phase by phase. Agreed with the repository owner on 30 November 2026, starting from commit `2b47224`.
+
+Each phase is built in its own working sessions. Start a phase by reading this file's overview sections (1 to 6) and that phase's section. Then agree the detailed task list for the phase before writing code. When a phase finishes, tick its exit checks and record it in the phase log (section 19).
+
+---
+
+## 1. Where we are starting from
+
+Checked against the code and by running it on 30 November 2026:
+
+- **Baseline passes.** 267 backend tests, 3 web tests, the production build and the offline research pilot (144 of 144) all pass.
+- **Working today:** typed purchase and sale drafts with review and approval, moving-average stock and cost, cash and credit, customer receipts and supplier payments, party statements, tenant isolation, owner and viewer roles, a quota gateway for Groq, and offline Ask for four measures.
+- **Defects to fix first** (Phase 0):
+  - One failed check on a Groq reply rejects the whole entry. If the model writes "noor" for "Noor", nothing is kept.
+  - The offline parser often keeps nothing. "Aslam ko 2 doodh becha 150 ka" gives no customer, product or quantity.
+  - If an approval response is lost and the page reloads, a sale or purchase draft disappears from the screen. Re-entering it could post it twice. Payments already recover from this.
+  - Questions, their interpretation and the model's raw output are not stored, so a wrong answer cannot be traced.
+  - Model quota is shared by every shop, and a viewer can spend it, including through the research option on `/api/ask`.
+- **The research experiment cannot measure a model yet** (details in Phase R0). The rule parser decides what the model may answer, only the graph arm is told the chosen measure, joins are forbidden, and a live run has no pacing.
+- **No model has ever run against this code.** There is no Groq key yet, and FFmpeg is not installed.
+
+Supporting documents:
+
+| Document | Use |
+| --- | --- |
+| `QUIKLOG_BUILD_BRIEF_POST_A3.md` | Local, untracked handoff. Never commit or move it |
+| `genai-practice-notes/genai-lessons-for-qwiklog.md` | Course lecture lessons applied to Qwiklog, with a practice checklist |
+| `refinement/bookkeeping.md` | Posting rules and the sugar reconciliation fixture. Read before any ledger work |
+| `refinement/language.md` | Entry flow, alias rules and language acceptance fixtures |
+| `refinement/retrieval.md`, `refinement/evaluation.md` | Research method and benchmark protocol |
+| `docs/proposals/Qwiklog_Refined_Proposal.md`, `docs/proposals/Dr.Akhtar_Analysis.md` | Product scope and supervisor concerns |
+
+Ignore milestone labels, points, percentages and deadlines in those documents. Do not read or update `docs/course/`, `docs/assessment/` or `refinement/delivery.md`.
+
+## 2. The end state
+
+**Product: complete, demonstrable, one step short of real users.** Everything in the refined proposal and the `refinement/` specifications works end to end:
+
+- Shopkeepers register, sign in, create a shop and invite viewers. No demo seed is needed.
+- The full ledger: opening balances, purchases and sales with several items, split tenders (cash, bank, wallet), credit, receipts and payments, sales and supplier returns, expenses, stock counts, pack conversions, and corrections by linked reversal.
+- Entries and payments by typing or speaking in Roman Urdu, Urdu script, English or a mix, with clarification that keeps every other field.
+- Questions and reports on stock, sales, purchases, expenses, customer and supplier balances, profit and period comparisons, each figure linked to its records.
+- A Telegram channel using the same drafts and approval.
+- Packaged to run on one host with Docker Compose, with backups and a rehearsed restore.
+
+**Where we stop.** No paid hosting, scaling or production identity provider. Before real users, the owner plans to move to paid model APIs behind a privacy gateway. That is outside this plan.
+
+**Research: a paper** on a question confirmed by the early check in Phase R0, with a frozen benchmark, a reproducible run and an honest analysis.
+
+## 3. Constraints and rules
+
+**Hard constraints**
+
+- **Zero spend.** No paid APIs, hosting, storage or logging services.
+- **All model inference goes through the Groq free tier**, rate-limited per model by the gateway.
+- **Least privilege.** The model sees only what the authenticated shop and role allow. Posting, catalogue changes and alias learning need an explicit user action.
+- **Auditable.** It must be possible to reconstruct what happened, which evidence was used and where something failed.
+- **No trained prompt-injection classifier** in this plan. Input and tool-boundary controls stay.
+- Sending shop sentences, including customer names, to Groq is accepted for development. It is not accepted for production.
+
+**Engineering rules**
+
+- **The principle stays:** the model interprets words, Python validates and resolves, PostgreSQL computes every amount, and the human approves every posting.
+- **Never edit an applied migration.** Add `006_*.sql` onwards. A new event kind needs its own balance validator, a review of the reporting views and reader grants, and (if it moves money out) the posting-lock and cash-availability triggers.
+- **Money is integer paisa, quantities are decimal strings,** the business calendar is Asia/Karachi and IDs are UUIDs.
+- **Prompts, schemas and model settings are versioned.** Any change to them is re-evaluated against the evaluation sets before it is merged (Track E).
+- **Product code must not change research results.** After Phase 0 the experiment code is frozen separately. Re-run the pilot whenever shared code changes.
+- **Frontend:** read the relevant guide under `apps/web/node_modules/next/dist/docs/` before writing Next.js code (`apps/web/AGENTS.md`).
+- **Repository:** no loose files in the root apart from this plan, the README and standard configuration. Decisions go in `docs/decisions/`, and phase logs in `docs/implementation/phases/`.
+- **Git:** commit and push only when the owner asks. Commits are authored by `i230657@isb.nu.edu.pk`, the account signed in to the GitHub CLI. **Every commit has a single author: never add a `Co-authored-by` trailer**, even if a tool suggests one (`CLAUDE.md`). Check outgoing commits before pushing. Never commit `.env`, keys, `.local/`, the brief or `course-lectures/`.
+
+## 4. Team and workstreams
+
+Three people. The phases are ordered so that three streams can work at once with few collisions.
+
+| Stream | Main ownership | Phases |
+| --- | --- | --- |
+| **A. Ledger and platform** | Migrations, posting, reports, accounts, catalogue | 0 (provisioning), 1, 2, 6 (packaging) |
+| **B. Language and AI** | Gateway, extraction, vocabulary, Ask interpretation, voice, Telegram | 0 (gateway and audit), 3, 4 (interpretation), 5, 6 (Telegram) |
+| **C. Web, evaluation and research** | Dashboard, evaluation data, research harness and paper | 0 (CI and web fixes), Track E, R0 to R3, web work for every phase |
+
+The research study needs three distinct roles, which map onto the three people: **author** (writes question families and gold data), **independent reviewer** (checks meaning and gold results without seeing the author's interpretation) and **adjudicator** (settles disputes). Rotate the roles across question families so nobody reviews their own work.
+
+Voice testing needs three consenting speakers. One speaker's recordings are reserved as the held-out test speaker before any tuning (Phase 5).
+
+## 5. How each phase is run
+
+1. **Open.** Read sections 1 to 6 and the phase section. Check the phase's entry conditions.
+2. **Plan.** Agree a task list for the phase with the owner. Record any design decision as an ADR in `docs/decisions/NNN-title.md`: context, options, decision, consequences.
+3. **Build** in small, reviewable steps. Each step comes with tests. Database changes are new migrations, and their constraints get their own tests.
+4. **Evaluate.** Run the backend tests, web tests, build, offline pilot and, for language or AI changes, the relevant evaluation set (Track E). Record scores in the phase log.
+5. **Review.** Run a code review of the phase diff and fix real findings. Try the main workflows in the browser.
+6. **Close.** Tick the exit checks, update the README and the phase log, and commit when the owner asks.
+
+**Definition of done for every phase**
+
+- All exit checks are met and verified by running them, not assumed.
+- Tests, build and pilot pass in CI.
+- No regression on the frozen evaluation sets, or a regression explained and accepted by the owner.
+- Every new model call goes through the gateway, has a versioned prompt and schema, and is covered by the audit store.
+- The README and phase log describe the change and how to use it.
+
+## 6. Phase map
+
+| Phase | Name | Depends on | Size |
+| --- | --- | --- | --- |
+| **0** | Foundations and safety net | none | M |
+| **R0** | Research harness repair and headroom check | 0.5 | M |
+| **1** | Ledger completion | 0 | L |
+| **2** | Accounts, catalogue and vocabulary | 0, ledger schema from 1.1 | L |
+| **3** | Language entry | 0, 1, 2.3, Track E dev set | L |
+| **4** | Ask and reports | 1, 2.3, 3.0 decision | L |
+| **5** | Voice | 3 | M |
+| **6** | Telegram, packaging and release | 3, 4 (5 for voice notes) | L |
+| **R1 to R3** | Benchmark, frozen study, paper | R0 decision, 4 | L |
+| **Track E** | Evaluation data | starts in Phase 0, runs throughout | ongoing |
+
+Sizes are relative: S is a few sessions, M about a week of focused work, and L several weeks.
+
+```
+Phase 0 ──┬── Phase 1 (ledger) ──┬── Phase 2 (accounts, catalogue) ──┐
+          │                      │                                   ├── Phase 3 (entry) ── Phase 5 (voice) ──┐
+          ├── R0 (research check)│                                   └── Phase 4 (Ask, reports) ──────────────┼── Phase 6 (Telegram, release)
+          └── Track E (evaluation data, all phases) ─────────────────────────────────────────── R1 ── R2 ── R3 (paper)
+```
+
+Phases 1 and 2 can overlap once migration 006 (the ledger schema) is in. R0 runs alongside Phase 1. Phase 3's architecture research (3.0) can start as soon as the development evaluation set exists.
+
+---
+
+## 7. Phase 0: Foundations and safety net
+
+**Goal.** Make every later change safe, traceable and measurable, and fix the defects that lose shop data.
+
+**Entry conditions.** None. The Groq key from the owner is needed for task 0.7 only.
+
+### Tasks
+
+**0.1 Repository hygiene and CI** (Stream C)
+- `.gitignore` already ignores the brief and `course-lectures/` (done 30 November 2026).
+- Add `.env.example` listing every variable, with model settings commented out.
+- Add GitHub Actions: backend tests with a PostgreSQL service, web tests, production build, offline pilot and a dependency vulnerability scan (`pip-audit`, `npm audit`). Check the free minutes for a private repository. CI never calls Groq.
+- Add `ruff` and TypeScript `--noEmit` checks.
+
+**0.2 Keep partial entries** (Stream B)
+- In `capture/provider.py`, a phrase or number that fails its check blanks that field and adds an issue naming it. The rest of the entry is kept. Only an invalid schema rejects the reply.
+- Compare source phrases after normalising case, Unicode and whitespace (`vocab.normalize`), not byte for byte.
+- In the offline parser, keep whatever was recognised (party, quantity, price) when the sentence is not fully understood, as the Groq path does.
+- Test with: "Noor se 10 bottles khareedi 100 rupay each ki" (keep purchase, Noor, 10 bottles and PKR 100 each, then ask which product and how much was paid), "noor" and "bottles" variants, and "Aslam ko 2 doodh becha 150 ka".
+
+**0.3 Lost approval recovery** (Streams A and C)
+- Add `GET /api/drafts/{id}`, returning the draft, its current revision and its event if posted.
+- Store a checkpoint in `sessionStorage` before confirming a merchandise draft, as `PaymentReview.tsx` already does. On reload, offer "check this approval" instead of losing the draft.
+- Browser smoke test: drop the confirm response, reload, and confirm that retrying returns the same event.
+
+**0.4 Audit store for interpretations** (Stream B)
+- Migration 006: tenant-scoped, row-level-secured tables:
+  - `interpretations`: workflow (entry, question, reply), draft or question ID, mode, model, prompt hash, schema hash, code version, raw model output, parsed result, issues, status and timestamps.
+  - `questions`: question text, the interpreted plan, disposition, the SQL and parameters used, evidence IDs and the continuation chain.
+- Store the input text even when extraction fails, so a failed entry is not lost.
+- The SQLite gateway log keeps metadata only, never text.
+- Set a retention period, for example 180 days for raw model output, and document it.
+
+**0.5 Separate product Ask from the experiment** (Streams B and C)
+- Create `qwiklog/reporting/` (metric registry, SQL builder and validator, answer renderer, period parser) and `qwiklog/ask/` (product questions).
+- `qwiklog/research/` keeps only the experiment arms and a **frozen copy** of anything they need, so product changes cannot alter research results.
+- `/api/ask` stops accepting `arm`. The experiment runs only from the pilot command or an owner-only, configuration-gated route.
+- Exit: the pilot output is identical before and after the move, and all tests pass.
+
+**0.6 Gateway hardening** (Stream B)
+- Per-shop daily token allowance and per-actor request rate limit, alongside the per-model ceilings.
+- A separate research budget, so an experiment run cannot use up product quota.
+- Add `GET /api/ready`, which checks the database, the gateway store and the continuation key. `/api/health` stays liveness only.
+- Return a clear message when a shop's daily allowance is used up. Offline mode and manual entry keep working.
+
+**0.7 Groq onboarding and measurement** (Stream B, needs the owner's key)
+- The key goes in `.env` only, never in a commit, log or test.
+- Check the account: available model IDs, per-model limits, whether limits are per model, strict `json_schema` support for these schemas, and the data-use terms. Update the allow-list and `CEILINGS` in `gateway.py`.
+- Run about 30 real sentences through entry and questions. Record actual tokens against the byte-based reservation, latency, truncations and schema failures.
+- Calibrate the reservation (actual tokens with a safety margin), so entries up to the API's 4,000-character limit are accepted.
+- Write the findings to `docs/decisions/001-groq-free-tier-measurements.md`. Its numbers set how many model calls per turn are affordable, which decides part of Phase 3.
+
+**0.8 Shop provisioning without demo data** (Stream A)
+- Split `manage.py seed` into `create-shop` (a shop and an owner credential, with no products, parties or opening cash) and `seed-demo` (the current fixture).
+- This lasts until Phase 2 adds self-service accounts.
+
+### Exit checks
+
+- [ ] CI is green on a pull request: tests, build, pilot, lint and dependency scan.
+- [ ] The three partial-entry sentences above keep every recognised field, in offline and Groq-stub modes.
+- [ ] The lost-approval smoke test passes, with one event.
+- [ ] Every entry and question, including failures, can be reconstructed from PostgreSQL: words, mode, model, prompt hash, raw output, result and evidence.
+- [ ] A viewer cannot spend model quota or run the experiment. A shop over its allowance gets a clear refusal.
+- [ ] The pilot output is unchanged after the package split.
+- [ ] ADR 001 records real Groq measurements, or the task is marked blocked on the key.
+
+---
+
+## 8. Phase 1: Ledger completion
+
+**Goal.** Every bookkeeping operation in `refinement/bookkeeping.md` posts correctly and reconciles, and a wrong entry can be corrected with history kept. This comes before the language work: wrong entries are permanent today, a real shop cannot open with the stock it already holds, and the language layer needs settled transaction types to extract.
+
+**Entry conditions.** Phase 0 merged. Read `refinement/bookkeeping.md` in full.
+
+### Design decisions to settle first (ADR 002)
+
+- **Accounts.** Extend the journal account list:
+  - tenders: `cash`, `bank`, `wallet`;
+  - `opening_equity`, `sales_returns`, `operating_expense` (with a category), `shrinkage`, `count_gain`, `damage`, `purchase_return_variance`;
+  - plus the existing `inventory`, `receivable`, `payable`, `sales` and `cogs`.
+- **Event kinds.** Add `opening`, `expense`, `sales_return`, `purchase_return`, `stock_count` and `reversal`. A correction is a `reversal` event plus an ordinary replacement event, committed together.
+- **Links.** Add `original_event_id`, `original_line_no` and `reason` on events and lines.
+- **Opening cash.** Move `shops.opening_cash_paisa` into an `opening` event for new shops, and migrate existing shops without changing their balances.
+- **Posting structure.** Refactor `ledger/posting.py` into one handler per event kind behind a common interface (validate, build lines, journal and allocations, then insert), plus one deferred database validator per kind. This stops `confirm()` from growing one branch per kind.
+- **Tender availability.** Generalise the cash-availability trigger to every tender. No tender may go negative.
+- **Business date.** Posting stays on the current business day. A late discovery is posted today with a `reference_date` and reason, as the spec says. Backdating is out of scope.
+
+### Tasks
+
+1. **Schema (migration 006 or 007):** accounts, kinds, links and per-kind validators. Review reporting views and reader grants. Constraint tests for every kind, including attempts to unbalance through raw inserts.
+2. **Opening balances:** counted stock at confirmed total cost, each tender balance, and opening customer and supplier documents, offset to opening equity. Product stock without a cost needs review before posting.
+3. **Tenders and split payment:** the sale or purchase draft carries `payments: [{tender, amount_paisa}]`. The payments must sum to the amount paid, and the rest is due from a named party. Receipts and supplier payments get a tender too.
+4. **Expenses:** paid operating expenses with a category and tender. Unpaid expenses stay out of scope (the spec defers them).
+5. **Sales returns:** linked to the original line. Returnable quantity and value are limited to what is still returnable, with cumulative rounding so several partial returns recover exactly the original totals. Credit the open invoice first, then refund through a confirmed tender. Resalable stock goes back at the original issued cost. Damaged stock is restored and written off in the same event.
+6. **Supplier returns:** remove on-hand units at moving-average cost, apply the supplier credit to the open bill first, then take the rest by tender. Any difference goes to purchase-return variance.
+7. **Stock counts:** counted quantity, expected quantity, reason and owner approval. A shortage goes to shrinkage at moving-average cost. A surplus goes to count gain at a confirmed value.
+8. **Corrections:** preview a linked inverse of the original (amounts, lines, allocations and stock movements) plus an optional replacement, committed together under the shop lock. Refuse a second reversal of the same event. If later entries depend on it (later movements of the same product, later allocations or returns), require manual review and show the dependent entries.
+9. **Reports:** profit and loss for a date range (net sales, sales returns, cost of goods sold, gross profit, expenses, shrinkage, damage, count gains, operating profit), dated party statements with a cutoff, a tender book, stock valuation, and a trial balance. Every line drills down to events.
+10. **Pagination:** recent events and statements are paged instead of stopping at 20.
+11. **Web:** drafts and review cards for each new kind, show "will change stock by", a corrections flow from any receipt, and report pages. Split `ShopTools.tsx` into one component per view.
+
+### Acceptance
+
+- **Sugar fixture** (`refinement/bookkeeping.md`), run through the HTTP API on a fresh shop: PKR 1,010 cash, 15 packets worth 1,650, customer due 50, supplier due 700, net sales 600, cost of goods sold 440, gross profit 160, operating profit 10. Opening equity of 2,000 plus profit of 10 balances.
+- **Refund branch:** cash 910, 16 units worth 1,760, customer due 0. A duplicate submission returns the same receipt. Returning four more packets is refused with totals unchanged.
+- **Correction branch:** cash 1,020, operating profit 20, with the original, the reversal and the replacement all visible. Replaying the confirmation changes nothing.
+- **Milk fixture** (brief section 10): 9 bottles worth 900, cash 680, receivable 50, payable 600, net sales 150, cost of goods sold 100, gross profit 50, operating profit 30.
+- **Invariant test:** randomised sequences of valid and invalid operations must always leave a zero trial balance, no negative stock or tender, journal inventory equal to stock value, and party totals equal to open documents. Every refused operation leaves no effect.
+
+### Out of scope
+
+Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, expiry lots, multiple locations and currencies.
+
+---
+
+## 9. Phase 2: Accounts, catalogue and vocabulary
+
+**Goal.** A shopkeeper can register, set up and maintain a shop alone, and the shop's own words are stored with history.
+
+**Entry conditions.** Phase 0 merged. Phase 1's schema migration applied, because pack conversions touch ledger lines.
+
+### Tasks
+
+**2.1 Accounts and sessions** (ADR 003)
+- Users with email or phone and a password (Argon2 hashing), sign-in with a server-side session in an HttpOnly cookie, sign-out, and expiry.
+- Shop creation, and membership with owner and viewer roles. An owner can invite and remove viewers.
+- Bearer tokens remain only for API clients and Telegram linking, can be rotated and revoked, and are stored hashed as today.
+- Row-level security now keys on the session's actor and shop. Keep the token-digest binding for bearer clients.
+- Rate-limit sign-in attempts. Add CSRF protection for cookie requests.
+- Remove the "enter your shop token" screen, keeping it only behind a developer flag.
+
+**2.2 Catalogue maintenance**
+- Edit product name, sale price and aliases. A unit change is allowed only before the product has any movements.
+- Retire and reactivate products and parties. Retired records disappear from pickers but stay on history.
+- Warn about duplicates at creation (exact and fuzzy name matches within the same role).
+- Merging duplicate parties: decide in the phase plan whether to support it with history kept, or only retire one and redirect.
+- The writer role gets narrow `UPDATE` grants (specific columns, owner only), and changes are versioned in a history table.
+
+**2.3 Shop vocabulary (aliases)**
+- An `aliases` table: entity type and ID, original phrase, normalised key, source (catalogue, user confirmation or import), state (active or retired), revision, confirmer and timestamps.
+- A "remember this name in my shop" action after a pick. Never learn an alias automatically or by frequency.
+- Collisions between entities of the same role are stored and disable automatic selection. The same word for different roles (customer Malik and supplier Malik) is told apart by the field being filled.
+- Correcting an alias retires the old revision. Posted lines keep their original IDs. The app lists affected receipts and points to the correction flow.
+- **A vocabulary snapshot ID:** entry and questions resolve against the same versioned snapshot, so research can freeze one.
+- **One shared resolver** in `qwiklog/vocabulary/`, replacing both `capture/vocab.py` matching and `intent._rank`. It handles normalisation (Unicode, case, digits, Urdu letter variants), Roman Urdu spelling variants, exact matching, ranked fuzzy suggestions, and pack size and unit in the label. It auto-selects only a single exact active match.
+
+**2.4 Pack conversions**
+- Per-product, versioned conversions (for example 1 carton = 12 bottles, 1 pao = 250 g).
+- Each posted line stores the entered quantity and unit, the conversion used, and the base quantity. Changing a conversion never rewrites history.
+- Unknown packs block the draft with a question such as "Is carton mein kitni bottles thin?"
+
+**2.5 Drafts**
+- List open drafts, resume one from the server, and discard one (new status `discarded`, revisions kept).
+- Drafts older than a set age are flagged as stale, not deleted.
+
+### Acceptance
+
+- A new user registers, creates a shop, adds products and parties, enters opening balances and posts a sale, all from the browser with no seed. A second user is invited as viewer and cannot post or spend quota.
+- Editing a product's name or price leaves past receipts showing what was posted. A retired product cannot be sold but appears in old reports.
+- The `refinement/language.md` alias cases: "laal patti" for two teas forces a choice, a remembered alias resolves next time, and a retired alias stops resolving while old receipts keep their product. A change in one shop never affects another.
+- "2 petiyan" with 12 bottles per case posts 24 bottles, and changing the conversion afterwards leaves that line unchanged.
+- An abandoned draft can be found, resumed and posted, or discarded.
+
+---
+
+## 10. Phase 3: Language entry
+
+**Goal.** Typed entries in all four language forms become correct drafts for every transaction kind, with clarification that keeps everything already understood.
+
+**Entry conditions.** Phases 0 and 1 merged, task 2.3 (shared resolver) merged, the Track E development set for entry exists, and ADR 001 records Groq measurements.
+
+### 3.0 Architecture research (a dedicated session, before building)
+
+The owner's earlier design (rewriter, tool-using agent with read-only database tools, clarification, reviewer model, shared logger) is one proposal among several, not the decision. A dedicated Claude Code session researches the question in depth and proposes an architecture for the owner to approve.
+
+**Brief for that session**
+- **Inputs:** this plan, `genai-practice-notes/genai-lessons-for-qwiklog.md` (section 6 in particular), ADR 001's measured token budget, the Track E development set, `refinement/language.md` and the current capture code.
+- **Research:** current practice for structured extraction and for agent and tool-calling designs in low-resource and code-mixed languages, entity resolution against a catalogue, clarification dialogue, and small-model reviewers. Use primary sources and say which claims are measured and which are opinion.
+- **Candidates to compare,** at minimum:
+  1. a single structured call per turn, with Python doing resolution and clarification (today's design, improved);
+  2. rules first, using the model only when the rules do not fully succeed;
+  3. a single call plus one conditional second call that sees a shortlist of candidates and returns one offered ID or "ask";
+  4. a tool-calling agent with read-only lookup tools and a step limit;
+  5. any of these with a query rewriter or a reviewer model added.
+- **For each candidate:** expected accuracy, Groq calls and tokens per turn under the free-tier limits, latency, how often quota would refuse it, failure modes, what shop data the model sees, and how it is audited.
+- **Prototype and measure** the two or three strongest candidates on the development set only. Report field accuracy, the rate of wrong values shown without a warning, calls and tokens per successful draft, and latency.
+- **Deliver** ADR 004 with the recommendation, the evidence and the rejected options, and apply the same decision to questions (Phase 4). Decide the role of the offline parser: fallback, router, or retired.
+- **The owner approves ADR 004 before 3.1 starts.**
+
+### Tasks after the decision
+
+1. **Transaction kinds.** Extract every kind from Phase 1, each with its own typed schema and validator: sale, purchase, customer receipt, supplier payment, expense, sales return, supplier return. Recognise the kind first (by rules or the model, per ADR 004), then extract with that kind's schema, so each request stays small.
+2. **Multi-item entries**, with item order preserved.
+3. **Settlement details:** split tenders, credit, discount scope (whole bill or per item, asking when unclear), the stated price basis (each, per weight or line total), and a stated bill total that differs from the computed total blocks approval.
+4. **Number handling:** a deterministic table of Roman Urdu and Urdu number words ("do", "dhai sau", "ڈیڑھ سو") and Urdu digits. Every extracted number is checked against its source words, or is highlighted as unverified on the card.
+5. **Clarification as a short conversation on the draft.** Code decides which field is unresolved and asks about it, offering catalogue choices where possible. Each reply makes a new revision, and the earlier approval is invalidated. Any field that is still uncertain stays blank with its issue, and never erases the others.
+6. **Payments by voice or text:** "Aslam ne 500 diye" becomes a receipt preview with allocations. "Ali ke khate mein paanch sau" asks whether it is a payment or a credit sale.
+7. **Confirmation card:** show the business date, stock change, payments and amount due, and highlight any field the model filled that the user has not checked.
+8. **Injection cases** in tests: instructions inside an entry and inside a product or customer name. Catalogue text sent to the model is length-capped and treated as data, and only offered IDs are accepted back.
+9. **Prompt and schema registry:** prompts live in versioned files with a hash, and the release manifest records them.
+
+### Acceptance
+
+- Every `refinement/language.md` acceptance fixture behaves as specified in Groq mode.
+- On the Track E **validation** set, then once on the frozen **test** set (typed): at least 14 of 16 complete inputs give the exact draft before editing, all 8 ambiguous inputs are held for clarification, and no wrong quantity, amount, party or payment direction is shown without a warning. These are the spec's targets. If one is missed, publish the scores, fix on development cases and label any rerun.
+- No unconfirmed or duplicate postings in the approval, cancellation, stale-card and retry checks.
+- Measured calls, tokens and latency per successful draft are recorded against ADR 001's budget.
+
+---
+
+## 11. Phase 4: Ask and reports
+
+**Goal.** The shopkeeper can ask everything the refined proposal promises and gets a correct figure with its records, or a clear clarification or refusal.
+
+**Entry conditions.** Phases 1 and 2.3 merged, and ADR 004 approved.
+
+### Tasks
+
+1. **Metric registry v2** in `qwiklog/reporting/`: stock (quantity and value), quantity sold, net sales, sales returns, purchases, expenses by category, gross and operating profit, customer receivable, supplier payable, tender balances, and stock count differences. Each metric records its source, grain, date basis, unit and allowed groupings. The research copy stays frozen (0.5).
+2. **Question shapes:** a single measure for a period or cutoff, grouped totals (top items, by customer, by expense category), period comparisons (this week against last week, with direction and difference), and multi-part questions answered per part, with unsupported parts named.
+3. **Interpretation** per ADR 004: the model, if used, produces a typed plan, and code builds and validates the SQL. Supplier and customer roles are told apart ("mujhe Noor ko kitne dene hain" against "Aslam se kitne lene hain").
+4. **Clarification** for measure, entity, period and role, keeping earlier constraints. Allow at most three turns, as today.
+5. **Answers** show the interpretation in the shopkeeper's terms (who, what measure, which dates) next to the figure. Evidence is paged instead of capped at 8. Profit answers state that they depend on the costs and expenses entered.
+6. **Reports in the dashboard:** sales, stock, credit (customers and suppliers), expenses and profit, each with drill-down to events. These share the registry with Ask, so the two can never disagree.
+7. **Questions by voice** through the same transcription path once Phase 5 lands.
+
+### Acceptance
+
+- On the Track E question set (development, then validation, then the frozen test): correct figures, entities, units and periods, the right clarification on ambiguous questions, and refusal of unsupported ones. Report silently wrong answers separately.
+- Every figure in Ask equals the same figure in the dashboard report for the same period.
+- The sugar and milk fixtures answer correctly: "is mahine ka munafa", "Noor ko kitne dene hain", "pichlay hafte kitni cheeni biki" and "is hafte aur pichlay hafte ki sale ka farq".
+
+---
+
+## 12. Phase 5: Voice
+
+**Goal.** Spoken entries and questions reach the same drafts and answers as typed ones, and transcription errors are measured, not guessed.
+
+**Entry conditions.** Phase 3 merged. FFmpeg installed (`sudo apt install ffmpeg`), and the speakers' consent recorded.
+
+### Tasks
+
+1. Install FFmpeg locally and in the packaged image. Check WebM, Ogg and MP4 from Chrome, Firefox and a phone browser.
+2. **Transcription vocabulary hints:** test passing shop names and product aliases as Whisper's `prompt` (it is sent to Groq, so it is shop data). Adopt it only if the evaluation shows fewer name errors.
+3. **Review step:** show the transcript, offer re-recording or typing, and highlight numbers and names. Keep `original_transcript` separate from the edited text.
+4. **Recording protocol** (`refinement/language.md`): fictional shop details, three consenting speakers, and one speaker reserved for testing before any tuning. Record quiet and mildly noisy clips. Store audio in `.local/` or an encrypted archive, never in Git, and keep the human reference transcript with each clip.
+5. **Evaluation:** run every clip from both the recognised and the reference transcript to separate transcription errors from interpretation errors. Report errors in quantities, amounts, names and payment direction, how often they reach the card unflagged, and latency.
+6. **Audio quota** is tracked per shop, as in 0.6.
+
+### Acceptance
+
+- The `refinement/language.md` voice targets are measured on the reserved speaker's held-out clips, with scores reported even if missed.
+- Zero voice entries post without the transcript being shown for review.
+
+---
+
+## 13. Phase 6: Telegram, packaging and release
+
+**Goal.** A linked Telegram account uses the same shop, drafts and approval as the web, and the whole system runs from one Compose file with a rehearsed restore.
+
+**Entry conditions.** Phases 3 and 4 merged. Phase 5 merged for voice notes.
+
+### Telegram tasks (Stream B)
+
+1. A bot using long polling, so no public endpoint or paid hosting is needed. Check the Bot API terms.
+2. **Linking:** a single-use, short-lived code generated in the signed-in web session, sent to the bot. It binds the Telegram user to one actor and shop. Unlinking and revocation are available in the web app.
+3. **Messages:** text and voice notes create drafts through the same services. The draft card is shown with inline buttons. Approval is bound to the account, shop, draft and revision. A stale or forwarded button is refused.
+4. **Delivery:** deduplicate on `update_id` and the callback ID. A duplicate tap returns the original receipt. A bot outage leaves the web app unaffected.
+5. Ask through Telegram, with answers linking to receipts in the web app.
+6. Audit records include the channel.
+
+### Packaging and release tasks (Stream A)
+
+1. Dockerfiles for the API and web: non-root, pinned, with `.dockerignore`. Secrets are injected at run time, and each container gets only the variables it needs. The database never sees the model key.
+2. A Compose stack with the database, API, web and bot, readiness checks, an HTTPS reverse proxy configuration for a single host, and local-only ports by default.
+3. **Backups:** scheduled `pg_dump` plus the `.local/` state (quota store, continuation key), with a written and **rehearsed** restore onto a clean machine.
+4. **Release manifest:** commit, migration version, model IDs, prompt and schema hashes, evaluation set versions and their scores.
+5. **Security review:** tenant isolation, role checks, the OWASP LLM items from the lecture notes, secret handling, and dependency scan results.
+6. **Optional:** a free-tier public demo host, only if its terms, limits and sleep behaviour suit a demo. Otherwise demo from a team machine. This stops before any paid infrastructure.
+
+### Acceptance
+
+- The web and Telegram flows complete the same scenario against one shop. A duplicated callback posts once, and revocation stops the bot from acting.
+- A clean machine goes from `git clone` to a running stack with `docker compose up` and the README alone.
+- A restore from the latest backup reproduces the same report figures.
+
+---
+
+## 14. Research track (R0 to R3) and the paper
+
+**Current question** (refined proposal): does giving a text-to-SQL model explicit paths linking shop words, business measures and ledger records beat giving it the matching values alone, mainly on Roman Urdu? Arms: plain, value-aware and graph-guided. The owner has agreed that R0 may change the question.
+
+### R0: Harness repair and headroom check (alongside Phase 1)
+
+**Problems to fix** (found by running the harness with a stubbed model):
+- The offline rule parser decides what the model may answer. A correct model reply on wording the rules do not know is forced to "unsupported".
+- Only the graph arm receives the rules' chosen measure and source view.
+- The SQL grammar forbids joins, so paths have nothing to guide.
+- Equivalent SQL is rejected, although `refinement/evaluation.md` says to accept it.
+- A live run has no pacing, and quota refusals count as failures.
+- The arms use JSON mode rather than strict schema mode.
+
+**Tasks**
+1. Score each model output against gold fixtures, offline. The rule parser no longer decides success. The shared guard keeps only safety: the query parses, is read-only, uses allowed relations and is bound to the tenant.
+2. Equal information for every arm: either no arm gets a measure hint, or all do.
+3. Pacing with retry after the stated wait. Quota refusals are logged as "not attempted", not as wrong.
+4. **Headroom check on development data:** run plain and value-aware with a live model. Classify every error as language understanding, entity linking, measure, date, join or grain, or SQL form. Add an **oracle-path arm** that receives the correct path by hand.
+5. **Write the stopping rule down before looking at results.** If value-aware errors are rarely join or grain errors, or the oracle path gives no clear gain, a graph cannot show a benefit.
+6. **Decide with the supervisor** and record it in ADR 005:
+   - **Option A (keep the graph question):** query the base ledger tables (events, lines, journal, allocations) with questions that need two or more steps, where a join or grain choice can really go wrong. Examples: "Aslam ki aakhri payment kis bill par lagi?" and "Jin gahakon ne is hafte cheeni li un mein se kis ka udhaar baqi hai?". This needs a wider SQL guard, reviewed reader grants and new gold data.
+   - **Option C (what helps Roman Urdu):** plain against value-aware, plus normalisation, transliteration and alias ablations. The graph becomes exploratory or is dropped. This is cheapest and closest to the product's real failures.
+   - The owner's stated preference: switch to option C if the check shows no room for a graph.
+
+### R1: Benchmark construction (after Phase 4, because the final questions use expenses, supplier dues and comparisons)
+
+- Splits: the existing 12 development families, a **validation** split for tuning thresholds (missing from today's plan), and 48 fresh held-out families (32 fully answerable, 8 ambiguous, 4 partial, 4 unsupported), each in four language forms.
+- Gold data per family: intent specification, gold SQL, figures derived independently from the events, and at least one discriminating fixture where a wrong query gives a different answer.
+- Roles: author, independent bilingual reviewer and adjudicator (section 4). Log the minutes spent.
+- Freeze the code, vocabulary snapshot, metric registry, clock and prompts. Tag the commit.
+- Declare the fallback (24 families) and the ablations **before** opening the test set.
+
+### R2: Frozen run and analysis
+
+- **Quota planning.** 576 generations at about 3,000 to 5,000 tokens each is roughly 1.7 to 2.9 million tokens. At 200,000 tokens per day, that is 9 to 15 days on one model. Measure actual tokens in R0 and plan a paced multi-day run on a model the product is not using, if Groq's limits are per model. Otherwise use the 24-family fallback.
+- Repeat a small subset to measure run-to-run variation, since temperature 0 does not guarantee identical output.
+- Metrics:
+  - primary: paired complete-and-correct rate on the answerable Roman Urdu intents;
+  - stage metrics: candidate recall and MRR, correct path offered, semantically correct SQL;
+  - silently wrong answers, coverage, appropriate clarification, and PKR error size;
+  - latency and tokens.
+- Statistics: an exact McNemar test with discordant counts reported, and a family-clustered bootstrap interval. State plainly when results are inconclusive. With 32 intents, p < 0.05 needs at least 6 discordant pairs, all in one direction.
+
+### R3: The paper
+
+- Agree the target venue and format with the supervisor early, in R0, because it sets length and style.
+- **Structure:** problem and setting (kiryana bookkeeping, Roman Urdu), system (the trust boundary design, briefly), method, benchmark construction and validation, results, error analysis with bookkeeping consequences, threats to validity (synthetic shop, small sample, one model, team-authored questions) and limitations.
+- **Related work:** CHESS, SchemaGraphSQL and DCG-SQL (already cited), plus a fresh literature search on Roman Urdu and code-mixed NLP, low-resource text-to-SQL and value linking. The lectures do not cover these.
+- The product's entry evaluation (Phases 3 and 5) can appear as a secondary system evaluation.
+- Release the benchmark, fixtures, run logs and the script that regenerates every table.
+
+---
+
+## 15. Track E: Evaluation data (runs from Phase 0 onwards)
+
+Prompt, model and architecture choices cannot be made without data. This track starts in Phase 0 and grows with each phase.
+
+**Layout:** `evals/entry/`, `evals/ask/` and `evals/voice/` (audio stays out of Git). The research benchmark stays in `research/`.
+
+**Each case records:** the input in one of four forms (English, Roman Urdu, Urdu script, code-mixed), the catalogue snapshot ID, the expected draft or expected clarification (or the expected answer specification), and tags (transaction kind, multi-item, discount, payment, unit or pack, spelled numbers, ambiguity, injection).
+
+**Splits:** development (free to tune on), validation (for choosing between options) and test (frozen, run once per phase that claims a result). The `refinement/language.md` acceptance fixtures and every sentence quoted in prompts are development data.
+
+**Sources:** the team writes sentences in the way shopkeepers talk. Each sentence is reviewed by a second person for natural wording and correct expected output.
+
+**Scorer:** `python -m evals.run --suite entry --split validation --mode groq`. It reports:
+- schema validity;
+- correctness per field;
+- exact draft match;
+- whether a clarification was needed and asked;
+- **wrong values shown without a warning**, the main harm measure;
+- tokens, calls, latency and quota refusals.
+
+Results are saved with the release manifest. CI runs the offline mode only.
+
+**Product signal:** a report of how often each field is corrected between a draft's first revision and the posted revision, by interpreter mode.
+
+**Sizes to reach** (adjust after measuring authoring time): entry 60 development, 40 validation and 40 test cases; questions 60, 40 and 40; voice 12 development and 24 held-out clips.
+
+---
+
+## 16. Target repository layout
+
+```
+services/api/qwiklog/
+  main.py, api_models.py, errors.py
+  platform/      db sessions, accounts, shops, catalogue, provisioning
+  vocabulary/    shared normaliser and resolver, aliases, snapshots
+  capture/       entry interpretation (per ADR 004), transcription
+  ledger/        drafts, posting/ (one handler per event kind), settlements, reports
+  reporting/     metric registry, SQL builder and validator, answer renderer
+  ask/           product question workflow and continuations
+  ai/            gateway, audio gateway, prompt and schema registry, audit
+  channels/      telegram/
+  research/      frozen experiment arms only
+apps/web/        dashboard (one component per view)
+db/migrations/   001 onwards, append-only
+evals/           entry/, ask/, voice/ cases and the scorer
+research/        benchmark, fixtures, pilot and study runner, results
+docs/decisions/  ADRs
+docs/implementation/phases/  one log per phase
+ops/             Makefile, compose, Dockerfiles, backup scripts
+```
+
+Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `vocabulary/` in 2.3, `ai/` in 0.4 or 0.6), each in its own commit with no behaviour change.
+
+## 17. Decisions already made
+
+| Date | Decision |
+| --- | --- |
+| 30 Nov 2026 | Build a complete product that stops short of paid infrastructure, plus a research paper. Three people |
+| 30 Nov 2026 | Ledger before language. Phase order as in section 6 |
+| 30 Nov 2026 | Agent architecture is not fixed. A dedicated research session proposes it (3.0), and the owner approves it |
+| 30 Nov 2026 | Research may switch from the graph question to "what helps Roman Urdu" if R0 shows no room for a graph |
+| 30 Nov 2026 | Groq free tier for development. Sending shop sentences to Groq is acceptable before production |
+| 30 Nov 2026 | Commits use the `i230657@isb.nu.edu.pk` account and carry a single author |
+| 30 Nov 2026 | Scope: everything in the `refinement/` specifications, including split payments, packs and Telegram |
+
+## 18. Open items
+
+- **Groq key:** the owner will provide it. Phase 0.7 and all live evaluation depend on it.
+- **Research venue and the supervisor's agreement** to any change of question: settle during R0.
+- **Party merging** (2.2): support it, or retire one record and redirect.
+- **A free demo host** (6): decide only if one fits the terms.
+
+## 19. Phase log
+
+| Phase | Started | Finished | Log | Notes |
+| --- | --- | --- | --- | --- |
+| 0 | | | | |
+| R0 | | | | |
+| 1 | | | | |
+| 2 | | | | |
+| 3 | | | | |
+| 4 | | | | |
+| 5 | | | | |
+| 6 | | | | |
+| R1 to R3 | | | | |
