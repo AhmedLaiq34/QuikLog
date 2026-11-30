@@ -33,13 +33,14 @@ interface Props {
   onOpenCatalogue: () => void;
 }
 
-type EditableLine = { product: string; quantity: string; price: string; quotedUnit?: string };
+type EditableLine = { product: string; quantity: string; price: string; quotedUnit?: string; priceSource?: "catalogue" };
 type EditableFields = {
   kind: Payload["kind"];
   party: string;
   cash: string;
   discount: string;
   lines: EditableLine[];
+  paidSource?: "total"; // the cash was filled in from the total, because the words say cash
 };
 
 function toFields(payload: Payload): EditableFields {
@@ -53,7 +54,9 @@ function toFields(payload: Payload): EditableFields {
       quantity: line.quantity ?? "",
       price: toPkr(line.unit_price_paisa),
       quotedUnit: line.quoted_unit,
+      priceSource: line.price_source,
     })),
+    paidSource: payload.paid_source,
   };
 }
 
@@ -141,7 +144,9 @@ function Review({
   );
 
   function edit(patch: Partial<EditableFields>) {
-    setFields((current) => ({ ...current, ...patch }));
+    // A total filled in as cash no longer holds once the cash, discount or items change.
+    const stale = "cash" in patch || "discount" in patch || "lines" in patch;
+    setFields((current) => ({ ...current, ...(stale && { paidSource: undefined }), ...patch }));
     setInfo("");
     setError("");
   }
@@ -156,20 +161,22 @@ function Review({
 
   function chooseProduct(index: number, id: string) {
     const next = catalog.products.find((p) => p.id === id);
-    const line = fields.lines[index];
+    const current = fields.lines[index];
+    // Another product's catalogue price must not carry over.
+    const line = current.priceSource ? { ...current, price: "", priceSource: undefined } : current;
     const previous = catalog.products.find((p) => p.id === line.product);
     const basis = line.quotedUnit || previous?.base_unit || previous?.unit;
     const unit = next?.base_unit || next?.unit;
     if (unit && basis && unit.trim().toLowerCase() !== basis.trim().toLowerCase()) {
-      editLine(index, { product: id, quantity: "", price: "", quotedUnit: undefined });
+      editLine(index, { product: id, quantity: "", price: "", quotedUnit: undefined, priceSource: undefined });
       setInfo(`This item is stocked by ${next?.unit}. Enter its quantity and price in that unit.`);
       return;
     }
     if (!next && previous && !line.quotedUnit) {
-      editLine(index, { product: "", quantity: "", price: "" });
+      editLine(index, { product: "", quantity: "", price: "", priceSource: undefined });
       return;
     }
-    editLine(index, { product: id });
+    editLine(index, { product: id, price: line.price, priceSource: line.priceSource });
   }
 
   async function save() {
@@ -190,8 +197,10 @@ function Review({
         paid_paisa: readPkr(fields.cash, "the cash amount"),
         discount_paisa: discount,
         issues: issues.filter((issue) => !resolved.includes(issue)),
+        paid_source: fields.paidSource,
         lines: fields.lines.map((line, i) => ({
           quoted_unit: line.quotedUnit,
+          price_source: line.priceSource,
           product_id: line.product || null,
           quantity: line.quantity.trim() || null,
           unit_price_paisa: readPkr(
@@ -410,14 +419,17 @@ function Review({
                     onChange={(e) => editLine(i, { quantity: e.target.value })}
                   />
                 </label>
-                <label className="field">
-                  Unit price (PKR){unit && ` per ${unit}`}
-                  <input
-                    inputMode="decimal"
-                    value={line.price}
-                    onChange={(e) => editLine(i, { price: e.target.value })}
-                  />
-                </label>
+                <div>
+                  <label className="field">
+                    Unit price (PKR){unit && ` per ${unit}`}
+                    <input
+                      inputMode="decimal"
+                      value={line.price}
+                      onChange={(e) => editLine(i, { price: e.target.value, priceSource: undefined })}
+                    />
+                  </label>
+                  {line.priceSource && <small>Catalogue price. The words gave none.</small>}
+                </div>
               </div>
               <div className="toolbar">
                 <span>
@@ -470,16 +482,19 @@ function Review({
             onChange={(e) => edit({ discount: e.target.value })}
           />
         </label>
-        <label className="field">
-          Cash {fields.kind === "sale" ? "received" : "paid"} (PKR)
-          <input
-            inputMode="decimal"
-            disabled={!!busy}
-            value={fields.cash}
-            onChange={(e) => edit({ cash: e.target.value })}
-            placeholder="Enter 0 for credit"
-          />
-        </label>
+        <div>
+          <label className="field">
+            Cash {fields.kind === "sale" ? "received" : "paid"} (PKR)
+            <input
+              inputMode="decimal"
+              disabled={!!busy}
+              value={fields.cash}
+              onChange={(e) => edit({ cash: e.target.value })}
+              placeholder="Enter 0 for credit"
+            />
+          </label>
+          {fields.paidSource && <small>The invoice total, filled in because your words say cash.</small>}
+        </div>
       </div>
       {issues.length > 0 && (
         <div className="capture-issues notice">

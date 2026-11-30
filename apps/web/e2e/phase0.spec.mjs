@@ -12,6 +12,25 @@ test("0.2: a product named without a unit keeps its quantity", async ({ page, sh
   await expect(page.getByRole("checkbox", { name: /one unit or the whole bill/ })).toBeVisible();
 });
 
+test("0.9: an unpriced udhaar sale shows the catalogue price and zero cash", async ({ page, shop }) => {
+  await signIn(page, shop.owner);
+  await createDraft(page, "Aslam ko do botal doodh udhaar diye.");
+  await expect(page.getByLabel("Unit price (PKR) per bottle")).toHaveValue("150.00");
+  await expect(page.getByText("Catalogue price. The words gave none.")).toBeVisible();
+  await expect(page.getByLabel("Cash received (PKR)")).toHaveValue("0.00");
+  await page.getByLabel("Unit price (PKR) per bottle").fill("160");
+  await expect(page.getByText("Catalogue price. The words gave none.")).toBeHidden();
+});
+
+test("0.9: a cash sale shows the total filled in as cash", async ({ page, shop }) => {
+  await signIn(page, shop.owner);
+  await createDraft(page, "2 doodh cash mein becha 150 rupay each");
+  await expect(page.getByLabel("Cash received (PKR)")).toHaveValue("300.00");
+  await expect(page.getByText("filled in because your words say cash")).toBeVisible();
+  await resolveIssues(page);
+  await expect(page.getByText("filled in because your words say cash")).toBeVisible(); // survives a saved revision
+});
+
 test("0.3: a lost approval is recovered after a reload and posts once", async ({ page, shop }) => {
   test.fail();
   await signIn(page, shop.owner);

@@ -1,0 +1,79 @@
+"""What the shopkeeper's words state, checked in code after the model has read them."""
+
+from decimal import Decimal, InvalidOperation
+import re
+
+from .vocab import _UNITS, normalize
+
+# Quantities the model may return as words. "no" is left out: in English it is not nine.
+NUMBER_WORDS = {
+    "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
+    "eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12", "half": "0.5",
+    "ek": "1", "aik": "1", "do": "2", "teen": "3", "tin": "3", "char": "4", "chaar": "4",
+    "panch": "5", "paanch": "5", "chay": "6", "chhe": "6", "cheh": "6", "che": "6", "saat": "7",
+    "aath": "8", "nau": "9", "das": "10", "gyarah": "11", "barah": "12", "aadha": "0.5",
+    "adha": "0.5", "aadhi": "0.5", "adhi": "0.5", "derh": "1.5", "dedh": "1.5", "dhai": "2.5",
+    "dhaai": "2.5",
+    "ایک": "1", "دو": "2", "تین": "3", "چار": "4", "پانچ": "5", "چھ": "6", "سات": "7", "آٹھ": "8",
+    "نو": "9", "دس": "10", "گیارہ": "11", "بارہ": "12", "آدھا": "0.5", "آدھی": "0.5",
+    "ڈیڑھ": "1.5", "ڈھائی": "2.5",
+}
+_AMOUNT_WORDS = {"sau", "so", "hazar", "hazaar", "lakh", "hundred", "thousand", "سو", "ہزار", "لاکھ"}
+
+_CREDIT = re.compile(r"\b(?:udhaar|udhar|udhaa?r|credit)\b|ادھار")
+_NO_CASH = re.compile(r"\b(?:udhaar|udhar|credit|nahi|nahin|not|no|without|zero)\b|ادھار|نہیں")
+_CASH = re.compile(r"\b(?:cash|naqad|naqd|nakad|nakd|pais(?:ay|e|a) de d(?:iye|iya|ye)|paid in full)\b"
+                   r"|نقد|پیسے دے دی")
+_NOT_ALL_CASH = re.compile(r"\b(?:udhaar|udhar|credit|baqi|baaki|baki|nahi|nahin|not|no|without)\b"
+                           r"|ادھار|باقی|نہیں")
+_DISCOUNT = re.compile(r"\b(?:discount|riayat|riyayat|kam)\b|رعایت|ڈسکاؤنٹ|(?<!\S)کم(?!\S)")
+
+_UNIT_ALIASES = "|".join(re.escape(alias) for alias in sorted(_UNITS, key=len, reverse=True))
+# "150 rupay each", "100 per kilo", "150 rupay kilo": the amount is for one unit.
+PRICE_BASIS = re.compile(
+    r"(?:\b(?:each|apiece|per|fi|har|rate)\b|فی|ہر|/"
+    rf"|(?:\b(?:rupay|rupaye|rupees|rupee|rs|pkr)\b|روپے)\.?\s+(?:ka |ki )?(?:{_UNIT_ALIASES})(?!\w))",
+    re.IGNORECASE)
+
+
+def states_credit(text: str) -> bool:
+    return bool(_CREDIT.search(normalize(text)))
+
+
+def allows_zero_cash(text: str) -> bool:
+    return bool(_NO_CASH.search(normalize(text)))
+
+
+def states_full_cash(text: str) -> bool:
+    words = normalize(text)
+    return bool(_CASH.search(words)) and not _NOT_ALL_CASH.search(words)
+
+
+def states_discount(text: str) -> bool:
+    return bool(_DISCOUNT.search(normalize(text)))
+
+
+def quantity_from(value: str) -> str:
+    """Digits for a number word or non-Latin digits. Anything else is returned unchanged."""
+    spelled = normalize(value)
+    return NUMBER_WORDS.get(spelled, spelled)
+
+
+def states_a_number(phrase: str) -> bool:
+    spelled = normalize(phrase)
+    return bool(re.search(r"[0-9]", spelled)) or any(
+        word in NUMBER_WORDS or word in _AMOUNT_WORDS for word in re.findall(r"[\w؀-ۿ]+", spelled))
+
+
+def unused_numbers(text: str, used) -> bool:
+    """True when the words hold a figure the draft does not account for."""
+    words = re.sub(r"(?<=[0-9]),(?=[0-9]{3}\b)", "", normalize(text))  # 1,000 is one figure
+    left = [Decimal(literal) for literal in re.findall(r"(?<![\w.])[0-9]+(?:\.[0-9]+)?(?!\w)", words)]
+    for value in used:
+        try:
+            number = Decimal(str(value))
+        except (InvalidOperation, ValueError):
+            continue
+        if number in left:
+            left.remove(number)
+    return bool(left)

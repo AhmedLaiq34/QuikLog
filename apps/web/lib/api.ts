@@ -18,6 +18,7 @@ export interface Catalog {
 }
 export interface Line {
   quoted_unit?: string;
+  price_source?: "catalogue";
   product_id: string | null;
   quantity: string | null;
   unit_price_paisa: number | null;
@@ -29,6 +30,7 @@ export interface Payload {
   paid_paisa: number | null;
   discount_paisa: number | null;
   issues: string[];
+  paid_source?: "total";
 }
 export interface Draft {
   id: string;

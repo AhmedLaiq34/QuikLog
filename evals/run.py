@@ -140,8 +140,14 @@ def entry_fields(case, item):
     from qwiklog import capture
 
     snapshot = catalog(case["catalog"])
+    previous = os.environ.get("QWIKLOG_CAPTURE_MODE")
     os.environ["QWIKLOG_CAPTURE_MODE"] = "groq"
-    draft = replay(item["raw"], lambda: capture.extract(case["text"], snapshot))
+    try:
+        draft = replay(item["raw"], lambda: capture.extract(case["text"], snapshot))
+    finally:
+        os.environ.pop("QWIKLOG_CAPTURE_MODE")
+        if previous is not None:
+            os.environ["QWIKLOG_CAPTURE_MODE"] = previous
     names = {row["id"]: row["name"] for row in [*snapshot["products"], *snapshot["parties"]]}
     expected = case["expected"]
     triples = [

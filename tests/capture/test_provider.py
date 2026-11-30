@@ -36,7 +36,7 @@ def test_extraction_uses_strict_schema_and_only_source_words(monkeypatch):
     monkeypatch.setattr(gateway, "structured", structured)
     assert provider.extract_mentions(_TEXT) == {
         "kind": "sale",
-        "lines": [{"product": "chai", "quantity": "2", "unit": "packet", "unit_price_paisa": 12550}],
+        "lines": [{"product": "chai", "quantity": "2", "unit": "packet", "unit_price_paisa": 12550, "price_stated": True}],
         "party": "Sam", "paid_paisa": 0, "discount_paisa": 0, "issues": [],
     }
 
@@ -75,7 +75,8 @@ def test_an_unverifiable_field_is_blanked_and_named_and_the_rest_kept(monkeypatc
     extraction = _extraction()
     extraction["lines"][0][field] = value
     result = _extract(monkeypatch, extraction)
-    expected = {"product": "chai", "quantity": "2", "unit": "packet", "unit_price_paisa": 12550, field: None}
+    expected = {"product": "chai", "quantity": "2", "unit": "packet", "unit_price_paisa": 12550,
+                "price_stated": True, field: None}
     assert result["lines"] == [expected]
     assert (result["kind"], result["party"], result["paid_paisa"]) == ("sale", "Sam", 0)
     assert len(result["issues"]) == 1 and result["issues"][0].startswith("Line 1 ")

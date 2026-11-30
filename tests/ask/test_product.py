@@ -58,9 +58,10 @@ def test_invalid_or_ungrounded_interpretation_is_rejected(monkeypatch, fields):
 
 @pytest.mark.parametrize(("question","plan","expected"), [
     ("What is the stock of milk in bags?", dict(operation="stock", entity="milk", period=None, unit="bags"), "clarify"),
-    ("What did Sana owe yesterday?", dict(entity="Sana", period=None), "clarify"),
+    ("What did Sana owe yesterday?", dict(entity="Sana", period=None), "ready"),  # the words give the date
     ("Aslam ki sales?", dict(operation="clarify_measure", entity="Aslam", period=None), "clarify"),
     ("When will Sana pay?", dict(operation="unsupported", entity="Sana", period=None), "unsupported"),
+    ("Sana kab paise dega?", dict(entity="Sana", period=None), "unsupported"),  # even if the model says receivable
     ("How much do we owe Noor?", dict(entity="Noor", period=None), "unsupported"),
     ("How much did Sana owe?", dict(entity="Sana", period=None), "clarify"),
     ("How many milk bottles today?", dict(operation="sold_quantity", entity="milk", unit="bottles", period="today"), "ready"),
@@ -128,3 +129,24 @@ def test_offline_missing_customer_reply_can_replace_only_the_name():
     resolved = reply_product(question, CATALOG, CLOCK, first["continuation_state"], "Sana Ali", mode="offline")
     assert resolved["disposition"] == "ready"
     assert resolved["spec"]["entity"]["id"] == PARTIES["sana"]["id"]
+
+
+@pytest.mark.parametrize(("question", "start", "end"), [
+    ("What did Sana owe yesterday?", None, "2026-11-27"),
+    ("Sana se abhi kitne paise lene hain?", None, "2026-11-28"),
+])
+def test_a_period_the_model_left_out_is_read_from_the_words(monkeypatch, question, start, end):
+    monkeypatch.setattr(gateway, "structured", lambda *args: {**BALANCE, "entity": "Sana", "period": None})
+    spec = prepare_product(question, CATALOG, CLOCK, mode="groq")["spec"]
+    assert (spec["status"], spec["start"], spec["end"]) == ("ready", start, end)
+
+
+@pytest.mark.parametrize(("question", "phrase"), [
+    ("Aaj kitna doodh bika?", {"period": "aaj", "entity": "doodh"}),
+    ("ابھی اسلم کا کتنا ادھار باقی ہے؟", {"entity": "Aslam"}),
+    ("Last month kitne anday bikay?", {"period": "last month", "entity": "anday"}),
+])
+def test_case_and_script_differences_are_still_the_words(monkeypatch, question, phrase):
+    plan = {**BALANCE, "operation": "sold_quantity", "period": None, **phrase}
+    monkeypatch.setattr(gateway, "structured", lambda *args: plan)
+    prepare_product(question, CATALOG, CLOCK, mode="groq")  # no "words missing from the question" refusal

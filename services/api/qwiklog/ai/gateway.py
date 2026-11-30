@@ -31,7 +31,7 @@ CEILINGS = {"RPM": 30, "RPD": 1000, "TPM": 8000, "TPD": 200000}
 # request's whole output cap when it starts and the tokens actually written once it finishes.
 OUTPUT_CEILINGS = {DEFAULT_MODEL: 1000}
 # Bytes of request per input token, on the safe side: measured requests ran 4 to 8 (ADR 001).
-BYTES_PER_TOKEN = 3
+BYTES_PER_TOKEN = 3.5
 ROLES = {"entry", "question", "research"}
 _context = ContextVar("qwiklog_model_trace", default=None)
 _exchange = ContextVar("qwiklog_model_exchange", default=None)

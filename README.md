@@ -67,7 +67,14 @@ Each team member sets these in their own `.env`. Never commit `.env` or share a 
 
 The fallbacks and silent defaults in the code, and which are being removed, are listed in the [build plan](QWIKLOG_BUILD_PLAN.md), section 3.
 
-The entry model extracts facts from the supplied words. Python resolves catalogue records and preserves partial lines for human review. Ask Qwiklog interprets a question into a supported measure, then reads the figure and its receipts from PostgreSQL. Choosing an offered customer or product resumes the question without another model call. If the measure or time period is unclear, the shopkeeper can type a short reply. Each typed follow-up in Groq mode uses one call. Both options use a signed continuation that expires after 15 minutes. In Groq mode the UI retains the input when quota or the provider is unavailable.
+The entry model extracts facts from the supplied words. Python resolves catalogue records and preserves partial lines for human review.
+
+Code also checks what the words say, and the card shows what it filled in:
+
+- **Credit.** "udhaar", "ادھار" or "on credit" with no amount read raises a warning. Zero cash is accepted only with credit or no-cash words.
+- **Cash.** The model never adds up. For "cash" or "paid in full" with no amount, Python fills in the invoice total and the card says so.
+- **Price.** A sale with no stated price takes the catalogue price, marked as such. If the words hold a figure the draft does not use, the price is left blank instead.
+- **Discount.** A mentioned discount with no amount read is left blank, never zero. Ask Qwiklog interprets a question into a supported measure, then reads the figure and its receipts from PostgreSQL. Choosing an offered customer or product resumes the question without another model call. If the measure or time period is unclear, the shopkeeper can type a short reply. Each typed follow-up in Groq mode uses one call. Both options use a signed continuation that expires after 15 minutes. In Groq mode the UI retains the input when quota or the provider is unavailable.
 
 To enable speech, set `QWIKLOG_TRANSCRIPTION_MODE=groq` and restart the API. Recorded browser audio uses local FFmpeg to convert the clip to mono PCM before Groq transcription. A 16 kHz mono PCM WAV works directly. Keep clips within 10 MiB and two minutes. Audio budgets use `QWIKLOG_GROQ_AUDIO_RPM`, `QWIKLOG_GROQ_AUDIO_RPD`, `QWIKLOG_GROQ_AUDIO_ASH` and `QWIKLOG_GROQ_AUDIO_ASD`. Review the transcript before creating an entry.
 

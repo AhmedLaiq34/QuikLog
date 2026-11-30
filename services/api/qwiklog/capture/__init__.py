@@ -1,13 +1,15 @@
 """Create reviewable proposals from typed or dictated shop entries."""
 
+from decimal import Decimal
+from fractions import Fraction
 import os
 
 from qwiklog.ai import audio_gateway, gateway
 from qwiklog.errors import Problem
 
-from . import provider
+from . import provider, words
 from .offline import extract_offline
-from .vocab import base_unit, candidates
+from .vocab import base_unit, candidates, normalize
 
 MAX_TEXT_LENGTH = 4000
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
@@ -29,7 +31,18 @@ def _resolve(mention: str | None, rows: list[dict], label: str, issues: list[str
     return None
 
 
-def _resolve_mentions(mentions: dict, catalog: dict) -> dict:
+def _invoice_total(lines: list[dict], discount: int | None) -> int | None:
+    from qwiklog.ledger.review import round_paisa  # the ledger imports this package for unit names
+
+    if not lines or discount is None:
+        return None
+    if any(line["quantity"] is None or line["unit_price_paisa"] is None for line in lines):
+        return None
+    total = sum(round_paisa(Fraction(line["quantity"]) * line["unit_price_paisa"]) for line in lines) - discount
+    return total if total >= 0 else None
+
+
+def _resolve_mentions(text: str, mentions: dict, catalog: dict) -> dict:
     # Models can omit a qualifier even when every extracted field has a source phrase.
     issues = ["Check the model's interpretation against the original words before saving the review."]
     issues.extend(mentions["issues"])
@@ -39,26 +52,52 @@ def _resolve_mentions(mentions: dict, catalog: dict) -> dict:
     if role:
         party = _resolve(mentions["party"], catalog["parties"], role, issues, role=role)
     lines = []
+    paid, discount = mentions["paid_paisa"], mentions["discount_paisa"]
+    # Figures the draft already accounts for. Any other figure in the words may be a price.
+    used = [*(line["quantity"] for line in mentions["lines"]),
+            *(Decimal(v) / 100 for v in (paid, discount) if v is not None),
+            *(Decimal(line["unit_price_paisa"]) / 100 for line in mentions["lines"]
+              if line["unit_price_paisa"] is not None)]
+    spare_figure = words.unused_numbers(text, used)
     for position, line in enumerate(mentions["lines"], start=1):
         product = _resolve(line["product"], catalog["products"], "product", issues)
         quantity = line["quantity"]
         price = line["unit_price_paisa"]
+        unit = line["unit"]
+        if unit and line["product"] and normalize(unit) == normalize(line["product"]):
+            unit = None  # "3 jam": the model gave the product's name as its unit
         # No unit said means the product's base unit, shown on the card. Only a different one blocks.
-        if product and line["unit"] and base_unit(line["unit"]) != base_unit(product["unit"]):
+        mismatch = bool(product and unit and base_unit(unit) != base_unit(product["unit"]))
+        if mismatch:
             issues.append(f"Line {position}: enter the quantity and unit price in {product['unit']}.")
             quantity = price = None
         if not line["product"]:
             issues.append(f"Line {position}: which product did you buy or sell? Select it or add it to the catalogue.")
+        marker = {}
+        # A sale with no stated price takes the catalogue price, and says so on the card.
+        if kind == "sale" and product and price is None and not mismatch and not line.get("price_stated") and not spare_figure:
+            price, marker = product["sale_price_paisa"], {"price_source": "catalogue"}
         lines.append({
-            **({"quoted_unit": base_unit(line["unit"])} if not product and line["unit"] else {}),
+            **({"quoted_unit": base_unit(unit)} if not product and unit else {}),
             "product_id": str(product["id"]) if product else None,
             "quantity": quantity,
             "unit_price_paisa": price,
+            **marker,
         })
+    if discount == 0 and words.states_discount(text):
+        discount = None
+        issues.append("Your words mention a discount, but its amount was not read. Enter it, or zero.")
+    filled = {}
+    if kind and paid is None:
+        if words.states_credit(text):
+            issues.append("Your words say udhaar (credit), but the cash paid was not read. Enter 0 if nothing was paid.")
+        elif words.states_full_cash(text) and not spare_figure:
+            paid = _invoice_total(lines, discount)
+            if paid is not None:
+                filled = {"paid_source": "total"}
     return {
         "kind": kind, "party_id": str(party["id"]) if party else None, "lines": lines,
-        "paid_paisa": mentions["paid_paisa"], "discount_paisa": mentions["discount_paisa"],
-        "issues": issues,
+        "paid_paisa": paid, "discount_paisa": discount, "issues": issues, **filled,
     }
 
 
@@ -75,7 +114,7 @@ def extract(text: str, catalog: dict) -> dict:
     if selected == "offline":
         return extract_offline(text, catalog)
     if selected == "groq":
-        return _resolve_mentions(provider.extract_mentions(text), catalog)
+        return _resolve_mentions(text, provider.extract_mentions(text), catalog)
     raise Problem(503, "Set QWIKLOG_CAPTURE_MODE to offline or groq.")
 
 

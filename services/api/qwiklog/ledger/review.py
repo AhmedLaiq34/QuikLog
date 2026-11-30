@@ -10,8 +10,8 @@ from qwiklog.errors import Problem
 
 MAX_PAISA = 2**63 - 1
 QUANTITY = re.compile(r"(?:[0-9]{1,12}(?:\.[0-9]{1,6})?|\.[0-9]{1,6})")
-FIELDS = {"kind", "lines", "party_id", "paid_paisa", "discount_paisa", "issues"}
-LINE_FIELDS = {"product_id", "quantity", "unit_price_paisa", "quoted_unit"}
+FIELDS = {"kind", "lines", "party_id", "paid_paisa", "discount_paisa", "issues", "paid_source"}
+LINE_FIELDS = {"product_id", "quantity", "unit_price_paisa", "quoted_unit", "price_source"}
 
 
 def valid_id(value):
@@ -53,6 +53,8 @@ def inspect_payload(conn, shop_id, payload):
         raise Problem(422, "The draft payload must be an object.")
     if payload.keys() - FIELDS:
         raise Problem(422, "The draft contains unsupported fields.")
+    if payload.get("paid_source") not in (None, "total"):
+        raise Problem(422, "The cash source is not recognised.")
     supplied = payload.get("issues", [])
     if not isinstance(supplied, list) or any(not isinstance(x, str) or not x.strip() for x in supplied):
         raise Problem(422, "Draft issues must be a list of messages.")
@@ -81,6 +83,8 @@ def inspect_payload(conn, shop_id, payload):
         if not isinstance(line, dict) or line.keys() - LINE_FIELDS:
             raise Problem(422, f"Line {n} must contain product, quantity and unit price fields.")
         product = valid_id(line.get("product_id"))
+        if line.get("price_source") not in (None, "catalogue"):
+            raise Problem(422, f"Line {n}: the price source is not recognised.")
         unit = line.get("quoted_unit")
         if unit is not None and (not isinstance(unit, str) or not unit.strip() or len(unit) > 160):
             raise Problem(422, f"Line {n}: the quoted unit must be short text.")

@@ -197,7 +197,6 @@ CREDIT_WORDS = "Aslam ko do botal doodh udhaar diye."
 CREDIT_SALE = entry(fact("sale", "diye"), [line("doodh", fact("2", "do"), "botal")], party="Aslam")
 
 
-@pending("0.9")
 async def test_credit_words_with_blank_payment_are_flagged(client, groq):
     groq(CREDIT_SALE)
     # The ledger already asks about any blank payment. This is the entry reader noticing the words.
@@ -205,26 +204,22 @@ async def test_credit_words_with_blank_payment_are_flagged(client, groq):
     assert any("udhaar" in issue.lower() or "credit" in issue.lower() for issue in issues)
 
 
-@pending("0.9")
 async def test_unpriced_sale_takes_the_catalogue_price(client, groq):
     groq(CREDIT_SALE)
     assert (await draft(client, CREDIT_WORDS))["payload"]["lines"][0]["unit_price_paisa"] == 15000
 
 
-@pending("0.9")
 async def test_number_word_quantity_is_converted(client, groq):
     words = "نور سے دس بوتل دودھ خریدا"
     groq(entry(fact("purchase", "خریدا"), [line("دودھ", fact("دس", "دس"), "بوتل")], party="نور"))
     assert (await draft(client, words))["payload"]["lines"][0]["quantity"] == "10"
 
 
-@pending("0.9")
 async def test_cash_sale_without_an_amount_is_paid_in_full(client, groq):
     groq(CASH_SALE)
     assert (await draft(client, CASH_WORDS))["payload"]["paid_paisa"] == 30000
 
 
-@pending("0.9")
 async def test_abhi_missed_by_the_model_does_not_ask_for_a_period(client, groq):
     groq({"operation": "receivable", "entity": "Aslam", "period": None, "unit": None, "whole_shop": False})
     response = await client.post("/api/ask", json={"question": "Aslam se abhi kitne paise lene hain?"})

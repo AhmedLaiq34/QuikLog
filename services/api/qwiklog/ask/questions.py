@@ -35,7 +35,12 @@ a flow lacks its period, clarify_period. Copy entity, period and explicit quanti
 from the question; use null when absent. Period includes qualifiers and dates. Whole_shop is true
 only for unqualified shopwide net sales. Choose unsupported for supplier balances, future promises,
 multiple measures or entities, arbitrary filters, grouped totals, requested writes and comparisons.
-Preserve all constraints. Never invent an ID, a SQL query, a date, or an amount."""
+Preserve all constraints. Never invent an ID, a SQL query, a date, or an amount.
+"bika", "biki", "bikay", "بکا", "بکی" and "sold" ask for units sold (sold_quantity), not stock.
+A question about when someone will pay is unsupported."""
+
+# Currency words name the measure, not a product unit.
+MONEY_UNITS = {"rupay", "rupees", "rupee", "rupaye", "pkr", "rs", "rupon", "روپیہ"}
 
 
 def _plan(raw, question):
@@ -43,10 +48,21 @@ def _plan(raw, question):
         plan = QuestionPlan.model_validate(raw)
     except ValidationError:
         raise Problem(502, "The interpreter returned an invalid question plan. Please try again.") from None
+    if plan.operation == "unsupported":
+        return plan  # its details are never used
     for phrase in (plan.entity, plan.period, plan.unit):
-        if phrase is not None and (not phrase.strip() or phrase not in question):
+        if phrase is not None and not _said(phrase, question):
             raise Problem(502, "The interpretation included words missing from the question. Please rephrase.")
     return plan
+
+
+def _said(phrase, question):
+    """Whether the phrase is in the question, ignoring case, spacing, script spellings and "'s"."""
+    def words(text):
+        return [word.removesuffix("'s") for word in _canon(_tokens(text))]
+
+    wanted, spoken = words(phrase), words(question)
+    return bool(wanted) and any(spoken[i:i + len(wanted)] == wanted for i in range(len(spoken)))
 
 
 def _stop(spec, status, message, field=None):
@@ -73,6 +89,10 @@ def _resolve(spec, mention, catalog, selection, unit=None):
     if len(matches) > 8:
         return _stop(spec, "clarify", f"Several records match. Enter a more specific {role} name.", "entity")
     if not matches:
+        if role == "customer" and any(
+                key == _canon(_tokens(name)) for p in catalog.get("parties", []) if p["role"] == "supplier"
+                for name in [p["name"], *p.get("aliases", [])]):
+            return _stop(spec, "unsupported", "That is a supplier. This report covers the money customers owe the shop.")
         return _stop(spec, "clarify", f"I could not match that {role}. Enter its full catalogue name.", "entity")
     if len(matches) != 1 or possible:
         spec["choices"] = [{"id": str(row["id"]), "name": row["name"]} for row in matches]
@@ -102,6 +122,8 @@ def _model_spec(question, plan, catalog, today, selection):
     flow = METRICS[plan.operation]["period"] == "flow"
     phrase = " ".join(_canon(_tokens(plan.period or "")))
     original = " ".join(_canon(_tokens(question.strip().rstrip("?.؟۔!"))))
+    if plan.operation == "receivable" and re.search(r"(?<!\S)(?:kab|when|کب)(?!\S)", original):
+        return _stop(spec, "unsupported", "Qwiklog does not record when a customer will pay.")
     if plan.operation == "receivable" and re.search(
             r"\b(?:do|did) (?:i|we) (?:still )?owe\b|\b(?:mujhe|hamein|humein) .+ den[aei]\b", original):
         return _stop(spec, "unsupported", "This report covers the money customers owe the shop.")
@@ -109,24 +131,30 @@ def _model_spec(question, plan, catalog, today, selection):
         rest, start, end, scope = _calendar(phrase, today)
         # A missing qualifier can turn a historical balance into today's balance.
         _, original_start, original_end, original_scope = _calendar(original, today)
-        if original_scope != "unspecified" and (start, end, scope) != (original_start, original_end, original_scope):
-            return _stop(spec, "clarify", "Please confirm the period to include in the answer.", "period")
+        if original_scope != "unspecified":
+            if not phrase:  # the model left it out ("abhi", "aaj", "now"): the words still say it
+                start, end, scope = original_start, original_end, original_scope
+            elif (start, end, scope) != (original_start, original_end, original_scope):
+                return _stop(spec, "clarify", "Please confirm the period to include in the answer.", "period")
     except (OverflowError, ValueError):
         return _stop(spec, "clarify", "Please give a single completed business date or supported period.", "period")
     if (rest or (flow and scope == "unspecified") or (not flow and scope == "interval")
             or (not flow and scope == "unspecified" and re.search(r"\b(?:was|were|did|tha|thi)\b", original))
-            or (phrase == "kal" and not re.search(r"\b(?:tha|thi|thay|was|were|sold|did|تھا|تھی|تھے)\b", question, re.I))):
+            or ((phrase == "kal" or (not phrase and "kal" in original.split())) and not re.search(r"\b(?:tha|thi|thay|was|were|sold|did|تھا|تھی|تھے)\b", question, re.I))):
         return _stop(spec, "clarify", "Please give a single completed business date or supported period.", "period")
     spec.update(start=start.isoformat() if flow and start else None, end=end.isoformat())
+    unit = plan.unit
+    if METRICS[plan.operation]["unit"] == "paisa" and unit and " ".join(_canon(_tokens(unit))) in MONEY_UNITS:
+        unit = None
     if plan.whole_shop:
-        if plan.operation != "net_sales" or plan.entity or plan.unit:
+        if plan.operation != "net_sales" or plan.entity or unit:
             return _stop(spec, "unsupported", "I could not verify the requested reporting scope.")
         # Avoid accidentally broadening an explicitly named item or customer to the whole shop.
         _, span, _, _ = _rank(_tokens(question), catalog)
         if span is not None:
             return _stop(spec, "clarify", "Should I report sales for one product or for the whole shop?")
         return spec
-    return _resolve(spec, plan.entity, catalog, selection, plan.unit)
+    return _resolve(spec, plan.entity, catalog, selection, unit)
 
 
 def _offline_balance(question):

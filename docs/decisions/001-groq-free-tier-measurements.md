@@ -58,7 +58,7 @@ A 4,000-character entry was accepted both in Roman Urdu (2,222 input tokens, 2,8
 
 ### How the gateway now reserves
 
-- **Input:** request bytes divided by 3, plus 64. Measured requests ran 4 to 8 bytes a token.
+- **Input:** request bytes divided by 3.5, plus 64. Measured requests ran 4 to 8 bytes a token.
 - **Output cap:** questions 120. Entries 150 + one per character + 40 per "aur", "and" or comma, at most 1,000.
 - **Output limit:** tokens written in the last 60 seconds plus the new cap must stay within 1,000. This window is stricter than Groq's, which appears to refill continuously.
 - **A call Groq rejects** (any status but 200) holds no tokens, so a retry is not refused. It still counts as a request. A call with no answer keeps its reservation.
@@ -68,6 +68,22 @@ A 4,000-character entry was accepted both in Roman Urdu (2,222 input tokens, 2,8
 - About **8 one-line entries a minute**. The output limit, not total tokens, is what binds.
 - About 290 entries a day (200,000 tokens), or 1,000 requests, whichever comes first.
 - A very long entry with many items can need more than 1,000 output tokens. It is then refused with "split it into smaller entries".
+
+### After the prompt changes of task 0.9 (1 December 2026)
+
+The prompts grew to state the shopkeeper's point of view and the credit, amount and unit rules. Same 52 sentences:
+
+| | Entry | Question |
+| --- | ---: | ---: |
+| Input tokens (median) | 720 | 278 |
+| Output tokens (median, range) | 108 (64 to 178) | 32 (31 to 38) |
+| Total tokens (mean) | 832 | 311 |
+| Latency, median / 95th percentile | 0.52 s / 0.85 s | 0.34 s / 0.46 s |
+| Cut off, schema failures | 0, 0 | 0, 0 |
+| Exactly right, with task 0.9's code | 26 of 30 (was 11) | 22 of 22 (was 9) |
+| Fields filled wrongly | 0 (was 4) | 0 (was 10) |
+
+No reply used more than 69% of its output cap. **Eight different entries sent back to back were all accepted** in 5.5 seconds. The daily limit is now roughly 240 entries or 640 questions. The scores are on development sentences the prompts were tuned against, so they are not accuracy figures.
 
 ## Comparison
 

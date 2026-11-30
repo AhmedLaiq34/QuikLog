@@ -90,7 +90,11 @@ Every fallback or silent default that changes what the product does. Update it w
 | Seeding uses the guessable token `qwiklog-demo-token` when none is set | `platform/manage.py` | Remove (0.8) |
 | A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
 | A wrong transcript can be re-recorded, edited or typed instead | Voice review (Phase 5) | Keep: typing is a normal input and still uses the model |
-| A sale with no stated price takes the catalogue price, marked as such | Draft card (0.9, from the language spec) | Keep: shown before approval |
+| A sale with no stated price takes the catalogue price, marked as such. Not applied when the words hold an unexplained figure | `capture/__init__.py`, draft card | Keep: shown before approval |
+| Cash words with no amount ("cash", "paisay de diye", "paid in full"): the invoice total is filled in as cash, marked as such | `capture/__init__.py`, `capture/words.py`, draft card | Keep: shown before approval. Added in 0.9 |
+| A question whose period the model left out takes it from the words (aaj, abhi, now, kal) | `ask/questions.py` | Keep: the words state it. Added in 0.9 |
+| A unit equal to the product's own name ("3 jam") is read as no unit | `capture/__init__.py` | Keep: the quantity is shown in the product's unit. Added in 0.9 |
+| No unit said: quantity and price are read in the product's base unit | `capture/__init__.py` | Keep: the unit is shown on the card |
 | No stated discount means zero | `capture/provider.py` | Keep: shown before approval |
 | An unreadable `Retry-After` from Groq means waiting 60 seconds | `gateway.py` | Keep |
 | If browser storage is blocked, the sign-in is silently not remembered after a reload | `apps/web/app/page.tsx` | Keep until 2.1 replaces sign-in |
