@@ -37,3 +37,5 @@ reason, then say what to change. Decisions the owner made are in the build plan,
 | 30 | 0.6 | The viewer role can read the books but no longer ask questions | Your decision that only the owner uses the model | |
 | 31 | 0.6 | Speech has no per-shop token allowance. It is held only to the account's audio limits | Speech is measured in audio seconds and is Phase 5's work | Add a per-shop audio allowance in Phase 5 |
 | 32 | 0.6 | `/api/ready` needs no sign-in and does not check the model key | It names only which part is broken. A shop can read its books without a key | |
+| 33 | 0.3 | While an approval's outcome is unknown, the draft card is locked, including **Leave draft**. Only the retry works | Editing or re-entering at that moment is how a sale gets posted twice. If the service stays down, the card stays locked until it returns | Allow leaving with a warning |
+| 34 | 0.3 | The pending approval is kept in the browser tab only, one at a time. Closing the tab loses it | Same behaviour as payments. A server-side list of unresolved drafts was dropped with `GET /api/drafts/{id}` | |

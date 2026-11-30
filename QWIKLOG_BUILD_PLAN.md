@@ -98,6 +98,7 @@ Every fallback or silent default that changes what the product does. Update it w
 | No stated discount means zero | `capture/provider.py` | Keep: shown before approval |
 | An unreadable `Retry-After` from Groq means waiting 60 seconds | `gateway.py` | Keep |
 | If browser storage is blocked, the sign-in is silently not remembered after a reload | `apps/web/app/page.tsx` | Keep until 2.1 replaces sign-in |
+| If browser storage is blocked, an unresolved approval cannot be recovered after a reload. The card says to keep the tab open | `apps/web/components/Capture.tsx`, `PaymentReview.tsx` | Keep: the person is told. Added for entries in 0.3 |
 | The study shrinks to 24 question families if review time or quota runs short | Research protocol (R1, R2) | Keep: declared before the test set is opened |
 
 ## 4. Team and workstreams

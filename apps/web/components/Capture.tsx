@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  ApiError,
   fromPkr,
   money,
   sendJson,
@@ -91,6 +92,32 @@ function errorText(cause: unknown) {
     : "The request failed. Try again.";
 }
 
+// Saved before an approval is sent, as payments do, so a reply lost in transit is not a lost draft.
+// One approval can be unresolved at a time: the card is locked until it is settled.
+const checkpoint = "qwiklog.pending-entry";
+type Pending = { draft: Draft; transcript: string };
+
+function readPending(catalog: Catalog): Pending | null {
+  try {
+    const data: Pending | null = JSON.parse(sessionStorage.getItem(checkpoint) || "null");
+    // Product IDs are unique to a shop, so another shop's pending entry is never shown here.
+    const ours = data?.draft?.payload?.lines?.every((line) =>
+      catalog.products.some((product) => product.id === line.product_id),
+    );
+    return ours ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearPending() {
+  try {
+    sessionStorage.removeItem(checkpoint);
+  } catch {
+    // Storage is unavailable, so nothing was saved.
+  }
+}
+
 function Source({ title, value }: { title: string; value: string }) {
   return (
     <div className="source-text">
@@ -113,10 +140,12 @@ function Review({
   initial,
   transcript,
   onNew,
+  recovered,
 }: Props & {
   initial: Draft;
   transcript: string;
   onNew: () => void;
+  recovered: boolean;
 }) {
   const [draft, setDraft] = useState(initial);
   const [fields, setFields] = useState(() => toFields(initial.payload));
@@ -125,8 +154,11 @@ function Review({
   const [busy, setBusy] = useState<"save" | "post" | null>(null);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
-  const [failedPost, setFailedPost] = useState(false);
+  // An approval was sent and its outcome is unknown, so the draft must not change.
+  const [unresolved, setUnresolved] = useState(recovered);
+  const [reloaded, setReloaded] = useState(recovered);
   const lock = useRef(false);
+  const frozen = !!busy || unresolved;
   const issues = Array.from(
     new Set([...draft.payload.issues, ...draft.issues]),
   );
@@ -217,7 +249,6 @@ function Review({
       setDraft(next);
       setFields(toFields(next.payload));
       setResolved([]);
-      setFailedPost(false);
       setInfo(`Revision ${next.version} saved.`);
     } catch (cause) {
       setError(errorText(cause));
@@ -240,6 +271,14 @@ function Review({
     setBusy("post");
     setError("");
     setInfo("");
+    let savedForReload = true;
+    if (!receipt) {
+      try {
+        sessionStorage.setItem(checkpoint, JSON.stringify({ draft, transcript }));
+      } catch {
+        savedForReload = false;
+      }
+    }
     try {
       const key = `${draft.id}:${draft.version}`;
       const result = await api<Receipt>(
@@ -252,12 +291,27 @@ function Review({
           "The receipt has a different event ID. Check the ledger before continuing.",
         );
       setReceipt(result);
-      setFailedPost(false);
+      setUnresolved(false);
+      clearPending();
       if (receipt) setInfo("Confirmed the same posted receipt.");
       else onPosted();
     } catch (cause) {
-      setError(errorText(cause));
-      setFailedPost(true);
+      if (receipt) {
+        setError("This entry was already posted. Could not recheck its receipt. " + errorText(cause));
+      } else if (cause instanceof ApiError && [404, 409, 422].includes(cause.status)) {
+        // The service refused it, so nothing was posted and the draft can be changed again.
+        setUnresolved(false);
+        setReloaded(false);
+        clearPending();
+        setError(errorText(cause));
+      } else {
+        setUnresolved(true);
+        setError(
+          "The approval is unresolved. Retry it to get the receipt; it cannot post twice. " +
+            (savedForReload ? "" : "Keep this tab open. Browser storage is unavailable for reload recovery. ") +
+            errorText(cause),
+        );
+      }
     } finally {
       lock.current = false;
       setBusy(null);
@@ -332,6 +386,11 @@ function Review({
         </div>
         <span className="badge">Revision {draft.version}</span>
       </div>
+      {reloaded && (
+        <p className="notice" role="status">
+          An approval of this entry may not have finished. Check it before entering it again.
+        </p>
+      )}
       <Source
         title={transcript ? "Original transcript" : "Original entry"}
         value={transcript || draft.text}
@@ -344,7 +403,7 @@ function Review({
           Transaction type
           <select
             aria-label="Transaction type"
-            disabled={!!busy}
+            disabled={frozen}
             value={fields.kind ?? ""}
             onChange={(e) =>
               edit({
@@ -374,7 +433,7 @@ function Review({
                   ? "Supplier"
                   : "Party"
             }
-            disabled={!!busy}
+            disabled={frozen}
             value={fields.party}
             onChange={(e) => edit({ party: e.target.value })}
           >
@@ -393,7 +452,7 @@ function Review({
           const product = catalog.products.find((p) => p.id === line.product);
           const unit = product?.unit || line.quotedUnit;
           return (
-            <fieldset className="capture-line" key={i} disabled={!!busy}>
+            <fieldset className="capture-line" key={i} disabled={frozen}>
               <legend>Item {i + 1}</legend>
               <label className="field">
                 Product
@@ -452,13 +511,13 @@ function Review({
         })}
         <div className="toolbar">
           {fields.lines.some((line) => !line.product) && (
-            <button type="button" className="btn secondary" disabled={!!busy} onClick={onOpenCatalogue}>
+            <button type="button" className="btn secondary" disabled={frozen} onClick={onOpenCatalogue}>
               Add a missing product to catalogue
             </button>
           )}
           <button
             className="btn secondary"
-            disabled={!!busy || fields.lines.length >= 100}
+            disabled={frozen || fields.lines.length >= 100}
             onClick={() =>
               edit({
                 lines: [
@@ -477,7 +536,7 @@ function Review({
           Invoice discount (PKR)
           <input
             inputMode="decimal"
-            disabled={!!busy}
+            disabled={frozen}
             value={fields.discount}
             onChange={(e) => edit({ discount: e.target.value })}
           />
@@ -487,7 +546,7 @@ function Review({
             Cash {fields.kind === "sale" ? "received" : "paid"} (PKR)
             <input
               inputMode="decimal"
-              disabled={!!busy}
+              disabled={frozen}
               value={fields.cash}
               onChange={(e) => edit({ cash: e.target.value })}
               placeholder="Enter 0 for credit"
@@ -506,7 +565,7 @@ function Review({
             <label key={issue}>
               <input
                 type="checkbox"
-                disabled={!!busy}
+                disabled={frozen}
                 checked={resolved.includes(issue)}
                 onChange={(e) => {
                   setResolved(
@@ -557,7 +616,7 @@ function Review({
       <div className="toolbar">
         <button
           className={`btn ${dirty ? "primary" : "secondary"}`}
-          disabled={!!busy || !dirty}
+          disabled={frozen || !dirty}
           onClick={save}
         >
           <Save size={16} aria-hidden />
@@ -577,11 +636,13 @@ function Review({
           <Check size={16} aria-hidden />
           {busy === "post"
             ? "Posting…"
-            : failedPost
-              ? "Retry confirmation"
-              : `Approve revision ${draft.version}`}
+            : !unresolved
+              ? `Approve revision ${draft.version}`
+              : reloaded
+                ? "Check this approval"
+                : "Retry confirmation"}
         </button>
-        <button className="btn quiet" onClick={onNew} disabled={!!busy}>
+        <button className="btn quiet" onClick={onNew} disabled={frozen}>
           Leave draft
         </button>
       </div>
@@ -596,11 +657,12 @@ export default function Capture({
   onOpenCatalogue,
   active = true,
 }: Props & { active?: boolean }) {
-  const [mode, setMode] = useState<"text" | "audio">("text");
+  const [pending, setPending] = useState(() => readPending(catalog));
+  const [mode, setMode] = useState<"text" | "audio">(pending?.transcript ? "audio" : "text");
   const [typed, setTyped] = useState("");
-  const [transcript, setTranscript] = useState("");
+  const [transcript, setTranscript] = useState(pending?.transcript ?? "");
   const [voiceText, setVoiceText] = useState("");
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(pending?.draft ?? null);
   const [audioBusy, setAudioBusy] = useState(false);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
@@ -633,6 +695,7 @@ export default function Capture({
   }
 
   function newEntry() {
+    setPending(null);
     setDraft(null);
     setTyped("");
     setVoiceText("");
@@ -651,6 +714,7 @@ export default function Capture({
         initial={draft}
         transcript={mode === "audio" ? transcript : ""}
         onNew={newEntry}
+        recovered={!!pending}
       />
     );
 

@@ -34,6 +34,8 @@ To create a real shop with no demo records, run `make -C ops create-shop SHOP_NA
 
 The figures assume the fresh seeded shop. Additional products, aliases and customer or supplier accounts can be created under **Catalogue**. Each receipt retains the confirmed draft version. A stale approval, an oversale or an unresolved credit party prevents posting.
 
+**If an approval reply is lost.** The dashboard saves the draft in the tab before sending the approval, as it does for payments. The card is locked until the outcome is known, so the entry cannot be changed or entered again. **Retry confirmation**, or **Check this approval** after a reload, sends the same key and gets the same receipt: it posts once. The saved draft lives in that browser tab, so closing the tab discards it. Check **Balances** before entering it again.
+
 ## Receive a customer payment or pay a supplier
 
 After the two-bottle sale above, open **Statements** and choose Aslam. Enter PKR 100 as cash received and preview it. The preview identifies the credit sale and shows how the payment will reduce his balance from PKR 300 to PKR 200. Confirm the revision, then open the dated payment receipt from the statement. Asking the same udhaar question now returns PKR 200, with links to both the sale and the receipt.
