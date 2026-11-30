@@ -77,16 +77,27 @@ Submitting only `question` selects the interactive workflow. An explicit `arm` s
 
 ## Verification and research
 
+Start the database first. None of these call Groq or spend quota.
+
 ```bash
-make -C ops test
+make -C ops test            # backend, PostgreSQL and workflow tests
+make -C ops lint
+make -C ops e2e             # browser tests
 npm test --prefix apps/web
 npm run build --prefix apps/web
+npm run typecheck --prefix apps/web
 .venv/bin/python -m research.pilot
 ```
 
-Run the database setup first to exercise the PostgreSQL integration tests. The test runner creates temporary databases or unique test shops. The pilot scores 12 development families in four language forms across three retrieval conditions, replaying each decision on two synthetic snapshots. It can also write per-attempt traces. The [pilot protocol and commands](research/README.md) distinguish the deterministic regression check from model inference.
+**Backend tests** create temporary databases or unique test shops. A suite-wide rule removes the Groq key and model settings that `.env` supplies, and fails any test that opens a connection outside this machine. Without database settings the PostgreSQL tests are skipped locally; in CI they must run.
 
-The [browser retry check](apps/web/tests/payment-retry.smoke.mjs) exercises a lost payment confirmation response followed by a page reload. It uses a running dashboard, Chromium, Playwright and synthetic API responses. The script header documents how to run it with a local browser installation.
+**Browser tests** use Playwright. Run `npx playwright install chromium` once from `apps/web`, or set `CHROME_BIN` to an installed Chrome. They start the real API on a temporary database with Groq replaced by the recorded replies in `tests/e2e/replies.json`, and a dashboard build on port 3765. That build points at the test API, so run `npm run build` again before using `next start`.
+
+**Expected failures.** Tests for Phase 0 behaviour that is not built yet are marked as expected failures. When one starts passing, the suite fails until the marker is removed.
+
+**CI** (`.github/workflows/ci.yml`) runs all of the above on every pull request, plus dependency vulnerability scans and two guards: applied migrations are never changed, and no commit credits a co-author.
+
+The pilot scores 12 development families in four language forms across three retrieval conditions, replaying each decision on two synthetic snapshots. It can also write per-attempt traces. The [pilot protocol and commands](research/README.md) distinguish the deterministic regression check from model inference.
 
 ## Repository map
 

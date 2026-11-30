@@ -1,10 +1,9 @@
-// Start apps/web first. For a separately installed playwright-core, point
-// PLAYWRIGHT_CORE at its index.mjs. CHROME_BIN selects a system Chromium.
-// PLAYWRIGHT_CORE=/path/to/playwright-core/index.mjs CHROME_BIN=/usr/bin/google-chrome node tests/payment-retry.smoke.mjs http://127.0.0.1:3000
+// Ported from the hand-run smoke script. The API here is synthetic, to force exact failures.
 import assert from "node:assert/strict";
+import { test } from "@playwright/test";
 
-const { chromium } = await import(process.env.PLAYWRIGHT_CORE || "playwright-core");
-const baseUrl = process.argv[2] || "http://127.0.0.1:3000";
+test.use({ serviceWorkers: "block" });
+
 const party = { id: "00000000-0000-4000-8000-000000000001", name: "Aslam", role: "customer", aliases: [] };
 const invoice = "00000000-0000-4000-8000-000000000002";
 const draftId = "00000000-0000-4000-8000-000000000003";
@@ -64,13 +63,11 @@ async function serveShop(route) {
   }
 }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
-try {
-  const page = await browser.newPage({ serviceWorkers: "block" });
+test("a payment confirmation lost in transit is replayed after a reload", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/**", serveShop);
-  await page.goto(baseUrl, { waitUntil: "networkidle" });
+  await page.goto("/", { waitUntil: "networkidle" });
   await page.getByLabel("Shop token").fill("replay-fixture");
   await page.getByRole("button", { name: "Open workspace" }).click();
   const statements = page.getByRole("button", { name: "Statements", exact: true });
@@ -98,7 +95,4 @@ try {
   assert.deepEqual(confirmations[1], confirmations[0]);
   assert.equal(postedKeys.size, 1);
   assert.deepEqual(errors, []);
-  console.log("Passed payment confirmation replay after response loss and reload.");
-} finally {
-  await browser.close();
-}
+});

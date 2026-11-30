@@ -1,7 +1,8 @@
-// Run against a local dashboard. Browser setup matches payment-retry.smoke.mjs.
+// Ported from the hand-run smoke script. The API here is synthetic, to force exact failures.
 import assert from "node:assert/strict";
-const { chromium } = await import(process.env.PLAYWRIGHT_CORE || "playwright-core");
-const url = process.argv[2] || "http://127.0.0.1:3000";
+import { test } from "@playwright/test";
+
+test.use({ serviceWorkers: "block" });
 
 const words = "Noor se 10 bottles khareedi 100 rupay each ki";
 const question = "Aslam se abhi kitne paise lene hain?";
@@ -59,13 +60,12 @@ async function shop(route) {
       return reply({ detail: "Unexpected fixture request" }, 404);
   }
 }
-const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
-try {
-  const page = await browser.newPage({ serviceWorkers: "block" });
+
+test("entry and question clarification survive a quota refusal and a catalogue visit", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/api/**", shop);
-  await page.goto(url);
+  await page.goto("/");
   await page.getByLabel("Shop token").fill("fictional");
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open workspace").click();
@@ -113,7 +113,4 @@ try {
   await page.getByText("Two bottles sold.").waitFor();
   assert.deepEqual(questions.at(-1), { question: "Milk sales?", reply: "How many bottles?", continuation: "signed-metric" });
   assert.deepEqual(errors, []);
-  console.log("Passed capture and question clarification, signed continuation, quota retry and catalogue return.");
-} finally {
-  await browser.close();
-}
+});

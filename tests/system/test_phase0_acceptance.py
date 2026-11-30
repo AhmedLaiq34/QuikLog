@@ -1,0 +1,223 @@
+"""What Phase 0 must do, written before it is built (docs/implementation/phases/phase-0.md).
+
+Each pending test is a strict expected failure. When its task works, the test passes, the suite
+turns red, and the marker is removed. Model replies are hand-written until task 0.7 records them.
+"""
+import hashlib
+import os
+import sys
+from uuid import uuid4
+
+import psycopg
+import pytest
+
+from qwiklog.platform import manage
+from tests.groq_stub import stub_groq
+
+pytestmark = pytest.mark.anyio
+
+
+def pending(task):
+    return pytest.mark.xfail(strict=True, reason=f"Phase 0 task {task} is not built")
+
+
+@pytest.fixture
+def groq(client, monkeypatch):
+    """Both workflows use the model, as after offline mode is retired."""
+    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "groq")
+    monkeypatch.setenv("QWIKLOG_QUERY_MODE", "groq")
+    return lambda reply: stub_groq(monkeypatch, reply)
+
+
+def fact(value, source):
+    return {"value": value, "source": source}
+
+
+def line(product, quantity=None, unit=None, price=None):
+    return {"product": product, "quantity": quantity, "unit": unit, "unit_price_paisa": price}
+
+
+def entry(kind, lines, party=None, paid=None):
+    return {"kind": kind, "lines": lines, "party": party, "paid_paisa": paid,
+            "discount_paisa": None, "issues": []}
+
+
+async def draft(client, text):
+    response = await client.post("/api/drafts", json={"text": text})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+async def named(client, kind, name):
+    catalog = (await client.get("/api/catalog")).json()
+    return next(row["id"] for row in catalog[kind] if row["name"] == name)
+
+
+# 0.2 Keep partial entries
+
+NOOR = "Noor se 10 bottles khareedi 100 rupay each ki."
+NOOR_LINE = line(None, fact("10", "10"), "bottles", fact(10000, "100 rupay each"))
+
+
+@pending("0.2")
+async def test_case_difference_keeps_the_entry(client, groq):
+    groq(entry(fact("purchase", "khareedi"), [NOOR_LINE], party="noor"))
+    payload = (await draft(client, NOOR))["payload"]
+    assert payload["party_id"] == await named(client, "parties", "Noor")
+    assert payload["lines"][0]["quantity"] == "10"
+
+
+@pending("0.2")
+async def test_one_invented_phrase_blanks_only_that_field(client, groq):
+    groq(entry(fact("purchase", "khareedi"), [NOOR_LINE], party="Kamran"))
+    result = await draft(client, NOOR)
+    assert result["payload"]["party_id"] is None
+    assert result["payload"]["lines"][0]["quantity"] == "10"
+    assert result["payload"]["lines"][0]["unit_price_paisa"] == 10000
+
+
+@pending("0.2")
+async def test_missing_unit_keeps_the_quantity(client, groq):
+    groq(entry(fact("sale", "becha"), [line("doodh", fact("2", "2"), None, fact(15000, "150 ka"))],
+               party="Aslam"))
+    payload = (await draft(client, "Aslam ko 2 doodh becha 150 ka"))["payload"]
+    assert payload["lines"][0]["product_id"] == await named(client, "products", "Full Cream Milk 1 L")
+    assert payload["lines"][0]["quantity"] == "2"
+    assert payload["lines"][0]["unit_price_paisa"] is None  # 150 each, or for both? It must ask.
+
+
+# 0.5 Product Ask is separate from the experiment
+
+@pending("0.5")
+async def test_ask_does_not_run_the_experiment(client, groq):
+    response = await client.post("/api/ask", json={"question": "doodh kitna bacha hai?", "arm": "graph"})
+    assert response.status_code == 422
+
+
+# 0.6 Gateway hardening
+
+@pending("0.6")
+async def test_viewer_cannot_spend_model_quota(client, groq):
+    calls = groq({"operation": "stock", "entity": "doodh", "period": None, "unit": None, "whole_shop": False})
+    token, viewer = uuid4().hex, uuid4()
+    party = await named(client, "parties", "Aslam")
+    with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
+        shop = conn.execute("SELECT shop_id FROM parties WHERE id = %s", (party,)).fetchone()[0]
+        conn.execute("INSERT INTO shop_actors VALUES (%s, %s, 'viewer')", (shop, viewer))
+        conn.execute("INSERT INTO shop_credentials (token_hash, shop_id, actor_id) VALUES (%s, %s, %s)",
+                     (hashlib.sha256(token.encode()).hexdigest(), shop, viewer))
+    response = await client.post("/api/ask", json={"question": "doodh kitna bacha hai?"},
+                                 headers={"Authorization": f"Bearer {token}"})
+    assert response.status_code == 403
+    assert calls == []
+
+
+@pending("0.6")
+async def test_ready_reports_ready(client):
+    assert (await client.get("/api/ready")).status_code == 200
+
+
+# 0.7 Reservation calibration
+
+CASH_SALE = entry(fact("sale", "becha"),
+                  [line("doodh", fact("2", "2"), None, fact(15000, "150 rupay each"))],
+                  paid=None)
+CASH_WORDS = "2 doodh cash mein becha 150 rupay each"
+
+
+@pending("0.7")
+async def test_chosen_model_is_the_default(client, groq):
+    calls = groq(CASH_SALE)
+    await draft(client, CASH_WORDS)
+    assert calls[0]["model"] == "qwen/qwen3.8-27b"
+
+
+@pending("0.7")
+async def test_eight_entries_fit_in_one_minute(client, groq, monkeypatch):
+    monkeypatch.setenv("QWIKLOG_GROQ_MODEL", "qwen/qwen3.8-27b")
+    groq(CASH_SALE)
+    for _ in range(8):
+        await draft(client, CASH_WORDS)
+
+
+@pending("0.7")
+async def test_longest_allowed_entry_is_accepted(client, groq):
+    groq(CASH_SALE)
+    words = (CASH_WORDS + " " + "aur " * 1000)[:4000]
+    await draft(client, words)
+
+
+# 0.8 Shop provisioning
+
+@pending("0.8")
+async def test_create_shop_starts_empty(client, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["manage", "create-shop", "--shop-name", "Naya Store"])
+    try:
+        assert manage.main() == 0
+    except SystemExit as exit:  # an unknown command must not escape the async test loop
+        pytest.fail(f"create-shop is not a command (exit {exit.code})")
+    token = capsys.readouterr().out.split()[-1]  # the token is the last thing printed
+    headers = {"Authorization": f"Bearer {token}"}
+    assert (await client.get("/api/catalog", headers=headers)).json() == {"products": [], "parties": []}
+    assert (await client.get("/api/summary", headers=headers)).json()["cash_paisa"] == 0
+
+
+@pending("0.8")
+async def test_seeding_without_a_token_is_refused(disposable_database, monkeypatch):
+    monkeypatch.delenv("QWIKLOG_DEMO_TOKEN", raising=False)
+    with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
+        try:
+            with pytest.raises(ValueError):
+                manage.seed(conn, manage.DEMO_SHOP_ID, manage.DEMO_ACTOR_ID, "Demo")
+        finally:
+            conn.rollback()
+
+
+# 0.9 Live path fixes. The "chai liye is a sale" check depends on the prompt, so it is live only.
+
+CREDIT_WORDS = "Aslam ko do botal doodh udhaar diye."
+CREDIT_SALE = entry(fact("sale", "diye"), [line("doodh", fact("2", "do"), "botal")], party="Aslam")
+
+
+@pending("0.9")
+async def test_credit_words_with_blank_payment_are_flagged(client, groq):
+    groq(CREDIT_SALE)
+    # The ledger already asks about any blank payment. This is the entry reader noticing the words.
+    issues = (await draft(client, CREDIT_WORDS))["payload"]["issues"]
+    assert any("udhaar" in issue.lower() or "credit" in issue.lower() for issue in issues)
+
+
+@pending("0.9")
+async def test_unpriced_sale_takes_the_catalogue_price(client, groq):
+    groq(CREDIT_SALE)
+    assert (await draft(client, CREDIT_WORDS))["payload"]["lines"][0]["unit_price_paisa"] == 15000
+
+
+@pending("0.9")
+async def test_number_word_quantity_is_converted(client, groq):
+    words = "نور سے دس بوتل دودھ خریدا"
+    groq(entry(fact("purchase", "خریدا"), [line("دودھ", fact("دس", "دس"), "بوتل")], party="نور"))
+    assert (await draft(client, words))["payload"]["lines"][0]["quantity"] == "10"
+
+
+@pending("0.9")
+async def test_cash_sale_without_an_amount_is_paid_in_full(client, groq):
+    groq(CASH_SALE)
+    assert (await draft(client, CASH_WORDS))["payload"]["paid_paisa"] == 30000
+
+
+@pending("0.9")
+async def test_abhi_missed_by_the_model_does_not_ask_for_a_period(client, groq):
+    groq({"operation": "receivable", "entity": "Aslam", "period": None, "unit": None, "whole_shop": False})
+    response = await client.post("/api/ask", json={"question": "Aslam se abhi kitne paise lene hain?"})
+    assert response.json()["status"] == "answered", response.text
+
+
+# 0.10 No offline mode
+
+@pending("0.10")
+async def test_without_a_key_nothing_substitutes_for_the_model(client, monkeypatch):
+    for name in ("QWIKLOG_CAPTURE_MODE", "QWIKLOG_QUERY_MODE"):
+        monkeypatch.delenv(name, raising=False)
+    assert (await client.post("/api/drafts", json={"text": NOOR})).status_code == 503
+    assert (await client.post("/api/ask", json={"question": "doodh kitna bacha hai?"})).status_code == 503

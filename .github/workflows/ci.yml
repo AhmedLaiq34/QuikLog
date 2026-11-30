@@ -1,0 +1,103 @@
+# Free-plan features only: one standard Linux runner, no paid or larger runners, no secrets.
+# One job, to spend as few private-repository minutes as possible. There is no Groq key here:
+# every test uses recorded or stubbed model replies.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push cancels the run it replaces, to save minutes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # Throwaway credentials for a database that lives only for this run.
+          POSTGRES_PASSWORD: ci-admin
+          POSTGRES_DB: qwiklog
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d qwiklog"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      QWIKLOG_MIGRATOR_DSN: postgresql://postgres:ci-admin@127.0.0.1:5432/qwiklog
+      QWIKLOG_WRITER_DSN: postgresql://qwiklog_writer:ci-writer@127.0.0.1:5432/qwiklog
+      QWIKLOG_READER_DSN: postgresql://qwiklog_reader:ci-reader@127.0.0.1:5432/qwiklog
+      UV_PROJECT_ENVIRONMENT: ${{ github.workspace }}/.venv
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Migrations are append-only and commits have one author
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: scripts/check_commits.sh "$BASE"
+
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install
+        run: |
+          uv sync --project services/api --locked
+          npm ci --prefix apps/web
+
+      - name: Lint
+        run: .venv/bin/ruff check --config services/api/pyproject.toml services tests research scripts
+
+      - name: Dependency vulnerabilities
+        run: |
+          .venv/bin/pip-audit --skip-editable
+          npm audit --prefix apps/web --audit-level=high
+
+      - name: Database roles and schema
+        run: |
+          .venv/bin/python -m qwiklog.platform.manage provision
+          .venv/bin/python -m qwiklog.platform.manage migrate
+
+      - name: Backend tests
+        run: .venv/bin/python -m pytest --rootdir=. -c services/api/pyproject.toml tests
+
+      - name: Research pilot is unchanged
+        run: .venv/bin/python -m research.pilot | diff research/results/dev-pilot-1-offline.json -
+
+      - name: Web tests, build and types
+        run: |
+          npm test --prefix apps/web
+          npm run build --prefix apps/web
+          npm run typecheck --prefix apps/web
+
+      - name: Browser tests
+        run: |
+          (cd apps/web && npx playwright install --with-deps chromium)
+          npm run e2e --prefix apps/web
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-test-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 3

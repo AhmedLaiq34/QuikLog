@@ -1,0 +1,29 @@
+{
+  "Bought 10 bottles of milk from Noor at PKR 100 each on credit": {
+    "kind": {"value": "purchase", "source": "Bought"},
+    "lines": [{"product": "milk", "unit": "bottles", "quantity": {"value": "10", "source": "10"},
+               "unit_price_paisa": {"value": 10000, "source": "PKR 100 each"}}],
+    "party": "Noor", "paid_paisa": {"value": 0, "source": "on credit"}, "discount_paisa": null, "issues": []
+  },
+  "Aslam ko 2 bottle doodh becha 150 rupay each, sab udhaar": {
+    "kind": {"value": "sale", "source": "becha"},
+    "lines": [{"product": "doodh", "unit": "bottle", "quantity": {"value": "2", "source": "2"},
+               "unit_price_paisa": {"value": 15000, "source": "150 rupay each"}}],
+    "party": "Aslam", "paid_paisa": {"value": 0, "source": "sab udhaar"}, "discount_paisa": null, "issues": []
+  },
+  "Noor se 10 bottles khareedi 100 rupay each ki": {
+    "kind": {"value": "purchase", "source": "khareedi"},
+    "lines": [{"product": null, "unit": "bottles", "quantity": {"value": "10", "source": "10"},
+               "unit_price_paisa": {"value": 10000, "source": "100 rupay each"}}],
+    "party": "Noor", "paid_paisa": null, "discount_paisa": null, "issues": []
+  },
+  "Aslam ko 2 doodh becha 150 ka": {
+    "kind": {"value": "sale", "source": "becha"},
+    "lines": [{"product": "doodh", "unit": null, "quantity": {"value": "2", "source": "2"},
+               "unit_price_paisa": {"value": 15000, "source": "150 ka"}}],
+    "party": "Aslam", "paid_paisa": null, "discount_paisa": null, "issues": []
+  },
+  "Aslam se abhi kitne paise lene hain?": {
+    "operation": "receivable", "entity": "Aslam", "period": "abhi", "unit": null, "whole_shop": false
+  }
+}

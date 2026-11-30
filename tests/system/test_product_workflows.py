@@ -1,12 +1,12 @@
 """Public workflow contracts with real shop books and a simulated model boundary."""
 import hashlib
-import json
 import os
 from uuid import uuid4
 
-import httpx
 import psycopg
 import pytest
+
+from tests.groq_stub import stub_groq
 
 pytestmark = pytest.mark.anyio
 
@@ -14,10 +14,8 @@ PURCHASE = "Noor se 10 bottles khareedi 100 rupay each ki."
 BALANCE = "Aslam se abhi kitne paise lene hain?"
 
 
-@pytest.fixture(autouse=True)
-def local_gateway_store(monkeypatch, tmp_path):
-    monkeypatch.setenv("QWIKLOG_GATEWAY_DB", str(tmp_path / "gateway.sqlite3"))
-    monkeypatch.setenv("QWIKLOG_CONTINUATION_KEY_FILE", str(tmp_path / "continuation.key"))
+def schemas(calls):
+    return [body["response_format"]["json_schema"]["name"] for body in calls]
 
 
 def purchase_interpretation():
@@ -33,27 +31,8 @@ def purchase_interpretation():
 
 
 def simulate_groq(monkeypatch, interpretation, expected_text, status=200):
-    from qwiklog import gateway
-
-    calls = []
-    monkeypatch.setenv("GROQ_API_KEY", "test-only")
-    monkeypatch.setenv("QWIKLOG_GROQ_FREE_PLAN_CONFIRMED", "1")
     monkeypatch.setenv("QWIKLOG_GROQ_MODEL", "openai/gpt-oss-20b")
-
-    def simulate(url, **kwargs):
-        assert url == "https://api.groq.com/openai/v1/chat/completions"
-        body = kwargs["json"]
-        calls.append(body["response_format"]["json_schema"]["name"])
-        assert body["messages"][-1] == {"role": "user", "content": expected_text}
-        if status != 200:
-            return httpx.Response(status, headers={"Retry-After": "60"})
-        return httpx.Response(200, json={
-            "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(interpretation)}}],
-            "usage": {"total_tokens": 650},
-        })
-
-    monkeypatch.setattr(gateway.httpx, "post", simulate)
-    return calls
+    return stub_groq(monkeypatch, interpretation, expected_text=expected_text, status=status)
 
 
 async def confirm(client, draft):
@@ -103,7 +82,7 @@ async def test_noor_draft_preserves_facts_until_product_and_tender_are_supplied(
     posted = await confirm(client, reviewed)
     receipt = (await client.get("/api/events/" + posted)).json()
     assert receipt["text"] == PURCHASE and receipt["lines"][0]["name"] == "Rose water 250 ml"
-    assert calls == (["entry"] if mode == "groq" else [])
+    assert schemas(calls) == (["entry"] if mode == "groq" else [])
 
 
 @pytest.mark.parametrize("mode", ["offline", "groq"])
@@ -157,7 +136,7 @@ async def test_aslam_clarification_uses_posted_receipts(client, monkeypatch, mod
     assert set(answer["evidence"]) == {sale, receipt}
     assert answer["entity_id"] == aslam["id"]
     assert (await client.get("/api/summary")).json() == before
-    assert calls == (["question"] if mode == "groq" else [])
+    assert schemas(calls) == (["question"] if mode == "groq" else [])
 
 
 async def test_free_text_clarification_resumes_original_question_and_expires(client, monkeypatch):
@@ -187,5 +166,5 @@ async def test_shared_quota_blocks_both_workflows_without_posting(client, monkey
     assert question.status_code == 429 and int(question.headers["Retry-After"]) >= 1
     capture = await client.post("/api/drafts", json={"text": PURCHASE})
     assert capture.status_code == 429 and int(capture.headers["Retry-After"]) >= 1
-    assert calls == ["question"]
+    assert schemas(calls) == ["question"]
     assert (await client.get("/api/summary")).json() == before

@@ -152,7 +152,7 @@ Phase 0 ──┬── Phase 1 (ledger) ──┬── Phase 2 (accounts, cata
           └── Track E (evaluation data, all phases) ─────────────────────────────────────────── R1 ── R2 ── R3 (paper)
 ```
 
-Phases 1 and 2 can overlap once migration 006 (the ledger schema) is in. R0 runs alongside Phase 1. Phase 3's architecture research (3.0) can start as soon as the development evaluation set exists.
+Phases 1 and 2 can overlap once migration 007 (the ledger schema) is in. Migration 006 is the Phase 0 audit store. R0 runs alongside Phase 1. Phase 3's architecture research (3.0) can start as soon as the development evaluation set exists.
 
 ---
 
@@ -177,7 +177,7 @@ Phases 1 and 2 can overlap once migration 006 (the ledger schema) is in. R0 runs
 - Test with recorded replies: "Noor se 10 bottles khareedi 100 rupay each ki" (keep purchase, Noor, 10 bottles and PKR 100 each, then ask which product and how much was paid), "noor" and "bottles" variants, and "Aslam ko 2 doodh becha 150 ka" (keep Aslam, milk and 2, then ask whether 150 is per bottle or the total).
 
 **0.3 Lost approval recovery** (Streams A and C)
-- Add `GET /api/drafts/{id}`, returning the draft, its current revision and its event if posted.
+- No new read endpoint (decided 30 November 2026): retrying the confirm with the saved key returns the same event.
 - Store a checkpoint in `sessionStorage` before confirming a merchandise draft, as `PaymentReview.tsx` already does. On reload, offer "check this approval" instead of losing the draft.
 - Browser smoke test: drop the confirm response, reload, and confirm that retrying returns the same event.
 
@@ -266,7 +266,7 @@ Phases 1 and 2 can overlap once migration 006 (the ledger schema) is in. R0 runs
 
 ### Tasks
 
-1. **Schema (migration 006 or 007):** accounts, kinds, links and per-kind validators. Review reporting views and reader grants. Constraint tests for every kind, including attempts to unbalance through raw inserts.
+1. **Schema (migration 007):** accounts, kinds, links and per-kind validators. Review reporting views and reader grants. Constraint tests for every kind, including attempts to unbalance through raw inserts.
 2. **Opening balances:** counted stock at confirmed total cost, each tender balance, and opening customer and supplier documents, offset to opening equity. Product stock without a cost needs review before posting.
 3. **Tenders and split payment:** the sale or purchase draft carries `payments: [{tender, amount_paisa}]`. The payments must sum to the amount paid, and the rest is due from a named party. Receipts and supplier payments get a tender too.
 4. **Expenses:** paid operating expenses with a category and tender. Unpaid expenses stay out of scope (the spec defers them).
@@ -588,6 +588,8 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | 30 Nov 2026 | Scope: everything in the `refinement/` specifications, including split payments, packs and Telegram |
 | 30 Nov 2026 | No offline interpretation mode and no manual-entry substitute. The product is not expected to work without its models. Fallbacks only where they make sense, and always listed (section 3) |
 | 30 Nov 2026 | Interpretation model: `qwen/qwen3.8-27b`, provisional (ADR 001) |
+| 30 Nov 2026 | Only the shop owner uses the model: a khata is the owner's book. Whether the viewer role stays is decided in Phase 2 |
+| 30 Nov 2026 | The owner builds all of Phase 0. Streams are assigned afterwards |
 
 ## 18. Open items
 
@@ -600,7 +602,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 
 | Phase | Started | Finished | Log | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | | | | |
+| 0 | 30 Nov 2026 | | [phase-0.md](docs/implementation/phases/phase-0.md) | Test suite and CI built. CI not yet proven on a pull request |
 | R0 | | | | |
 | 1 | | | | |
 | 2 | | | | |
