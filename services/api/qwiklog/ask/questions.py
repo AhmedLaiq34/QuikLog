@@ -181,6 +181,7 @@ def _prepare(question, catalog, as_of, mode, plan, selection, turns=()):
                  "prompt": spec["message"], "field": spec.get("clarification_field"),
                  "offered": [choice["id"] for choice in choices]}
     return dict(mode=mode, arm="product", as_of=today.isoformat(), spec=spec, trace={},
+                plan=plan.model_dump() if plan else None,
                 disposition=spec["status"], message=spec["message"], sql=sql, params=params, choices=choices,
                 followup_prompt=spec["message"] if followup else None, continuation_state=state)
 

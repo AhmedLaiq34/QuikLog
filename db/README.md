@@ -27,6 +27,10 @@ Use a separate local PostgreSQL superuser for setup. Provisioning configures clu
 
 On an existing installation, run `python -m qwiklog.platform.manage migrate` with the migrator DSN before starting the updated API. Migration 004 adds the customer receipt and supplier payment event kinds and the `ledger_allocations` table. Existing credit sales and purchase bills are eligible for payment immediately. Their opening outstanding amount is their posted `due_paisa`, and each subsequent allocation reduces it. Existing shops and draft revisions carry forward without a seed run.
 
+## Upgrade for the audit store
+
+Migration 006 adds the `interpretations` and `questions` tables. Run `migrate` before starting the updated API. `purge-audit --days 180` clears model replies older than the retention period.
+
 ## Demo records
 
 The default shop ID is `10000000-0000-0000-0000-000000000001` and its actor ID is `20000000-0000-0000-0000-000000000001`. The shop opens with 100,000 paisa (PKR 1,000) and no stock. Its catalogue contains Full Cream Milk 1 L at 15,000 paisa per bottle, customer Aslam and supplier Noor. Fresh catalogue rows include the Urdu aliases دودھ, اسلم and نور respectively. Seed uses stable identifiers and preserves existing catalogue rows, opening cash and transactions on repeat runs. Credentials are stored as SHA-256 hex digests. Seeding with a new token adds a credential and keeps the previous token active.

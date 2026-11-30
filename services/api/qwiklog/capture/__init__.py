@@ -62,15 +62,19 @@ def _resolve_mentions(mentions: dict, catalog: dict) -> dict:
     }
 
 
+def mode() -> str:
+    return os.getenv("QWIKLOG_CAPTURE_MODE", "offline")
+
+
 def extract(text: str, catalog: dict) -> dict:
     if not isinstance(text, str) or not text.strip():
         raise Problem(422, "Enter the shopkeeper's words to prepare a draft.")
     if len(text) > MAX_TEXT_LENGTH:
         raise Problem(422, f"Use at most {MAX_TEXT_LENGTH} characters for one entry.")
-    mode = os.getenv("QWIKLOG_CAPTURE_MODE", "offline")
-    if mode == "offline":
+    selected = mode()
+    if selected == "offline":
         return extract_offline(text, catalog)
-    if mode == "groq":
+    if selected == "groq":
         return _resolve_mentions(provider.extract_mentions(text), catalog)
     raise Problem(503, "Set QWIKLOG_CAPTURE_MODE to offline or groq.")
 

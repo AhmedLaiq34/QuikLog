@@ -12,8 +12,8 @@ from qwiklog.errors import Problem
 
 
 ROLE_PERMISSIONS = {
-    "owner": frozenset({"shop.read", "entry.draft", "ledger.post", "catalogue.write"}),
-    "viewer": frozenset({"shop.read"}),
+    "owner": frozenset({"shop.read", "entry.draft", "ledger.post", "catalogue.write", "audit.write"}),
+    "viewer": frozenset({"shop.read", "audit.write"}),
 }
 
 

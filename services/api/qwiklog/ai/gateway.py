@@ -28,6 +28,18 @@ MODELS = {"openai/gpt-oss-20b", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"}
 CEILINGS = {"RPM": 30, "RPD": 1000, "TPM": 8000, "TPD": 200000}
 ROLES = {"entry", "question", "research"}
 _context = ContextVar("qwiklog_model_trace", default=None)
+_exchange = ContextVar("qwiklog_model_exchange", default=None)
+
+
+@contextmanager
+def record():
+    """Collect what a call used and received, for the audit store. Nothing here is logged."""
+    exchange = {}
+    token = _exchange.set(exchange)
+    try:
+        yield exchange
+    finally:
+        _exchange.reset(token)
 
 
 @contextmanager
@@ -198,6 +210,11 @@ def completion(role, instruction, text, response_format, output_tokens):
         with trace():
             return completion(role, instruction, text, response_format, output_tokens)
     model, key = model_settings()
+    exchange = _exchange.get()
+    if exchange is None:
+        exchange = {}
+    exchange.update(model=model, prompt_hash=hashlib.sha256(instruction.encode()).hexdigest(),
+                    schema_hash=hashlib.sha256(json.dumps(response_format, sort_keys=True).encode()).hexdigest())
     messages = [{"role": "system", "content": instruction}, {"role": "user", "content": text}]
     request = {"model": model, "temperature": 0, "max_completion_tokens": output_tokens,
                "response_format": response_format, "messages": messages}
@@ -215,6 +232,7 @@ def completion(role, instruction, text, response_format, output_tokens):
     try:
         response = httpx.post(ENDPOINT, headers={"Authorization": "Bearer " + key}, json=request, timeout=30.0)
         fields["http_status"] = response.status_code
+        exchange["raw_output"] = response.text[:32768]  # replaced by the model's words when there are any
         wait = _depleted_until(response.headers)
         if response.status_code == 429:
             wait = max(wait, _retry_seconds(response.headers.get("Retry-After")))
@@ -230,10 +248,10 @@ def completion(role, instruction, text, response_format, output_tokens):
             observed = count
             fields["tokens"] = count
         choice = result["choices"][0]
-        if choice.get("finish_reason") != "stop":
-            raise ValueError()
         raw = choice["message"]["content"]
-        if not isinstance(raw, str) or len(raw) > 32768:
+        if isinstance(raw, str):
+            exchange["raw_output"] = raw[:32768]  # kept even when the reply was cut off
+        if choice.get("finish_reason") != "stop" or not isinstance(raw, str) or len(raw) > 32768:
             raise ValueError()
         obj = json.loads(raw)
         if not isinstance(obj, dict):

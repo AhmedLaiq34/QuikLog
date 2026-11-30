@@ -77,6 +77,24 @@ Migration 005 gives each shop actor an owner or viewer role. Run `make -C ops in
 
 `/api/ask` serves only the shop's own questions. The research experiment runs from the command line, never through the API. See the [research guide](research/README.md) and the [illustrated design and implementation guide](docs/guides/groq-workflows.pdf).
 
+## Tracing an entry or answer
+
+Every entry and question is recorded in PostgreSQL, including failures, so a wrong draft or answer can be traced. The words are saved before the model is called. If they cannot be saved, the model is not called.
+
+| Table | Holds |
+| --- | --- |
+| `interpretations` | The words, mode, model, prompt and schema hashes, code version, the model's raw reply, what the code read from it, the draft's warnings, status and error |
+| `questions` | The question, any reply or chosen record, the interpreted plan, disposition, answer, SQL, parameters, evidence IDs and the earlier turn it continues |
+
+Only the shop's own credential can read its rows, and a completed record cannot be changed by the application. With the migrator DSN:
+
+```sql
+SELECT created_at, status, model, input_text, raw_output, parsed, issues, error
+FROM interpretations WHERE draft_id = 'the draft id';
+```
+
+**Retention.** The model's raw reply is kept for 180 days. The words and results stay. Clear older raw replies with `.venv/bin/python -m qwiklog.platform.manage purge-audit` (with the migrator DSN). Nothing runs it automatically yet; packaging in Phase 6 will schedule it. The gateway's SQLite log holds call metadata only, never shop words.
+
 ## Verification and research
 
 Start the database first. None of these call Groq or spend quota.

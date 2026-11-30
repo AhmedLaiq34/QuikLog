@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from datetime import datetime
 import os
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from . import capture, continuation, ledger
-from .ai import gateway
+from .ai import audit, gateway
 from .ask import questions
 from .api_models import (
     ConfirmInput, DraftInput, EditInput, PartyInput, PartyStatement, ProductInput,
@@ -158,10 +158,14 @@ def create_draft(body: DraftInput, token: Token):
     with session(token, readonly=True, capability="entry.draft") as (conn, shop, actor):
         inventory = catalogue.catalog(conn, shop)
     with operation("entry", shop, actor):
-        payload = capture.extract(body.text, inventory)
-        with session(token, capability="entry.draft") as (conn, shop, actor):
-            draft = ledger.create_draft(conn, shop, actor, body.text, payload, original_transcript=body.original_transcript)
-            gateway.audit("entry.review", draft_id=draft["id"], revision=draft["version"], count=len(draft["issues"]))
+        with audit.interpretation(token, "entry", body.text, mode=capture.mode()) as outcome:
+            payload = capture.extract(body.text, inventory)
+            outcome["parsed"] = payload
+            with session(token, capability="entry.draft") as (conn, shop, actor):
+                draft = ledger.create_draft(conn, shop, actor, body.text, payload,
+                                            original_transcript=body.original_transcript)
+                gateway.audit("entry.review", draft_id=draft["id"], revision=draft["version"], count=len(draft["issues"]))
+            outcome.update(draft_id=draft["id"], issues=draft["issues"])
         return draft
 
 
@@ -205,24 +209,44 @@ def ask(body: QuestionInput, token: Token):
     if mode == "model":
         mode = "groq"
     selected = str(body.selection) if body.selection else None
+    record_id = uuid4()
     with operation("question", shop, actor):
-        if body.continuation:
-            state = continuation.read(body.continuation, shop, actor, body.question, as_of, mode, selected)
-            if body.reply:
-                prepared = questions.reply_product(body.question, inventory, as_of, state, body.reply, mode=mode)
-            else:
+        with audit.question(token, record_id, text=body.question, mode=mode, as_of=as_of,
+                            reply=body.reply, selection=selected) as turn:
+            state = None
+            if body.continuation:
+                state = continuation.read(body.continuation, shop, actor, body.question, as_of, mode, selected)
+                turn["previous_id"] = state.get("record")
+            if state and not body.reply:  # a chosen record: no model call
                 prepared = questions.resume_product(body.question, inventory, as_of, state, selected, mode=mode)
-        else:
-            prepared = questions.prepare_product(body.question, inventory, as_of, mode=mode, selection=selected)
-        with session(token, readonly=True) as (conn, shop, actor):
-            answer = run_prepared(conn, shop, prepared)
-        answer.pop("trace", None)
-        choices = prepared.get("choices", [])
-        if choices or prepared.get("followup_prompt"):
-            answer["choices"] = choices
-            if prepared.get("followup_prompt"):
-                answer["followup_prompt"] = prepared["followup_prompt"]
-            answer["continuation"] = continuation.issue(shop, actor, body.question, as_of, mode, prepared)
-        gateway.audit("question.result", status=answer["status"], mode=mode, metric=prepared["spec"].get("metric"),
-                      entity_id=answer.get("entity_id"), evidence_ids=answer["evidence"], candidate_count=len(choices))
+            else:
+                with audit.interpretation(token, "reply" if body.reply else "question", body.reply or body.question,
+                                          mode=mode, question_id=record_id) as outcome:
+                    if body.reply:
+                        prepared = questions.reply_product(body.question, inventory, as_of, state, body.reply, mode=mode)
+                    else:
+                        prepared = questions.prepare_product(body.question, inventory, as_of, mode=mode,
+                                                             selection=selected)
+                    outcome["parsed"] = prepared["plan"]
+            with session(token, readonly=True) as (conn, shop, actor):
+                answer = run_prepared(conn, shop, prepared)
+            answer.pop("trace", None)
+            choices = prepared.get("choices", [])
+            if choices or prepared.get("followup_prompt"):
+                answer["choices"] = choices
+                if prepared.get("followup_prompt"):
+                    answer["followup_prompt"] = prepared["followup_prompt"]
+                prepared["continuation_state"]["record"] = str(record_id)
+                answer["continuation"] = continuation.issue(shop, actor, body.question, as_of, mode, prepared)
+            spec = prepared["spec"]
+            entity = spec.get("entity")
+            turn.update(
+                disposition=answer["status"], answer=answer["answer"], evidence=answer["evidence"],
+                sql=prepared["sql"], params=prepared["params"],
+                plan={"model": prepared["plan"], "metric": spec.get("metric"),
+                      "entity_id": str(entity["id"]) if entity else None,
+                      "start": spec.get("start"), "end": spec.get("end")})
+            gateway.audit("question.result", status=answer["status"], mode=mode, metric=spec.get("metric"),
+                          entity_id=answer.get("entity_id"), evidence_ids=answer["evidence"],
+                          candidate_count=len(choices))
         return answer
