@@ -20,3 +20,4 @@ playwright-report/
 # Local session context and course material, not part of the project
 /QUIKLOG_BUILD_BRIEF*.md
 /course-lectures/
+/PHASE_PROMPTS/

@@ -29,7 +29,6 @@ Supporting documents:
 
 | Document | Use |
 | --- | --- |
-| `QUIKLOG_BUILD_BRIEF_POST_A3.md` | Local, untracked handoff. Never commit or move it |
 | `genai-practice-notes/genai-lessons-for-qwiklog.md` | Course lecture lessons applied to Qwiklog, with a practice checklist |
 | `refinement/bookkeeping.md` | Posting rules and the sugar reconciliation fixture. Read before any ledger work |
 | `refinement/language.md` | Entry flow, alias rules and language acceptance fixtures |
@@ -77,7 +76,7 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 - **Product code must not change research results.** After Phase 0 the experiment code is frozen separately. Re-run the pilot whenever shared code changes.
 - **Frontend:** read the relevant guide under `apps/web/node_modules/next/dist/docs/` before writing Next.js code (`apps/web/AGENTS.md`).
 - **Repository:** no loose files in the root apart from this plan, the README and standard configuration. Decisions go in `docs/decisions/`, and phase logs in `docs/implementation/phases/`.
-- **Git:** commit and push only when the owner asks. Commits are authored by `i230657@isb.nu.edu.pk`, the account signed in to the GitHub CLI. **Every commit has a single author: never add a `Co-authored-by` trailer**, even if a tool suggests one (`CLAUDE.md`). Check outgoing commits before pushing. Never commit `.env`, keys, `.local/`, the brief or `course-lectures/`.
+- **Git:** commit and push only when the owner asks. Commits are authored by `i230657@isb.nu.edu.pk`, the account signed in to the GitHub CLI. **Every commit has a single author: never add a `Co-authored-by` trailer**, even if a tool suggests one (`CLAUDE.md`). Check outgoing commits before pushing. Never commit `.env`, keys, `.local/`, `course-lectures/` or `PHASE_PROMPTS/`.
 
 ### Fallback register
 
@@ -166,7 +165,7 @@ Phases 1 and 2 can overlap once migration 006 (the ledger schema) is in. R0 runs
 ### Tasks
 
 **0.1 Repository hygiene and CI** (Stream C)
-- `.gitignore` already ignores the brief and `course-lectures/` (done 30 November 2026).
+- `.gitignore` already ignores `course-lectures/` and other local files (done 30 November 2026).
 - Add `.env.example` listing every variable, with model settings commented out.
 - Add GitHub Actions: backend tests with a PostgreSQL service, web tests, production build, offline pilot and a dependency vulnerability scan (`pip-audit`, `npm audit`). Check the free minutes for a private repository. CI never calls Groq. The "offline pilot" is the research harness's deterministic regression check, not a product mode; it stays until R0 replaces it with recorded replies.
 - Add `ruff` and TypeScript `--noEmit` checks.
@@ -284,7 +283,7 @@ Phases 1 and 2 can overlap once migration 006 (the ledger schema) is in. R0 runs
 - **Sugar fixture** (`refinement/bookkeeping.md`), run through the HTTP API on a fresh shop: PKR 1,010 cash, 15 packets worth 1,650, customer due 50, supplier due 700, net sales 600, cost of goods sold 440, gross profit 160, operating profit 10. Opening equity of 2,000 plus profit of 10 balances.
 - **Refund branch:** cash 910, 16 units worth 1,760, customer due 0. A duplicate submission returns the same receipt. Returning four more packets is refused with totals unchanged.
 - **Correction branch:** cash 1,020, operating profit 20, with the original, the reversal and the replacement all visible. Replaying the confirmation changes nothing.
-- **Milk fixture** (brief section 10): 9 bottles worth 900, cash 680, receivable 50, payable 600, net sales 150, cost of goods sold 100, gross profit 50, operating profit 30.
+- **Milk return fixture.** Start with PKR 1,000 cash and no stock. Buy 10 bottles of milk at 100 from Noor on credit. Sell 2 at 150 to Aslam on credit. Receive 100 from Aslam. Pay Noor 400. Credit Aslam for one returned bottle. Record a 20 expense, paid in cash. Expect 9 bottles worth 900, cash 680, receivable 50, payable 600, net sales 150, cost of goods sold 100, gross profit 50, operating profit 30.
 - **Invariant test:** randomised sequences of valid and invalid operations must always leave a zero trial balance, no negative stock or tender, journal inventory equal to stock value, and party totals equal to open documents. Every refused operation leaves no effect.
 
 ### Out of scope
