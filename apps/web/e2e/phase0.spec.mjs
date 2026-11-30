@@ -5,10 +5,11 @@ import { createDraft, expect, open, PURCHASE, resolveIssues, signIn, summary, te
 const soon = { timeout: 3_000 };
 
 test("0.2: a product named without a unit keeps its quantity", async ({ page, shop }) => {
-  test.fail();
   await signIn(page, shop.owner);
   await createDraft(page, "Aslam ko 2 doodh becha 150 ka");
-  await expect(page.getByLabel("Quantity (bottle)")).toHaveValue("2", soon);
+  await expect(page.getByLabel("Quantity (bottle)")).toHaveValue("2");
+  await expect(page.getByLabel("Unit price (PKR) per bottle")).toHaveValue("");
+  await expect(page.getByRole("checkbox", { name: /one unit or the whole bill/ })).toBeVisible();
 });
 
 test("0.3: a lost approval is recovered after a reload and posts once", async ({ page, shop }) => {

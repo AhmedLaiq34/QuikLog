@@ -2,11 +2,13 @@
 
 import re
 from decimal import Decimal
-from typing import Annotated, Generic, Literal, TypeVar
+from typing import Generic, Literal, TypeVar
 
-from pydantic import AfterValidator, BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict
 
 from qwiklog.errors import Problem
+
+from .vocab import normalize
 
 
 AUDIO_SUFFIXES = {
@@ -29,35 +31,19 @@ class _Fact(_StrictModel, Generic[T]):
     source: str
 
 
-def _quantity(value: str) -> str:
-    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", value) or not value.strip("0."):
-        raise ValueError("Expected a positive decimal string")
-    return value
-
-
-def _paisa(value: int) -> int:
-    if not 0 <= value <= 2**63 - 1:
-        raise ValueError("Amount outside the supported range")
-    return value
-
-
-Quantity = Annotated[str, AfterValidator(_quantity)]
-Paisa = Annotated[int, AfterValidator(_paisa)]
-
-
 class _Line(_StrictModel):
     product: str | None
-    quantity: _Fact[Quantity] | None
+    quantity: _Fact[str] | None
     unit: str | None
-    unit_price_paisa: _Fact[Paisa] | None
+    unit_price_paisa: _Fact[int] | None
 
 
 class _Extraction(_StrictModel):
     kind: _Fact[Literal["sale", "purchase"]] | None
     lines: list[_Line]
     party: str | None
-    paid_paisa: _Fact[Paisa] | None
-    discount_paisa: _Fact[Paisa] | None
+    paid_paisa: _Fact[int] | None
+    discount_paisa: _Fact[int] | None
     issues: list[str]
 
 
@@ -87,8 +73,20 @@ Example: "نمک خریدا، کچھ کم کر دیا"
 """
 
 
+def _positive_decimal(value: str) -> bool:
+    return bool(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", value) and value.strip("0."))
+
+
+def _paisa_in_range(value: int) -> bool:
+    return 0 <= value <= 2**63 - 1
+
+
 def extract_mentions(text: str) -> dict:
-    """The provider sees the words and schema; catalogue IDs are resolved locally."""
+    """The provider sees the words and schema; catalogue IDs are resolved locally.
+
+    A reply that breaks the schema is refused. A single phrase or number that cannot be checked
+    against the words blanks only its own field, with an issue naming it for the owner.
+    """
     from qwiklog import gateway
 
     result = gateway.structured("entry", _PROMPT, text, _Extraction.model_json_schema())
@@ -97,52 +95,62 @@ def extract_mentions(text: str) -> dict:
     except ValueError:
         raise Problem(502, "The capture model returned an invalid entry. Your words can be retried.") from None
 
-    def verify(phrase: str | None) -> str | None:
-        if phrase is not None and (not phrase.strip() or phrase not in text):
-            raise Problem(502, "The capture provider returned a phrase absent from the entry.")
-        return phrase
+    words = normalize(text)
+    issues = [issue for issue in extraction.issues if issue.strip()]
 
-    def value(fact: _Fact[T] | None) -> T | None:
-        if fact is not None:
-            verify(fact.source)
-            return fact.value
+    def phrase(observed: str | None, field: str) -> str | None:
+        if observed is None or not observed.strip():
+            return None
+        if normalize(observed) in words:
+            return observed
+        issues.append(f"{field}: “{observed}” is not in your words, so it was left blank. Check it.")
         return None
 
-    def number(fact, scale):
-        observed = value(fact)
+    def value(fact: _Fact[T] | None, field: str) -> T | None:
+        if fact is None or phrase(fact.source, field) is None:
+            return None
+        return fact.value
+
+    def number(fact, field: str, scale: int, valid):
+        observed = value(fact, field)
         if observed is None:
             return None
         # If the evidence contains a single literal amount, check its magnitude.
         # Spelled amounts and multi-number phrases are reviewed on the draft.
-        literals = re.findall(r"(?<![\w.,])[0-9]+(?:\.[0-9]+)?(?![\w.,])", fact.source)
-        if len(literals) == 1 and Decimal(literals[0]) * scale != Decimal(observed):
-            raise Problem(502, "The proposed number differs from its source words. Retry or enter it manually.")
+        literals = re.findall(r"(?<![\w.,])[0-9]+(?:\.[0-9]+)?(?![\w.,])", normalize(fact.source))
+        if not valid(observed) or (len(literals) == 1 and Decimal(literals[0]) * scale != Decimal(observed)):
+            issues.append(f"{field}: the number read from “{fact.source}” could not be verified. Enter it.")
+            return None
         return observed
 
-    def unit_price(line: _Line):
+    def unit_price(line: _Line, field: str):
         fact = line.unit_price_paisa
-        price = number(fact, 100)
-        if fact is None:
+        price = number(fact, field, 100, _paisa_in_range)
+        if price is None:
             return None
         basis = r"(?i)(?:\b(?:each|apiece|per|fi|har|rate|فی|ہر)\b|/)"
         if not re.search(basis, fact.source):
-            extraction.issues.append("Was the quoted amount for each unit or the whole bill? Enter the confirmed unit price.")
+            issues.append(f"{field}: was “{fact.source}” the price of one unit or the whole bill? "
+                          "Enter the confirmed unit price.")
             return None
         return price
 
+    lines = [
+        {
+            "product": phrase(line.product, f"Line {n} product"),
+            "quantity": number(line.quantity, f"Line {n} quantity", 1, _positive_decimal),
+            "unit": phrase(line.unit, f"Line {n} unit"),
+            "unit_price_paisa": unit_price(line, f"Line {n} price"),
+        }
+        for n, line in enumerate(extraction.lines, 1)
+    ]
+    discount = number(extraction.discount_paisa, "Discount", 100, _paisa_in_range)
     return {
-        "kind": value(extraction.kind),
-        "lines": [
-            {
-                "product": verify(line.product),
-                "quantity": number(line.quantity, 1),
-                "unit": verify(line.unit),
-                "unit_price_paisa": unit_price(line),
-            }
-            for line in extraction.lines
-        ],
-        "party": verify(extraction.party),
-        "paid_paisa": number(extraction.paid_paisa, 100),
-        "discount_paisa": number(extraction.discount_paisa, 100) or 0,
-        "issues": extraction.issues,
+        "kind": value(extraction.kind, "Transaction type"),
+        "lines": lines,
+        "party": phrase(extraction.party, "Customer or supplier"),
+        "paid_paisa": number(extraction.paid_paisa, "Cash paid", 100, _paisa_in_range),
+        # No stated discount is zero. A stated one that fails its check stays blank for the owner.
+        "discount_paisa": 0 if extraction.discount_paisa is None else discount,
+        "issues": issues,
     }

@@ -44,7 +44,8 @@ def _resolve_mentions(mentions: dict, catalog: dict) -> dict:
         product = _resolve(line["product"], catalog["products"], "product", issues)
         quantity = line["quantity"]
         price = line["unit_price_paisa"]
-        if product and base_unit(line["unit"] or "") != base_unit(product["unit"]):
+        # No unit said means the product's base unit, shown on the card. Only a different one blocks.
+        if product and line["unit"] and base_unit(line["unit"]) != base_unit(product["unit"]):
             issues.append(f"Line {position}: enter the quantity and unit price in {product['unit']}.")
             quantity = price = None
         if not line["product"]:

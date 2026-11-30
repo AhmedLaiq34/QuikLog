@@ -59,15 +59,18 @@ NOOR = "Noor se 10 bottles khareedi 100 rupay each ki."
 NOOR_LINE = line(None, fact("10", "10"), "bottles", fact(10000, "100 rupay each"))
 
 
-@pending("0.2")
-async def test_case_difference_keeps_the_entry(client, groq):
-    groq(entry(fact("purchase", "khareedi"), [NOOR_LINE], party="noor"))
-    payload = (await draft(client, NOOR))["payload"]
-    assert payload["party_id"] == await named(client, "parties", "Noor")
-    assert payload["lines"][0]["quantity"] == "10"
+@pytest.mark.parametrize(("party", "unit"), [("noor", "bottles"), ("Noor", "Bottles")])
+async def test_case_difference_keeps_the_entry(client, groq, party, unit):
+    groq(entry(fact("purchase", "khareedi"), [{**NOOR_LINE, "unit": unit}], party=party))
+    result = await draft(client, NOOR)
+    payload = result["payload"]
+    assert (payload["kind"], payload["party_id"]) == ("purchase", await named(client, "parties", "Noor"))
+    assert payload["lines"] == [{"product_id": None, "quantity": "10", "quoted_unit": "bottle", "unit_price_paisa": 10000}]
+    # It then asks which product, and how much was paid.
+    assert any("product" in issue for issue in result["issues"])
+    assert any("cash" in issue for issue in result["issues"])
 
 
-@pending("0.2")
 async def test_one_invented_phrase_blanks_only_that_field(client, groq):
     groq(entry(fact("purchase", "khareedi"), [NOOR_LINE], party="Kamran"))
     result = await draft(client, NOOR)
@@ -76,7 +79,6 @@ async def test_one_invented_phrase_blanks_only_that_field(client, groq):
     assert result["payload"]["lines"][0]["unit_price_paisa"] == 10000
 
 
-@pending("0.2")
 async def test_missing_unit_keeps_the_quantity(client, groq):
     groq(entry(fact("sale", "becha"), [line("doodh", fact("2", "2"), None, fact(15000, "150 ka"))],
                party="Aslam"))
@@ -84,6 +86,15 @@ async def test_missing_unit_keeps_the_quantity(client, groq):
     assert payload["lines"][0]["product_id"] == await named(client, "products", "Full Cream Milk 1 L")
     assert payload["lines"][0]["quantity"] == "2"
     assert payload["lines"][0]["unit_price_paisa"] is None  # 150 each, or for both? It must ask.
+    assert payload["party_id"] == await named(client, "parties", "Aslam")
+    assert any("one unit or the whole bill" in issue for issue in payload["issues"])
+
+
+async def test_a_different_unit_that_was_said_still_blocks_the_figures(client, groq):
+    words = "Aslam ko 2 packet doodh becha 150 rupay each"
+    groq(entry(fact("sale", "becha"), [line("doodh", fact("2", "2"), "packet", fact(15000, "150 rupay each"))]))
+    payload = (await draft(client, words))["payload"]
+    assert (payload["lines"][0]["quantity"], payload["lines"][0]["unit_price_paisa"]) == (None, None)
 
 
 # 0.5 Product Ask is separate from the experiment
