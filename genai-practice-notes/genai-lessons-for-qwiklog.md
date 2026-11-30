@@ -210,7 +210,7 @@ The proposed design is: rewriter, main agent with read-only tools, clarification
 
 ### 6.3 Why the budget matters
 
-From the build brief, measured offline: an entry call reserves about 5,800 tokens and a question call about 3,000, against 8,000 per minute. The reservation counts request **bytes** plus the output cap, and is replaced by actual usage when the response returns (`gateway.py`).
+Measured offline with the gateway's own calculation: an entry call reserves about 5,800 tokens and a question call about 3,000, against 8,000 per minute. The reservation counts request **bytes** plus the output cap, and is replaced by actual usage when the response returns (`gateway.py`).
 
 So a second call in the same minute goes through only if actual tokens already used plus the next reservation stay under 8,000. A loop of three or four calls, each carrying a growing history, will often be refused. Urdu script is also charged heavily by a byte count.
 
