@@ -943,15 +943,7 @@ export function Questions({ token }: { token: string }) {
             </form>
           )}
           <div className="toolbar">
-            {result.data.mode && (
-              <span className="badge">
-                {result.data.mode === "offline"
-                  ? "Offline · deterministic"
-                  : result.data.mode === "groq"
-                    ? "Groq · interpreted question"
-                    : "Model generation"}
-              </span>
-            )}
+            {result.data.mode === "groq" && <span className="badge">Groq · interpreted question</span>}
             {result.data.as_of && (
               <span className="badge">
                 Shop date{" "}

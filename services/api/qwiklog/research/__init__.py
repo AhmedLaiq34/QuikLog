@@ -1,6 +1,5 @@
-"""Tenant-scoped, evidence-backed spoken-shop questions over posted reporting views."""
+"""The research experiment: three prompt arms over the reporting views. Not part of the product."""
 
-import os
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from time import perf_counter
@@ -147,9 +146,9 @@ def run_prepared(conn, shop_id, prepared):
     return response
 
 
-def ask(conn, shop_id, question, catalog, as_of, arm="graph"):
-    mode = os.environ.get("QWIKLOG_QUERY_MODE", "offline")
-    prepared = prepare(question, catalog, as_of, arm, mode="model" if mode == "groq" else mode)
+def ask(conn, shop_id, question, catalog, as_of, arm="graph", mode="offline"):
+    """One experiment decision and its answer. "offline" is the harness's deterministic check."""
+    prepared = prepare(question, catalog, as_of, arm, mode=mode)
     response = run_prepared(conn, shop_id, prepared)
     response.pop("trace")
     return response

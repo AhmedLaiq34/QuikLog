@@ -27,8 +27,6 @@ PLAN = {"operation": "receivable", "entity": "Aslam", "period": "abhi", "unit": 
 
 @pytest.fixture
 def groq(client, monkeypatch):
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "groq")
-    monkeypatch.setenv("QWIKLOG_QUERY_MODE", "groq")
     return lambda reply, **options: stub_groq(monkeypatch, reply, **options)
 
 
@@ -69,8 +67,7 @@ async def test_a_failed_entry_keeps_the_words(client, groq, reply, status, http)
         assert "unexpected" in record["raw_output"]
 
 
-async def test_an_entry_without_a_key_keeps_the_words(client, monkeypatch):
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "groq")
+async def test_an_entry_without_a_key_keeps_the_words(client):
     assert (await client.post("/api/drafts", json={"text": WORDS})).status_code == 503
     record, = rows(client, "SELECT * FROM interpretations")
     assert (record["status"], record["input_text"], record["model"]) == ("failed", WORDS, None)

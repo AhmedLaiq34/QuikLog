@@ -17,7 +17,7 @@ def ok(response):
     return response.json()
 
 
-async def test_review_post_retry_and_trace(client):
+async def test_review_post_retry_and_trace(client, recorded):
     assert ok(await client.get("/api/summary"))["cash_paisa"] == 100000
     product = ok(await client.post("/api/products", json={"name": "Tea", "unit": "packet", "sale_price_paisa": 20000}))
     products = ok(await client.get("/api/catalog"))["products"]
@@ -40,7 +40,10 @@ async def test_review_post_retry_and_trace(client):
     assert ok(await client.get("/api/events/"+receipt["event_id"]))["original_transcript"] == raw
 
     sale = ok(await client.post("/api/drafts", json={"text": "Sold 2 bottles of milk to Aslam at PKR 150 each on credit"}))
-    assert sale["issues"] == [] and sale["due_paisa"] == 30000
+    assert sale["due_paisa"] == 30000
+    sale = ok(await client.put("/api/drafts/" + sale["id"], json={  # the owner has checked the reading
+        "version": sale["version"], "payload": {**sale["payload"], "issues": []}}))
+    assert sale["issues"] == []
     url = "/api/drafts/" + sale["id"] + "/confirm"
     card = {"version": sale["version"], "key": "sell-once"}
     posted = ok(await client.post(url, json=card))

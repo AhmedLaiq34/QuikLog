@@ -26,6 +26,8 @@ def _code_version():
 
 
 CODE_VERSION = _code_version()
+# The only way words are interpreted. Recorded so that older rows stay distinguishable.
+MODE = "groq"
 
 
 def _clean(value):
@@ -48,14 +50,14 @@ def _failure(exc):
 
 
 @contextmanager
-def interpretation(token, workflow, text, *, mode, question_id=None):
+def interpretation(token, workflow, text, *, question_id=None):
     """Record one reading of the person's words. The caller fills parsed, issues and draft_id."""
     row = uuid4()
     with session(token, capability="audit.write") as (conn, shop, actor):
         conn.execute(
             "INSERT INTO public.interpretations (shop_id, id, actor_id, workflow, question_id, mode,"
             " input_text, code_version) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-            (shop, row, actor, workflow, question_id, mode, text, CODE_VERSION))
+            (shop, row, actor, workflow, question_id, MODE, text, CODE_VERSION))
     outcome = {}
     with gateway.record() as exchange:
         try:
@@ -76,13 +78,13 @@ def interpretation(token, workflow, text, *, mode, question_id=None):
 
 
 @contextmanager
-def question(token, question_id, *, text, mode, as_of, reply=None, selection=None):
+def question(token, question_id, *, text, as_of, reply=None, selection=None):
     """Record one question turn. The caller fills the plan, SQL, evidence and disposition."""
     with session(token, capability="audit.write") as (conn, shop, actor):
         conn.execute(
             "INSERT INTO public.questions (shop_id, id, actor_id, text, reply, selection, mode, as_of)"
             " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
-            (shop, question_id, actor, text, reply, selection, mode, as_of))
+            (shop, question_id, actor, text, reply, selection, MODE, as_of))
     turn = {}
     try:
         yield turn

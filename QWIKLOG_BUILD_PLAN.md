@@ -82,12 +82,10 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 
 Every fallback or silent default that changes what the product does. Update it whenever one is added, changed or removed. Ordinary settings with defaults (quota ceilings, file paths, ports, local API address) are not listed.
 
+Removed in Phase 0: the offline rule parser and question interpreter and their unset-mode default; the error messages suggesting manual entry; `QWIKLOG_QUERY_MODE=model` silently meaning `groq`; an offline-only rule answering the balance question without a model; the unmarked catalogue price of the offline parser; the guessable seed token; the `gpt-oss-20b` model default; and model calls running without naming a shop.
+
 | Fallback | Where | Decision |
 | --- | --- | --- |
-| An unset capture or question mode silently uses the offline rules | `capture/__init__.py`, `main.py`, `research/__init__.py` | Remove (0.10) |
-| Offline rule parser and rule question interpreter | `capture/offline.py`, `research/` | Remove from the product (0.10) |
-| Error messages telling the user to enter it manually, though no manual entry exists | `gateway.py`, `capture/provider.py` | Remove (0.10) |
-| Seeding uses the guessable token `qwiklog-demo-token` when none is set | `platform/manage.py` | Remove (0.8) |
 | A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
 | A wrong transcript can be re-recorded, edited or typed instead | Voice review (Phase 5) | Keep: typing is a normal input and still uses the model |
 | A sale with no stated price takes the catalogue price, marked as such. Not applied when the words hold an unexplained figure | `capture/__init__.py`, draft card | Keep: shown before approval |

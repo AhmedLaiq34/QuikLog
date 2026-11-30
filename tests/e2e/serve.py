@@ -1,10 +1,9 @@
 """The real API on a throwaway database, with Groq replaced by recorded replies (browser tests).
 
-It never calls Groq. A sentence missing from replies.json is answered with a server error, so a
+It never calls Groq. A sentence missing from tests/replies.json is answered with a server error, so a
 test cannot pass on an invented model reply. The throwaway database is dropped on shutdown.
 """
 import hashlib
-import json
 import os
 from pathlib import Path
 import signal
@@ -17,10 +16,10 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 import uvicorn
 
-from tests.groq_stub import URL, chat_response
+from tests.groq_stub import URL, chat_response, recorded_replies
 
 DSN_NAMES = ("QWIKLOG_MIGRATOR_DSN", "QWIKLOG_WRITER_DSN", "QWIKLOG_READER_DSN")
-REPLIES = json.loads(Path(__file__).with_name("replies.json").read_text(encoding="utf-8"))
+REPLIES = recorded_replies()
 
 
 def recorded(url, **kwargs):
@@ -44,8 +43,6 @@ def main():
     os.environ.update({
         "GROQ_API_KEY": "recorded-replies-only",  # replaces any real key loaded from .env
         "QWIKLOG_GROQ_FREE_PLAN_CONFIRMED": "1",
-        "QWIKLOG_CAPTURE_MODE": "groq",
-        "QWIKLOG_QUERY_MODE": "groq",
         "QWIKLOG_TRANSCRIPTION_MODE": "disabled",
         "QWIKLOG_GATEWAY_DB": str(Path(storage.name) / "gateway.sqlite3"),
         "QWIKLOG_CONTINUATION_KEY_FILE": str(Path(storage.name) / "continuation.key"),

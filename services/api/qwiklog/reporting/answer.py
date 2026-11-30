@@ -22,7 +22,7 @@ def _business_date(value):
     return date.fromisoformat(value)
 
 
-def _rule_candidate(spec):
+def _candidate(spec):
     if spec["status"] not in ("ready", "partial"):
         return {"action": spec["status"]}
     params = {"end": spec["end"]}

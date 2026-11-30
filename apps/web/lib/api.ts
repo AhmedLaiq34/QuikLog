@@ -111,7 +111,7 @@ export interface AskResult {
   answer: string;
   evidence: string[];
   evidence_truncated?: boolean;
-  mode?: "offline" | "model" | "groq";
+  mode?: "groq";
   continuation?: string;
   followup_prompt?: string;
   choices?: { id: string; name: string }[];

@@ -74,7 +74,7 @@ def record(suite, cases, path):
     from qwiklog.main import app
 
     # The same quota store as the product, so the account's limits are counted once.
-    os.environ.update(QWIKLOG_CAPTURE_MODE="groq", QWIKLOG_QUERY_MODE="groq", QWIKLOG_BUDGET="research")
+    os.environ["QWIKLOG_BUDGET"] = "research"
     done = {item["id"] for item in load(path)} if path.exists() else set()
     shops, refusals = {}, 0
     path.parent.mkdir(exist_ok=True)
@@ -145,14 +145,7 @@ def entry_fields(case, item):
     from qwiklog import capture
 
     snapshot = catalog(case["catalog"])
-    previous = os.environ.get("QWIKLOG_CAPTURE_MODE")
-    os.environ["QWIKLOG_CAPTURE_MODE"] = "groq"
-    try:
-        draft = replay(item["raw"], lambda: capture.extract(case["text"], snapshot))
-    finally:
-        os.environ.pop("QWIKLOG_CAPTURE_MODE")
-        if previous is not None:
-            os.environ["QWIKLOG_CAPTURE_MODE"] = previous
+    draft = replay(item["raw"], lambda: capture.extract(case["text"], snapshot))
     names = {row["id"]: row["name"] for row in [*snapshot["products"], *snapshot["parties"]]}
     expected = case["expected"]
     triples = [
@@ -190,7 +183,7 @@ def ask_fields(case, item):
 
     as_of = date.fromisoformat(item["as_of"])
     prepared = replay(item["raw"], lambda: questions.prepare_product(
-        case["text"], catalog(case["catalog"]), as_of, mode="groq"))
+        case["text"], catalog(case["catalog"]), as_of))
     expected, spec = case["expected"], prepared["spec"]
     triples = [("status", expected["status"], prepared["disposition"])]
     if expected["status"] == "ready":

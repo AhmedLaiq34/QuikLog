@@ -6,13 +6,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from qwiklog.ai import gateway
 from qwiklog.errors import Problem
-from qwiklog.reporting.answer import _business_date, _rule_candidate
+from qwiklog.reporting.answer import _business_date, _candidate
 from qwiklog.reporting.language import DAY, UNIT_WORDS, _calendar, _canon, _rank, _tokens
 from qwiklog.reporting.registry import METRICS
 from qwiklog.reporting.sql import validate
-# The offline rule interpreter is still the experiment's. Both uses end with task 0.10.
-from qwiklog.research.intent import analyze
 
 
 class QuestionPlan(BaseModel):
@@ -157,125 +156,45 @@ def _model_spec(question, plan, catalog, today, selection):
     return _resolve(spec, plan.entity, catalog, selection, unit)
 
 
-def _offline_balance(question):
-    # Keep this product-only spelling outside the frozen research interpreter.
-    local = re.fullmatch(r"(.{1,160}?) se (?:abhi )?kitne (?:paise|paisay|rupay) lene (?:hain|hen|hai)",
-                         " ".join(question.casefold().strip(" ?.؟۔!").split()))
-    if local:
-        return QuestionPlan(operation="receivable", entity=local.group(1),
-                            period="abhi" if re.search(r"\babhi\b", question, re.I) else None,
-                            unit=None, whole_shop=False)
-
-
-def _offline_spec(question, catalog, today, selection):
-    spec = analyze(question, catalog, today)
-    if spec["status"] != "clarify" or not spec["metric"]:
-        return spec
-    role = METRICS[spec["metric"]]["entity_type"]
-    if not spec["message"].startswith(f"Which {role} do you mean? Please confirm"):
-        return spec
-    eligible = [c for c in spec["candidates"] if c["entity_type"] == role]
-    if not eligible:
-        return spec
-    options = [c for c in eligible if c["score"] == eligible[0]["score"] and c["mention"] == eligible[0]["mention"]]
-    if len(options) > 8:
-        return _stop(spec, "clarify", f"Several records match. Enter a more specific {role} name.")
-    spec["choices"] = [{"id": c["id"], "name": c["name"]} for c in options]
-    chosen = next((c for c in options if c["id"] == str(selection)), None)
-    if chosen:
-        key = "products" if role == "product" else "parties"
-        row = next(r for r in catalog[key] if str(r["id"]) == chosen["id"])
-        confirmed = {**row, "aliases": [*row.get("aliases", []), chosen["mention"]]}
-        spec = analyze(question, {**catalog, key: [confirmed]}, today)
-    return spec
-
-
-def _prepare(question, catalog, as_of, mode, plan, selection, turns=()):
+def _prepare(question, catalog, as_of, plan, selection, turns=()):
     today = _business_date(as_of)
-    if mode == "offline" and plan is None:
-        plan = _offline_balance(question)
-    spec = (_model_spec(question, plan, catalog, today, selection) if plan
-            else _offline_spec(question, catalog, today, selection))
+    spec = _model_spec(question, plan, catalog, today, selection)
     if selection and str((spec.get("entity") or {}).get("id")) != str(selection):
         raise Problem(409, "That selection is unavailable or does not match. Ask the original question again.")
     sql, params = None, {}
     if spec["status"] in ("ready", "partial"):
-        sql, params = validate(_rule_candidate(spec), spec, catalog)
+        sql, params = validate(_candidate(spec), spec, catalog)
     choices = spec.get("choices", [])
     followup = spec["status"] == "clarify" and not choices and len(turns) < 3
     state = None
     if choices or followup:
-        state = {"plan": plan.model_dump() if plan else None, "turns": list(turns),
-                 "prompt": spec["message"], "field": spec.get("clarification_field"),
-                 "offered": [choice["id"] for choice in choices]}
-    return dict(mode=mode, arm="product", as_of=today.isoformat(), spec=spec, trace={},
-                plan=plan.model_dump() if plan else None,
+        state = {"plan": plan.model_dump(), "turns": list(turns), "prompt": spec["message"],
+                 "field": spec.get("clarification_field"), "offered": [choice["id"] for choice in choices]}
+    return dict(mode="groq", arm="product", as_of=today.isoformat(), spec=spec, trace={}, plan=plan.model_dump(),
                 disposition=spec["status"], message=spec["message"], sql=sql, params=params, choices=choices,
                 followup_prompt=spec["message"] if followup else None, continuation_state=state)
 
 
-def prepare_product(question, catalog, as_of, *, mode, selection=None):
+def prepare_product(question, catalog, as_of, *, selection=None):
     """Interpret using question text alone. Local tools bind records and build SQL."""
-    if mode == "groq":
-        from qwiklog.ai import gateway
-
-        raw = gateway.structured("question", INSTRUCTIONS, question, QuestionPlan.model_json_schema())
-        plan = _plan(raw, question)
-    elif mode == "offline":
-        plan = None
-    else:
-        raise Problem(503, "Choose offline or Groq mode for interactive questions.")
-    return _prepare(question, catalog, as_of, mode, plan, selection)
+    raw = gateway.structured("question", INSTRUCTIONS, question, QuestionPlan.model_json_schema())
+    return _prepare(question, catalog, as_of, _plan(raw, question), selection)
 
 
-def resume_product(question, catalog, as_of, state, selection, *, mode):
+def resume_product(question, catalog, as_of, state, selection):
     """Called after the route verifies the signed actor/shop/question-bound continuation."""
-    if not isinstance(state, dict) or str(selection) not in state.get("offered", []):
+    if not isinstance(state, dict) or not state.get("plan") or str(selection) not in state.get("offered", []):
         raise Problem(409, "Select one of the records offered for this question.")
     turns = state.get("turns", [])
     transcript = _transcript(question, turns)
-    plan = _plan(state["plan"], transcript) if state.get("plan") and mode == "groq" else None
-    if state.get("plan") and mode == "offline":
-        plan = QuestionPlan.model_validate(state["plan"])
-    return _prepare(transcript, catalog, as_of, mode, plan, selection, turns)
+    return _prepare(transcript, catalog, as_of, _plan(state["plan"], transcript), selection, turns)
 
 
 def _transcript(question, turns):
     return " ".join(segment.strip().rstrip("?.؟۔!") for segment in (question, *turns))
 
 
-def _offline_measure(question, reply, catalog, today):
-    # Consume the whole clause. Keep prior filters even when a reply only says "rupees".
-    tokens = _tokens(question.strip().rstrip("?.؟۔!"))
-    _, span, matches, _ = _rank(tokens, catalog)
-    if not span or not any(item["entity_type"] == "product" for item in matches):
-        return None
-    left, right = span
-    words = list(_canon(tokens))
-    words[left:right] = ["ITEM"]
-    match = re.fullmatch(r"(?:ITEM (?:ki )?sales|sales (?:of|for) ITEM)(?: (.+))?", " ".join(words))
-    if not match:
-        return None
-    measure = " ".join(_canon(_tokens(reply.casefold().strip(" ?.؟۔!"))))
-    if measure in {"rupay", "rupees", "pkr", "net sales", "revenue"}:
-        operation = "net_sales"
-    elif measure in {"quantity", "units", "units sold", "quantity sold", "pieces"}:
-        operation = "sold_quantity"
-    else:
-        return None
-    period = match.group(1)
-    if period:
-        try:
-            rest, _, _, scope = _calendar(period, today)
-        except (OverflowError, ValueError):
-            return None
-        if rest or scope == "unspecified":
-            return None
-    return QuestionPlan(operation=operation, entity=" ".join(tokens[left:right]),
-                        period=period, unit=None, whole_shop=False)
-
-
-def reply_product(question, catalog, as_of, state, reply, *, mode):
+def reply_product(question, catalog, as_of, state, reply):
     """Resolve a signed open clarification using the original words and up to three replies."""
     if (not isinstance(state, dict) or state.get("offered") or len(state.get("turns", [])) >= 3
             or not isinstance(reply, str) or not 0 < len(reply.strip()) <= 240):
@@ -284,29 +203,18 @@ def reply_product(question, catalog, as_of, state, reply, *, mode):
     turns = [*history, reply.strip()]
     transcript = _transcript(question, turns)
     previous = state.get("plan")
-    if mode == "groq":
-        from qwiklog.ai import gateway
-
-        context = json.dumps({"question": question, "previous_replies": history,
-                              "clarification": state["prompt"], "reply": reply}, ensure_ascii=False)
-        raw = gateway.structured("question", INSTRUCTIONS + " Resolve the original question in light of the "
-                                 "clarification and reply. Preserve all previously established constraints.", context,
-                                 QuestionPlan.model_json_schema())
-        plan = _plan(raw, transcript)
-        if previous:
-            for key in ("entity", "unit", "period"):
-                old = previous[key]
-                new = getattr(plan, key)
-                if old and old != new and (not new or state.get("field") != key or new not in reply):
-                    raise Problem(422, "The interpretation lost a detail. Please restate the complete question.")
-            if previous["operation"] in METRICS and plan.operation in METRICS and plan.operation != previous["operation"]:
-                raise Problem(422, "The measure changed. Please start a new question.")
-    elif mode == "offline":
-        field = state.get("field")
-        if previous and previous["operation"] in METRICS and field in ("entity", "period", "unit"):
-            plan = QuestionPlan.model_validate({**previous, field: reply.strip()})
-        else:
-            plan = _offline_measure(question, reply, catalog, _business_date(as_of))
-    else:
-        raise Problem(503, "Choose offline or Groq mode for interactive questions.")
-    return _prepare(transcript, catalog, as_of, mode, plan, None, turns)
+    context = json.dumps({"question": question, "previous_replies": history,
+                          "clarification": state["prompt"], "reply": reply}, ensure_ascii=False)
+    raw = gateway.structured("question", INSTRUCTIONS + " Resolve the original question in light of the "
+                             "clarification and reply. Preserve all previously established constraints.", context,
+                             QuestionPlan.model_json_schema())
+    plan = _plan(raw, transcript)
+    if previous:
+        for key in ("entity", "unit", "period"):
+            old = previous[key]
+            new = getattr(plan, key)
+            if old and old != new and (not new or state.get("field") != key or new not in reply):
+                raise Problem(422, "The interpretation lost a detail. Please restate the complete question.")
+        if previous["operation"] in METRICS and plan.operation in METRICS and plan.operation != previous["operation"]:
+            raise Problem(422, "The measure changed. Please start a new question.")
+    return _prepare(transcript, catalog, as_of, plan, None, turns)

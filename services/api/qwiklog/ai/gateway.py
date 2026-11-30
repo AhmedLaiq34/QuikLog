@@ -132,7 +132,8 @@ def model_settings():
         raise Problem(503, "Select a supported Groq free-plan text model.")
     key = os.getenv("GROQ_API_KEY", "").strip()
     if not key or os.getenv("QWIKLOG_GROQ_FREE_PLAN_CONFIRMED", "") != "1":
-        raise Problem(503, "Groq requires a key from a confirmed free-plan organization.")
+        raise Problem(503, "The language model is not set up, so nothing was read. Add a key from a "
+                           "confirmed Groq Free-plan organization (see the README).")
     return model, key
 
 
@@ -327,8 +328,10 @@ def completion(role, instruction, text, response_format, output_tokens):
         _cooldown(model, wait)
         if response.status_code == 429:
             raise _limited(wait)
+        if response.status_code in (401, 403):
+            raise Problem(503, "Groq refused the model key, so nothing was read. Check the key (see the README).")
         if response.status_code != 200:
-            raise Problem(503, "Groq could not complete this request. Retry or use manual entry.")
+            raise Problem(503, "Groq could not complete this request. Your words are kept. Try again.")
         result = response.json()
         usage = result.get("usage", {})
         count = usage.get("total_tokens") if isinstance(usage, dict) else None

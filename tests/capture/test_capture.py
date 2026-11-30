@@ -1,6 +1,7 @@
 import pytest
 
 from qwiklog import capture
+from qwiklog.ai import gateway
 from qwiklog.errors import Problem
 
 
@@ -15,7 +16,6 @@ CATALOG = {
 
 
 def test_model_resolves_only_in_supplied_catalogue_and_role(monkeypatch):
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "groq")
     proposal = {
         "kind": "sale", "party": "SHOP", "paid_paisa": None, "discount_paisa": 0,
         "lines": [{"product": "دودھ", "quantity": "2", "unit": "بوتلیں", "unit_price_paisa": 15000}],
@@ -35,7 +35,6 @@ def test_model_resolves_only_in_supplied_catalogue_and_role(monkeypatch):
 
 
 def test_model_never_converts_unmapped_units_or_chooses_a_colliding_alias(monkeypatch):
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "groq")
     proposal = {
         "kind": "purchase", "party": "Noor", "paid_paisa": 0, "discount_paisa": 0,
         "lines": [{"product": "milk", "quantity": "2", "unit": "cases", "unit_price_paisa": 12000}],
@@ -53,24 +52,20 @@ def test_model_never_converts_unmapped_units_or_chooses_a_colliding_alias(monkey
 
 @pytest.mark.parametrize("text", [" ", "", "x" * 4001])
 def test_invalid_text_precedes_provider_request(monkeypatch, text):
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "groq")
     monkeypatch.setattr(capture.provider, "extract_mentions", lambda _: pytest.fail("unexpected call"))
     with pytest.raises(Problem) as raised:
         capture.extract(text, CATALOG)
     assert raised.value.status == 422
 
 
-def test_openai_key_alone_never_enables_providers(monkeypatch):
+def test_voice_stays_off_until_enabled_and_another_providers_key_changes_nothing(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-value")
-    monkeypatch.delenv("QWIKLOG_CAPTURE_MODE", raising=False)
-    monkeypatch.delenv("QWIKLOG_TRANSCRIPTION_MODE", raising=False)
-    monkeypatch.setattr(capture.provider, "extract_mentions", lambda *_a, **_k: pytest.fail("unexpected call"))
-    result = capture.extract("Sold 2 bottles of milk to Aslam at PKR 150 each on credit", CATALOG)
-    assert result["kind"] == "sale"
-    assert result["issues"] == []
-    with pytest.raises(Problem) as raised:
+    with pytest.raises(Problem) as raised, gateway.trace("11111111-1111-4111-8111-111111111111"):
+        capture.extract("Sold 2 bottles of milk to Aslam at PKR 150 each on credit", CATALOG)
+    assert raised.value.status == 503 and "not set up" in raised.value.message  # nothing substitutes for the model
+    with pytest.raises(Problem) as audio:
         capture.transcribe(b"mock", "audio/webm")
-    assert raised.value.status == 503
+    assert audio.value.status == 503
 
 
 @pytest.mark.parametrize(("data", "mime", "status"), [
@@ -85,19 +80,14 @@ def test_invalid_audio_precedes_provider_request(monkeypatch, data, mime, status
     assert raised.value.status == status
 
 
-def test_old_paid_settings_fail_closed(monkeypatch):
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "openai")
+def test_an_old_paid_speech_setting_fails_closed(monkeypatch):
     monkeypatch.setenv("QWIKLOG_TRANSCRIPTION_MODE", "openai")
-    with pytest.raises(Problem) as entry:
-        capture.extract("Purchase", CATALOG)
-    assert entry.value.status == 503
     with pytest.raises(Problem) as audio:
         capture.transcribe(b"audio", "audio/webm")
     assert audio.value.status == 503
 
 
 def test_missing_product_keeps_spoken_figures_in_review(monkeypatch):
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "groq")
     monkeypatch.setattr(capture.provider, "extract_mentions", lambda _: {
         "kind": "purchase", "party": "Noor", "paid_paisa": None, "discount_paisa": 0,
         "lines": [{"product": None, "quantity": "10", "unit": "bottles", "unit_price_paisa": 10000}],

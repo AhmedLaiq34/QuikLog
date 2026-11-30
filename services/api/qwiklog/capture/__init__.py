@@ -8,7 +8,6 @@ from qwiklog.ai import audio_gateway, gateway
 from qwiklog.errors import Problem
 
 from . import provider, words
-from .offline import extract_offline
 from .vocab import base_unit, candidates, normalize
 
 MAX_TEXT_LENGTH = 4000
@@ -101,21 +100,12 @@ def _resolve_mentions(text: str, mentions: dict, catalog: dict) -> dict:
     }
 
 
-def mode() -> str:
-    return os.getenv("QWIKLOG_CAPTURE_MODE", "offline")
-
-
 def extract(text: str, catalog: dict) -> dict:
     if not isinstance(text, str) or not text.strip():
         raise Problem(422, "Enter the shopkeeper's words to prepare a draft.")
     if len(text) > MAX_TEXT_LENGTH:
         raise Problem(422, f"Use at most {MAX_TEXT_LENGTH} characters for one entry.")
-    selected = mode()
-    if selected == "offline":
-        return extract_offline(text, catalog)
-    if selected == "groq":
-        return _resolve_mentions(text, provider.extract_mentions(text), catalog)
-    raise Problem(503, "Set QWIKLOG_CAPTURE_MODE to offline or groq.")
+    return _resolve_mentions(text, provider.extract_mentions(text), catalog)
 
 
 def transcribe(audio_bytes: bytes, content_type: str) -> str:

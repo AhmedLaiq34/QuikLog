@@ -1,7 +1,6 @@
 """HTTP entry points for a shop's catalogue, draft review, posting and reporting."""
 from contextlib import contextmanager
 from datetime import datetime
-import os
 from typing import Annotated
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
@@ -167,7 +166,7 @@ def create_draft(body: DraftInput, token: Token):
     with session(token, readonly=True, capability="entry.draft") as (conn, shop, actor):
         inventory = catalogue.catalog(conn, shop)
     with operation("entry", shop, actor):
-        with audit.interpretation(token, "entry", body.text, mode=capture.mode()) as outcome:
+        with audit.interpretation(token, "entry", body.text) as outcome:
             payload = capture.extract(body.text, inventory)
             outcome["parsed"] = payload
             with session(token, capability="entry.draft") as (conn, shop, actor):
@@ -214,28 +213,24 @@ def ask(body: QuestionInput, token: Token):
     with session(token, readonly=True, capability="model.use") as (conn, shop, actor):
         inventory = catalogue.catalog(conn, shop)
 
-    mode = os.getenv("QWIKLOG_QUERY_MODE", "offline")
-    if mode == "model":
-        mode = "groq"
     selected = str(body.selection) if body.selection else None
     record_id = uuid4()
     with operation("question", shop, actor):
-        with audit.question(token, record_id, text=body.question, mode=mode, as_of=as_of,
+        with audit.question(token, record_id, text=body.question, as_of=as_of,
                             reply=body.reply, selection=selected) as turn:
             state = None
             if body.continuation:
-                state = continuation.read(body.continuation, shop, actor, body.question, as_of, mode, selected)
+                state = continuation.read(body.continuation, shop, actor, body.question, as_of, selected)
                 turn["previous_id"] = state.get("record")
             if state and not body.reply:  # a chosen record: no model call
-                prepared = questions.resume_product(body.question, inventory, as_of, state, selected, mode=mode)
+                prepared = questions.resume_product(body.question, inventory, as_of, state, selected)
             else:
                 with audit.interpretation(token, "reply" if body.reply else "question", body.reply or body.question,
-                                          mode=mode, question_id=record_id) as outcome:
+                                          question_id=record_id) as outcome:
                     if body.reply:
-                        prepared = questions.reply_product(body.question, inventory, as_of, state, body.reply, mode=mode)
+                        prepared = questions.reply_product(body.question, inventory, as_of, state, body.reply)
                     else:
-                        prepared = questions.prepare_product(body.question, inventory, as_of, mode=mode,
-                                                             selection=selected)
+                        prepared = questions.prepare_product(body.question, inventory, as_of, selection=selected)
                     outcome["parsed"] = prepared["plan"]
             with session(token, readonly=True, capability="model.use") as (conn, shop, actor):
                 answer = run_prepared(conn, shop, prepared)
@@ -246,7 +241,7 @@ def ask(body: QuestionInput, token: Token):
                 if prepared.get("followup_prompt"):
                     answer["followup_prompt"] = prepared["followup_prompt"]
                 prepared["continuation_state"]["record"] = str(record_id)
-                answer["continuation"] = continuation.issue(shop, actor, body.question, as_of, mode, prepared)
+                answer["continuation"] = continuation.issue(shop, actor, body.question, as_of, prepared)
             spec = prepared["spec"]
             entity = spec.get("entity")
             turn.update(
@@ -255,7 +250,7 @@ def ask(body: QuestionInput, token: Token):
                 plan={"model": prepared["plan"], "metric": spec.get("metric"),
                       "entity_id": str(entity["id"]) if entity else None,
                       "start": spec.get("start"), "end": spec.get("end")})
-            gateway.audit("question.result", status=answer["status"], mode=mode, metric=spec.get("metric"),
+            gateway.audit("question.result", status=answer["status"], mode=audit.MODE, metric=spec.get("metric"),
                           entity_id=answer.get("entity_id"), evidence_ids=answer["evidence"],
                           candidate_count=len(choices))
         return answer

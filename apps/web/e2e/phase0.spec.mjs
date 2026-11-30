@@ -1,8 +1,5 @@
-// Browser behaviour Phase 0 must add. Each test is marked "expected to fail" until its task is
-// built: when it starts passing, Playwright reports it and the marker is removed.
+// Browser behaviour added in Phase 0.
 import { createDraft, expect, open, PURCHASE, resolveIssues, signIn, summary, test } from "./fixtures.mjs";
-
-const soon = { timeout: 3_000 };
 
 test("0.2: a product named without a unit keeps its quantity", async ({ page, shop }) => {
   await signIn(page, shop.owner);
@@ -101,10 +98,10 @@ test("0.3: another shop in the same tab does not see the pending entry", async (
 });
 
 test("0.10: a model failure does not suggest a manual entry", async ({ page, shop }) => {
-  test.fail();
   await signIn(page, shop.owner);
   await createDraft(page, "a sentence with no recorded reply");
   const alert = page.getByRole("alert").filter({ hasText: "Groq" });
   await expect(alert).toContainText("could not complete"); // the provider failure, not another error
-  await expect(alert).not.toContainText("manual entry", soon);
+  await expect(alert).not.toContainText("manual entry");
+  await expect(alert).toContainText("Your words are kept");
 });

@@ -155,5 +155,63 @@
     ],
     "paid_paisa": null,
     "party": null
+  },
+  "Bought 10 bottles of milk from Noor at PKR 100 each": {
+    "kind": {
+      "value": "purchase",
+      "source": "Bought"
+    },
+    "lines": [
+      {
+        "product": "milk",
+        "unit": "bottles",
+        "quantity": {
+          "value": "10",
+          "source": "10"
+        },
+        "unit_price_paisa": {
+          "value": 10000,
+          "source": "PKR 100 each"
+        }
+      }
+    ],
+    "party": "Noor",
+    "paid_paisa": null,
+    "discount_paisa": null,
+    "issues": []
+  },
+  "Sold 2 bottles of milk to Aslam at PKR 150 each on credit": {
+    "kind": {
+      "value": "sale",
+      "source": "Sold"
+    },
+    "lines": [
+      {
+        "product": "milk",
+        "unit": "bottles",
+        "quantity": {
+          "value": "2",
+          "source": "2"
+        },
+        "unit_price_paisa": {
+          "value": 15000,
+          "source": "PKR 150 each"
+        }
+      }
+    ],
+    "party": "Aslam",
+    "paid_paisa": {
+      "value": 0,
+      "source": "on credit"
+    },
+    "discount_paisa": null,
+    "issues": []
+  },
+  "aaj Aslam ka kitna udhaar baqi hai?": {
+    "operation": "receivable",
+    "entity": "Aslam",
+    "period": "aaj",
+    "unit": null,
+    "whole_shop": false
   }
 }

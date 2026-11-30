@@ -121,8 +121,7 @@ def test_mocked_generator_plain_can_bind_a_name(monkeypatch, tmp_path):
 
 def test_model_failure_stays_visible_and_executes_no_database_query(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
-    monkeypatch.setenv("QWIKLOG_QUERY_MODE", "model")
-    result = ask(None, "shop", "Doodh ka stock kitna hai?", CATALOG, "2026-11-27")
+    result = ask(None, "shop", "Doodh ka stock kitna hai?", CATALOG, "2026-11-27", mode="model")
     assert result["status"] == "unsupported" and result["mode"] == "model"
     assert "generator is unavailable" in result["answer"]
     assert not result["evidence"] and result["value"] is None and "trace" not in result

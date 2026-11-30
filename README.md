@@ -2,11 +2,13 @@
 
 Qwiklog is a kiryana shop ledger with a Next.js dashboard, a FastAPI service and PostgreSQL. An owner can turn an English, Roman Urdu or Urdu entry into a draft, correct its fields, confirm a purchase or sale, and ask a question about the posted records. Each balance answer links to the receipts used to compute it.
 
-The ledger covers cash and credit purchases and sales, multi-line review, invoice discounts and moving-average inventory valuation. Party statements show customer receipts, supplier payments and the remaining amount on each credit document. The default language and question paths run locally without a model key. The bounded offline entry grammar recognizes single-item statements. The editor accepts multiple lines, and the optional structured model can propose them from one utterance.
+The ledger covers cash and credit purchases and sales, multi-line review, invoice discounts and moving-average inventory valuation. Party statements show customer receipts, supplier payments and the remaining amount on each credit document.
+
+**A language model is required.** Groq reads the words of an entry or a question. There is no offline mode and nothing substitutes for it: without a usable key, entry and questions fail with a clear error. The books, statements, payments and the draft editor work without one. Python validates what the model read, PostgreSQL computes every amount, and a person approves every posting.
 
 ## Run the shop
 
-Use Python 3.12, uv, Node.js 22.13+ and npm. Run these commands from the repository root. Setup uses the API lockfile in `services/api/` and installs Python packages in the root `.venv/`.
+Use Python 3.12, uv, Node.js 22.13+ and npm. Run these commands from the repository root. Setup uses the API lockfile in `services/api/` and installs Python packages in the root `.venv/`. Add your Groq key to `.env` after `setup` (see [Model setup](#model-setup)).
 
 ```bash
 make -C ops setup
@@ -27,9 +29,9 @@ To create a real shop with no demo records, run `make -C ops create-shop SHOP_NA
 
 | In the dashboard | What to check |
 | --- | --- |
-| Choose **New entry**. Enter `Bought 10 bottles of milk from Noor at PKR 100 each` and create a draft. | The draft shows PKR 1,000 total and requests the missing payment. The books still show zero stock. |
-| Enter 1000 in **Cash paid (PKR)**, mark the payment issue resolved, save the revision and approve it. | The receipt shows ten bottles purchased. Cash is zero and inventory is worth PKR 1,000. |
-| Start a new entry with `Aslam ko do botal doodh udhaar diye.` Inspect the two bottles at the catalogue price of PKR 150, then approve. Retry confirmation. | Both confirmations return the same event. Stock is eight bottles worth PKR 800. Net sales are PKR 300, cost of goods sold is PKR 200 and Aslam owes PKR 300. |
+| Choose **New entry**. Enter `Bought 10 bottles of milk from Noor at PKR 100 each` and create a draft. | The draft shows PKR 1,000 total, asks how much cash was paid and asks you to check the reading against your words. The books still show zero stock. |
+| Enter 1000 in **Cash paid (PKR)**, tick each warning, save the revision and approve it. | The receipt shows ten bottles purchased. Cash is zero and inventory is worth PKR 1,000. |
+| Start a new entry with `Aslam ko do botal doodh udhaar diye.` Check the two bottles, the price of PKR 150 marked as the catalogue price and zero cash. Tick the warning, save, approve, then retry the confirmation. | Both confirmations return the same event. Stock is eight bottles worth PKR 800. Net sales are PKR 300, cost of goods sold is PKR 200 and Aslam owes PKR 300. |
 | In **Ask Qwiklog**, ask `aaj Aslam ka kitna udhaar baqi hai?` or `How many bottles of milk were sold today?` | The answer includes the business date, amount or quantity, and a link to the posted sale. Open that link to inspect the source wording, prices and payment. |
 
 The figures assume the fresh seeded shop. Additional products, aliases and customer or supplier accounts can be created under **Catalogue**. Each receipt retains the confirmed draft version. A stale approval, an oversale or an unresolved credit party prevents posting.
@@ -46,15 +48,13 @@ To reproduce the two-party example on a fresh shop, enter `Bought 10 bottles of 
 
 For an existing checkout, run `make -C ops init-db` and restart the API after updating the code. Migration 004 makes earlier credit sales and purchases available for settlement. Cash payments are entered through the structured statement form.
 
-## Interactive workflows and model settings
+## Model setup
 
-Local rules are the default. To enable Groq, use a key from a Groq **Free** organization, put it in the untracked root environment file as `GROQ_API_KEY`, add the following settings and restart the API. The dashboard needs only its shop token.
+Use a key from a Groq **Free** organization. Put it in the untracked root environment file with these two lines, and restart the API. The dashboard needs only its shop token.
 
 ```dotenv
+GROQ_API_KEY=your-key
 QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1
-QWIKLOG_CAPTURE_MODE=groq
-QWIKLOG_QUERY_MODE=groq
-QWIKLOG_GROQ_MODEL=qwen/qwen3.8-27b
 ```
 
 The model choice, its measured limits and its risks are recorded in [ADR 001](docs/decisions/001-groq-free-tier-measurements.md). `qwen/qwen3.8-27b` is the code default, so the model line is optional.
@@ -67,7 +67,9 @@ The line only records that check. It does not change anything at Groq, and nothi
 
 Each team member sets these in their own `.env`. Never commit `.env` or share a key in chat.
 
-The fallbacks and silent defaults in the code, and which are being removed, are listed in the [build plan](QWIKLOG_BUILD_PLAN.md), section 3.
+The fallbacks and silent defaults in the code are listed in the [build plan](QWIKLOG_BUILD_PLAN.md), section 3.
+
+## How entries and questions are read
 
 The entry model extracts facts from the supplied words. Python resolves catalogue records and preserves partial lines for human review.
 
@@ -76,7 +78,9 @@ Code also checks what the words say, and the card shows what it filled in:
 - **Credit.** "udhaar", "ادھار" or "on credit" with no amount read raises a warning. Zero cash is accepted only with credit or no-cash words.
 - **Cash.** The model never adds up. For "cash" or "paid in full" with no amount, Python fills in the invoice total and the card says so.
 - **Price.** A sale with no stated price takes the catalogue price, marked as such. If the words hold a figure the draft does not use, the price is left blank instead.
-- **Discount.** A mentioned discount with no amount read is left blank, never zero. Ask Qwiklog interprets a question into a supported measure, then reads the figure and its receipts from PostgreSQL. Choosing an offered customer or product resumes the question without another model call. If the measure or time period is unclear, the shopkeeper can type a short reply. Each typed follow-up in Groq mode uses one call. Both options use a signed continuation that expires after 15 minutes. In Groq mode the UI retains the input when quota or the provider is unavailable.
+- **Discount.** A mentioned discount with no amount read is left blank, never zero.
+
+Ask Qwiklog interprets a question into a supported measure, then reads the figure and its receipts from PostgreSQL. Choosing an offered customer or product resumes the question without another model call. If the measure or time period is unclear, the shopkeeper can type a short reply, which uses one call. Both use a signed continuation that expires after 15 minutes. The dashboard keeps the typed words when quota or the provider is unavailable.
 
 To enable speech, set `QWIKLOG_TRANSCRIPTION_MODE=groq` and restart the API. Recorded browser audio uses local FFmpeg to convert the clip to mono PCM before Groq transcription. A 16 kHz mono PCM WAV works directly. Keep clips within 10 MiB and two minutes. Audio budgets use `QWIKLOG_GROQ_AUDIO_RPM`, `QWIKLOG_GROQ_AUDIO_RPD`, `QWIKLOG_GROQ_AUDIO_ASH` and `QWIKLOG_GROQ_AUDIO_ASD`. Review the transcript before creating an entry.
 
@@ -133,9 +137,9 @@ npm run typecheck --prefix apps/web
 
 **Backend tests** create temporary databases or unique test shops. A suite-wide rule removes the Groq key and model settings that `.env` supplies, and fails any test that opens a connection outside this machine. Without database settings the PostgreSQL tests are skipped locally; in CI they must run.
 
-**Browser tests** use Playwright. Run `npx playwright install chromium` once from `apps/web`, or set `CHROME_BIN` to an installed Chrome. They start the real API on a temporary database with Groq replaced by the recorded replies in `tests/e2e/replies.json`, and a dashboard build on port 3765. That build points at the test API, so run `npm run build` again before using `next start`.
+**Browser tests** use Playwright. Run `npx playwright install chromium` once from `apps/web`, or set `CHROME_BIN` to an installed Chrome. They start the real API on a temporary database with Groq replaced by the replies in `tests/replies.json`, and a dashboard build on port 3765. That build points at the test API, so run `npm run build` again before using `next start`.
 
-**Expected failures.** Tests for Phase 0 behaviour that is not built yet are marked as expected failures. When one starts passing, the suite fails until the marker is removed.
+**Evaluation.** `.venv/bin/python -m evals.run --suite entry` re-scores the saved live replies without calling Groq. The [evaluation guide](evals/README.md) explains live runs, which spend quota.
 
 **CI** (`.github/workflows/ci.yml`) runs all of the above on every pull request, plus dependency vulnerability scans and two guards: applied migrations are never changed, and no commit credits a co-author.
 
@@ -152,6 +156,7 @@ The pilot scores 12 development families in four language forms across three ret
 | [db/migrations](db/migrations) | Ordered database schema, tenant policies, ledger constraints and reporting views |
 | [research](research) | Frozen development questions, synthetic fixtures, reference results and pilot runner |
 | [tests](tests) | Module tests and the public HTTP purchase-to-evidence workflow |
+| [evals](evals) | Entry and question cases, saved model replies and the scorer |
 | [docs/proposals](docs/proposals) | Initial and refined proposals, plus supervisor feedback |
 | [docs/course/assignment-3](docs/course/assignment-3) | Official assignment brief and evaluation rubric |
 | [docs/assessment](docs/assessment) | Milestone readiness guide and narrated project overview |

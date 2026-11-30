@@ -10,7 +10,12 @@ async def post_document(client, text):
     response = await client.post("/api/drafts", json={"text": text})
     response.raise_for_status()
     draft = response.json()
-    assert not draft["issues"], draft["issues"]
+    # The one standing warning asks the owner to check the model's reading.
+    assert len(draft["issues"]) == 1 and "original words" in draft["issues"][0], draft["issues"]
+    response = await client.put(f"/api/drafts/{draft['id']}",
+                                json={"version": draft["version"], "payload": {**draft["payload"], "issues": []}})
+    response.raise_for_status()
+    draft = response.json()
     response = await client.post(
         f"/api/drafts/{draft['id']}/confirm",
         json={"version": draft["version"], "key": uuid4().hex},
@@ -19,7 +24,7 @@ async def post_document(client, text):
     return response.json()["event_id"]
 
 
-async def test_payment_workflow(client):
+async def test_payment_workflow(client, recorded):
     catalog = (await client.get("/api/catalog")).json()
     parties = {party["name"]: party["id"] for party in catalog["parties"]}
     purchase = await post_document(client, "Bought 10 bottles of milk from Noor at PKR 100 each on credit")

@@ -32,25 +32,25 @@ def _key():
         raise Problem(503, "Question follow-up storage is unavailable.") from None
 
 
-def _binding(shop, actor, question, day, mode):
-    return hashlib.sha256(json.dumps([str(shop), str(actor), question, str(day), mode]).encode()).hexdigest()
+def _binding(shop, actor, question, day):
+    return hashlib.sha256(json.dumps([str(shop), str(actor), question, str(day)]).encode()).hexdigest()
 
 
-def issue(shop, actor, question, day, mode, prepared):
-    record = {"binding": _binding(shop, actor, question, day, mode),
+def issue(shop, actor, question, day, prepared):
+    record = {"binding": _binding(shop, actor, question, day),
               "expires": int(time.time()) + 900, "state": prepared["continuation_state"],
               "choices": [str(row["id"]) for row in prepared["choices"]]}
     data = base64.urlsafe_b64encode(json.dumps(record, separators=(",", ":")).encode()).decode()
     return data + "." + hmac.digest(_key(), data.encode(), "sha256").hex()
 
 
-def read(token, shop, actor, question, day, mode, selection):
+def read(token, shop, actor, question, day, selection):
     data, _, signature = token.partition(".")
     expected = hmac.digest(_key(), data.encode(), "sha256").hex()
     if not hmac.compare_digest(expected.encode(), signature.encode()):
         raise Problem(409, "This question changed. Ask it again to refresh the choices.")
     record = json.loads(base64.urlsafe_b64decode(data))
-    if (record["binding"] != _binding(shop, actor, question, day, mode)
+    if (record["binding"] != _binding(shop, actor, question, day)
             or record["expires"] <= time.time() or (selection is not None and str(selection) not in record["choices"])):
         raise Problem(409, "These choices expired or changed. Ask the question again.")
     return record["state"]

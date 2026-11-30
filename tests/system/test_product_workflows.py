@@ -30,11 +30,6 @@ def purchase_interpretation():
     }
 
 
-def simulate_groq(monkeypatch, interpretation, expected_text, status=200):
-    monkeypatch.setenv("QWIKLOG_GROQ_MODEL", "openai/gpt-oss-20b")
-    return stub_groq(monkeypatch, interpretation, expected_text=expected_text, status=status)
-
-
 async def confirm(client, draft):
     url = f"/api/drafts/{draft['id']}/confirm"
     approval = {"version": draft["version"], "key": uuid4().hex}
@@ -45,10 +40,8 @@ async def confirm(client, draft):
     return receipt["event_id"]
 
 
-@pytest.mark.parametrize("mode", ["offline", "groq"])
-async def test_noor_draft_preserves_facts_until_product_and_tender_are_supplied(client, monkeypatch, mode):
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", mode)
-    calls = simulate_groq(monkeypatch, purchase_interpretation(), PURCHASE)
+async def test_noor_draft_preserves_facts_until_product_and_tender_are_supplied(client, monkeypatch):
+    calls = stub_groq(monkeypatch, purchase_interpretation(), expected_text=PURCHASE)
 
     catalog = (await client.get("/api/catalog")).json()
     supplier = next(p for p in catalog["parties"] if p["name"] == "Noor")
@@ -82,16 +75,19 @@ async def test_noor_draft_preserves_facts_until_product_and_tender_are_supplied(
     posted = await confirm(client, reviewed)
     receipt = (await client.get("/api/events/" + posted)).json()
     assert receipt["text"] == PURCHASE and receipt["lines"][0]["name"] == "Rose water 250 ml"
-    assert schemas(calls) == (["entry"] if mode == "groq" else [])
+    assert schemas(calls) == ["entry"]
 
 
-@pytest.mark.parametrize("mode", ["offline", "groq"])
-async def test_aslam_clarification_uses_posted_receipts(client, monkeypatch, mode):
+async def test_aslam_clarification_uses_posted_receipts(client, monkeypatch, recorded):
     catalog = (await client.get("/api/catalog")).json()
     aslam = next(p for p in catalog["parties"] if p["name"] == "Aslam")
 
     async def merchandise(text):
         response = await client.post("/api/drafts", json={"text": text})
+        response.raise_for_status()
+        draft = response.json()
+        response = await client.put(f"/api/drafts/{draft['id']}",  # the owner has checked the reading
+                                    json={"version": draft["version"], "payload": {**draft["payload"], "issues": []}})
         response.raise_for_status()
         return await confirm(client, response.json())
 
@@ -105,10 +101,9 @@ async def test_aslam_clarification_uses_posted_receipts(client, monkeypatch, mod
     other = await client.post("/api/parties", json={"name": "Aslam Ali", "role": "customer", "aliases": ["Aslam"]})
     other.raise_for_status()
     before = (await client.get("/api/summary")).json()
-    monkeypatch.setenv("QWIKLOG_QUERY_MODE", mode)
-    calls = simulate_groq(monkeypatch, {
+    calls = stub_groq(monkeypatch, {
         "operation": "receivable", "entity": "Aslam", "period": "abhi", "unit": None, "whole_shop": False,
-    }, BALANCE)
+    }, expected_text=BALANCE)
 
     ambiguity = await client.post("/api/ask", json={"question": BALANCE})
     ambiguity.raise_for_status()
@@ -136,13 +131,15 @@ async def test_aslam_clarification_uses_posted_receipts(client, monkeypatch, mod
     assert set(answer["evidence"]) == {sale, receipt}
     assert answer["entity_id"] == aslam["id"]
     assert (await client.get("/api/summary")).json() == before
-    assert schemas(calls) == (["question"] if mode == "groq" else [])
+    assert schemas(calls) == ["question"]
 
 
 async def test_free_text_clarification_resumes_original_question_and_expires(client, monkeypatch):
     from qwiklog import continuation
 
-    monkeypatch.setenv("QWIKLOG_QUERY_MODE", "offline")
+    sales = {"entity": "Milk", "period": "last week", "unit": None, "whole_shop": False}
+    stub_groq(monkeypatch, lambda words: {**sales, "operation": "net_sales" if words.startswith("{")
+                                          else "clarify_measure"})  # the follow-up is sent as JSON
     question = {"question": "Milk sales last week?"}
     first = await client.post("/api/ask", json=question)
     first.raise_for_status()
@@ -158,9 +155,7 @@ async def test_free_text_clarification_resumes_original_question_and_expires(cli
 
 
 async def test_shared_quota_blocks_both_workflows_without_posting(client, monkeypatch):
-    monkeypatch.setenv("QWIKLOG_QUERY_MODE", "groq")
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "groq")
-    calls = simulate_groq(monkeypatch, {}, BALANCE, status=429)
+    calls = stub_groq(monkeypatch, {}, status=429, expected_text=BALANCE)
     before = (await client.get("/api/summary")).json()
     question = await client.post("/api/ask", json={"question": BALANCE})
     assert question.status_code == 429 and int(question.headers["Retry-After"]) >= 1

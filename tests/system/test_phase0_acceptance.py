@@ -1,7 +1,7 @@
-"""What Phase 0 must do, written before it is built (docs/implementation/phases/phase-0.md).
+"""What Phase 0 must do (docs/implementation/phases/phase-0.md).
 
-Each pending test is a strict expected failure. When its task works, the test passes, the suite
-turns red, and the marker is removed. Model replies are hand-written until task 0.7 records them.
+These were written before the code, as strict expected failures. Model replies here are
+hand-written, to force exact situations. Recorded live replies are in tests/evals.
 """
 import hashlib
 import os
@@ -17,15 +17,8 @@ from tests.groq_stub import stub_groq
 pytestmark = pytest.mark.anyio
 
 
-def pending(task):
-    return pytest.mark.xfail(strict=True, reason=f"Phase 0 task {task} is not built")
-
-
 @pytest.fixture
 def groq(client, monkeypatch):
-    """Both workflows use the model, as after offline mode is retired."""
-    monkeypatch.setenv("QWIKLOG_CAPTURE_MODE", "groq")
-    monkeypatch.setenv("QWIKLOG_QUERY_MODE", "groq")
     return lambda reply: stub_groq(monkeypatch, reply)
 
 
@@ -253,9 +246,18 @@ async def test_abhi_missed_by_the_model_does_not_ask_for_a_period(client, groq):
 
 # 0.10 No offline mode
 
-@pending("0.10")
-async def test_without_a_key_nothing_substitutes_for_the_model(client, monkeypatch):
-    for name in ("QWIKLOG_CAPTURE_MODE", "QWIKLOG_QUERY_MODE"):
-        monkeypatch.delenv(name, raising=False)
-    assert (await client.post("/api/drafts", json={"text": NOOR})).status_code == 503
-    assert (await client.post("/api/ask", json={"question": "doodh kitna bacha hai?"})).status_code == 503
+async def test_without_a_key_nothing_substitutes_for_the_model(client):
+    before = (await client.get("/api/summary")).json()
+    for url, body in (("/api/drafts", {"text": NOOR}), ("/api/ask", {"question": "doodh kitna bacha hai?"})):
+        response = await client.post(url, json=body)
+        assert response.status_code == 503 and "not set up" in response.json()["detail"]
+        assert "manual" not in response.json()["detail"]
+    assert (await client.get("/api/summary")).json() == before
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_a_key_the_provider_refuses_fails_clearly(client, groq, monkeypatch, status):
+    stub_groq(monkeypatch, {}, status=status)
+    for url, body in (("/api/drafts", {"text": NOOR}), ("/api/ask", {"question": "doodh kitna bacha hai?"})):
+        response = await client.post(url, json=body)
+        assert response.status_code == 503 and "refused the model key" in response.json()["detail"]

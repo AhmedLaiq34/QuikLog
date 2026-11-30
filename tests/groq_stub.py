@@ -1,5 +1,6 @@
 """A stand-in for Groq's chat endpoint, shared by the pytest and browser suites."""
 import json
+from pathlib import Path
 
 import httpx
 
@@ -15,8 +16,16 @@ def chat_response(reply, *, status=200, tokens=680):
     })
 
 
-def stub_groq(monkeypatch, reply, *, status=200, expected_text=None):
-    """Answer every model call with one recorded reply. Returns the request bodies."""
+def recorded_replies():
+    """Shop sentences and the model reply recorded or written for each (tests/replies.json)."""
+    return json.loads(Path(__file__).with_name("replies.json").read_text(encoding="utf-8"))
+
+
+def stub_groq(monkeypatch, reply=None, *, status=200, expected_text=None):
+    """Answer model calls. `reply` is one reply, or a function of the words; the default is the
+    recorded reply for the words, and a sentence with none fails. Returns the request bodies."""
+    if reply is None:
+        reply = recorded_replies().__getitem__
     from qwiklog.ai import gateway
 
     calls = []
@@ -28,7 +37,8 @@ def stub_groq(monkeypatch, reply, *, status=200, expected_text=None):
         calls.append(kwargs["json"])
         if expected_text is not None:
             assert kwargs["json"]["messages"][-1] == {"role": "user", "content": expected_text}
-        return chat_response(reply, status=status)
+        answer = reply(kwargs["json"]["messages"][-1]["content"]) if callable(reply) else reply
+        return chat_response(answer, status=status)
 
     monkeypatch.setattr(gateway.httpx, "post", post)
     return calls
