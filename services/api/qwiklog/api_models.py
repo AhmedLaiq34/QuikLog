@@ -75,7 +75,6 @@ class SettlementEdit(SettlementInput):
 
 class QuestionInput(Body):
     question: str = Field(min_length=1, max_length=2000)
-    arm: Literal["plain", "value", "graph"] | None = None
     selection: RecordID | None = None
     continuation: str | None = Field(default=None, min_length=1, max_length=32768)
 
@@ -89,8 +88,6 @@ class QuestionInput(Body):
             raise ValueError("Send a reply with its continuation.")
         if self.continuation and not (self.selection or self.reply):
             raise ValueError("Choose one of the offered items.")
-        if self.arm and (self.selection or self.continuation):
-            raise ValueError("Follow-up choices belong to the interactive question workflow.")
         return self
 
 

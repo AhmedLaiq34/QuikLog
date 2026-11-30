@@ -88,7 +88,6 @@ async def test_missing_unit_keeps_the_quantity(client, groq):
 
 # 0.5 Product Ask is separate from the experiment
 
-@pending("0.5")
 async def test_ask_does_not_run_the_experiment(client, groq):
     response = await client.post("/api/ask", json={"question": "doodh kitna bacha hai?", "arm": "graph"})
     assert response.status_code == 422

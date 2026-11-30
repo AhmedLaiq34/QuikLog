@@ -11,8 +11,8 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import capture, continuation, gateway, ledger, research
-from .research import product
+from . import capture, continuation, gateway, ledger
+from .ask import questions
 from .api_models import (
     ConfirmInput, DraftInput, EditInput, PartyInput, PartyStatement, ProductInput,
     QuestionInput, SettlementEdit, SettlementInput, SettlementPreview,
@@ -20,6 +20,7 @@ from .api_models import (
 from .errors import Problem
 from .platform import catalog as catalogue
 from .platform.db import session
+from .reporting import run_prepared
 
 app = FastAPI(title="Qwiklog", version="0.1.0")
 MAX_AUDIO = 10 * 1024 * 1024
@@ -198,9 +199,6 @@ def ask(body: QuestionInput, token: Token):
     as_of = datetime.now(SHOP_ZONE).date()
     with session(token, readonly=True) as (conn, shop, actor):
         inventory = catalogue.catalog(conn, shop)
-        if body.arm:
-            with operation("research", shop, actor):
-                return research.ask(conn, shop, body.question, inventory, as_of, arm=body.arm)
 
     mode = os.getenv("QWIKLOG_QUERY_MODE", "offline")
     if mode == "model":
@@ -210,13 +208,13 @@ def ask(body: QuestionInput, token: Token):
         if body.continuation:
             state = continuation.read(body.continuation, shop, actor, body.question, as_of, mode, selected)
             if body.reply:
-                prepared = product.reply_product(body.question, inventory, as_of, state, body.reply, mode=mode)
+                prepared = questions.reply_product(body.question, inventory, as_of, state, body.reply, mode=mode)
             else:
-                prepared = product.resume_product(body.question, inventory, as_of, state, selected, mode=mode)
+                prepared = questions.resume_product(body.question, inventory, as_of, state, selected, mode=mode)
         else:
-            prepared = product.prepare_product(body.question, inventory, as_of, mode=mode, selection=selected)
+            prepared = questions.prepare_product(body.question, inventory, as_of, mode=mode, selection=selected)
         with session(token, readonly=True) as (conn, shop, actor):
-            answer = research.run_prepared(conn, shop, prepared)
+            answer = run_prepared(conn, shop, prepared)
         answer.pop("trace", None)
         choices = prepared.get("choices", [])
         if choices or prepared.get("followup_prompt"):

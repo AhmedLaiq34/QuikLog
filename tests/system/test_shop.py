@@ -1,7 +1,13 @@
 """Exercise the public HTTP contract against a fresh PostgreSQL shop."""
+from datetime import datetime
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
+
+from qwiklog import research
+from qwiklog.platform.catalog import catalog
+from qwiklog.platform.db import session
 
 pytestmark = pytest.mark.anyio
 
@@ -43,10 +49,16 @@ async def test_review_post_retry_and_trace(client):
     assert (summary["cash_paisa"], summary["net_sales_paisa"], summary["cogs_paisa"],
             summary["receivable_paisa"], summary["inventory_paisa"]) == (0, 30000, 20000, 30000, 80000)
     assert next(p["quantity"] for p in summary["stock"] if "Milk" in p["name"]) == "8"
-    for arm in ("plain", "value", "graph"):
-        answer = ok(await client.post("/api/ask", json={"question": "aaj Aslam ka kitna udhaar baqi hai?", "arm": arm}))
-        assert answer["status"] == "answered" and answer["value"] == 30000
-        assert answer["evidence"] == [posted["event_id"]]
+    question = "aaj Aslam ka kitna udhaar baqi hai?"
+    answer = ok(await client.post("/api/ask", json={"question": question}))
+    assert (answer["status"], answer["value"], answer["evidence"]) == ("answered", 30000, [posted["event_id"]])
+    # The experiment runs outside the API, here against the same posted books.
+    token = client.headers["Authorization"].removeprefix("Bearer ")
+    with session(token, readonly=True) as (conn, shop, _):
+        for arm in ("plain", "value", "graph"):
+            result = research.ask(conn, shop, question, catalog(conn, shop), datetime.now(ZoneInfo("Asia/Karachi")).date(),
+                                  arm=arm)
+            assert (result["status"], result["value"], result["evidence"]) == ("answered", 30000, [posted["event_id"]])
     assert ok(await client.get("/api/events/"+posted["event_id"]))["lines"][0]["net_paisa"] == 30000
 
 

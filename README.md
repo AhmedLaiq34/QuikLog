@@ -73,7 +73,7 @@ Every model call uses the local gateway. Set `QWIKLOG_GROQ_RPM`, `QWIKLOG_GROQ_R
 
 Migration 005 gives each shop actor an owner or viewer role. Run `make -C ops init-db` then restart the API after upgrading. Existing actors retain owner rights. A viewer may inspect the shop’s books and ask questions. Drafting, adding catalogue records, and confirming payments or invoices require owner permission. Administrators manage these roles in `shop_actors`.
 
-Submitting only `question` selects the interactive workflow. An explicit `arm` selects the research experiment. See the [research guide](research/README.md) and the [illustrated design and implementation guide](docs/guides/groq-workflows.pdf).
+`/api/ask` serves only the shop's own questions. The research experiment runs from the command line, never through the API. See the [research guide](research/README.md) and the [illustrated design and implementation guide](docs/guides/groq-workflows.pdf).
 
 ## Verification and research
 
@@ -106,7 +106,7 @@ The pilot scores 12 development families in four language forms across three ret
 | [ops](ops) | Local development commands and Docker Compose configuration |
 | [services/api](services/api) | Python project manifest, dependency lockfile and API package |
 | [apps/web](apps/web) | Dashboard, entry review, audio capture, receipt inspection and questions |
-| [services/api/qwiklog](services/api/qwiklog) | FastAPI routes and the platform, capture, ledger and research packages |
+| [services/api/qwiklog](services/api/qwiklog) | FastAPI routes and the platform, capture, ledger, ask, reporting and research packages. `research` is the frozen experiment and shares no code with the product |
 | [db/migrations](db/migrations) | Ordered database schema, tenant policies, ledger constraints and reporting views |
 | [research](research) | Frozen development questions, synthetic fixtures, reference results and pilot runner |
 | [tests](tests) | Module tests and the public HTTP purchase-to-evidence workflow |

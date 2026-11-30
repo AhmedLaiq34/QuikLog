@@ -7,10 +7,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from qwiklog.errors import Problem
-from . import _business_date, _rule_candidate
-from .intent import DAY, UNIT_WORDS, _calendar, _canon, _rank, _tokens, analyze
-from .registry import METRICS
-from .sql import validate
+from qwiklog.reporting.answer import _business_date, _rule_candidate
+from qwiklog.reporting.language import DAY, UNIT_WORDS, _calendar, _canon, _rank, _tokens
+from qwiklog.reporting.registry import METRICS
+from qwiklog.reporting.sql import validate
+# The offline rule interpreter is still the experiment's. Both uses end with task 0.10.
+from qwiklog.research.intent import analyze
 
 
 class QuestionPlan(BaseModel):
