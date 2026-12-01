@@ -65,9 +65,9 @@ def test_a_saved_case_is_scored_without_a_database_or_model():
     read = {"kind": {"value": "sale"}, "discount_paisa": None, "paid_paisa": {"value": 200},
             "lines": [{"quantity": {"value": "2"}, "unit_price_paisa": {"value": 50000}},
                       {"quantity": {"value": "do"}, "unit_price_paisa": None}]}
-    review = {"kind": "unclear", "paid_paisa": 200000, "discount_paisa": None,
-              "lines": [{"n": 1, "quantity": "3", "unit_price_paisa": None},
-                        {"n": 2, "quantity": None, "unit_price_paisa": 700}]}
+    review = {"kind": "unclear", "paid_rupees": "2000", "discount_rupees": None,
+              "lines": [{"n": 1, "quantity": "3", "unit_price_rupees": None},
+                        {"n": 2, "quantity": None, "unit_price_rupees": "7"}]}
     step = {"model": "m", "latency_ms": 10, "tokens": 100}
     item = {"id": "x", "payload": payload, "records": names, "tokens": 200,
             "steps": [{**step, "node": "read", "raw_output": json.dumps(read)},

@@ -237,12 +237,12 @@ def test_the_output_cap_covers_the_measured_replies_with_room_to_spare():
 @pytest.mark.parametrize(("model", "role", "words", "cap"), [
     ("qwen/qwen3.8-27b", "question", "x" * 50, 120),
     ("qwen/qwen3.8-27b", "entry", "do chai aur doodh", 250 + 17 + 80),
-    ("qwen/qwen3.8-27b", "review", "do chai aur doodh", 200 + 17 + 40),
+    ("qwen/qwen3.8-27b", "review", "do chai aur doodh", 190),
     ("qwen/qwen3.8-27b", "entry", "x" * 4000, 1000),
-    ("qwen/qwen3.8-27b", "review", "x" * 4000, 600),
+    ("qwen/qwen3.8-27b", "review", "x" * 4000, 190),
     ("openai/gpt-oss-20b", "question", "x" * 50, 400),
     ("openai/gpt-oss-120b", "entry", "doodh", 605),
-    ("openai/gpt-oss-120b", "review", "doodh", 555),
+    ("openai/gpt-oss-120b", "review", "doodh", 540),
     ("openai/gpt-oss-120b", "entry", "x" * 4000, 1000),
 ])
 def test_each_model_gets_its_own_reply_limit(model, role, words, cap):
@@ -252,7 +252,7 @@ def test_each_model_gets_its_own_reply_limit(model, role, words, cap):
 @pytest.mark.parametrize(("model", "role", "sent_cap"), [
     ("qwen/qwen3.8-27b", "numbers", 70), ("openai/gpt-oss-20b", "numbers", 420),
     ("qwen/qwen3.8-27b", "entry", 268), ("openai/gpt-oss-20b", "entry", 618),
-    ("openai/gpt-oss-20b", "review", 568),
+    ("openai/gpt-oss-20b", "review", 540),
 ])
 def test_the_limit_sent_to_groq_suits_the_model(store, monkeypatch, model, role, sent_cap):
     monkeypatch.setenv("QWIKLOG_GROQ_MODEL", model)

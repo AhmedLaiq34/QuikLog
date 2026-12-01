@@ -124,6 +124,8 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 | No unit said: quantity and price are read in the product's base unit | `capture/guard.py` | Keep: the unit is shown on the card |
 | With a quantity of exactly 1, a stated amount is accepted as the unit price without "each" or "fi" | `capture/guard.py` | Keep: for one unit the total and the price are the same |
 | A quote the model shortened with "..." counts as the words if its parts appear in order | `capture/guard.py` | Keep: the field is shown for review. Added in 0.9 |
+| An amount said in words may be offered on the check step's say-so: if it says an amount was spoken, or that it is per unit when the quote does not say, the value is offered for a tap | `capture/guard.py` | Keep: nothing is filled. Added 1 Dec 2026 after the first live run |
+| An entry of more than 4 items is refused with "split it" on the default model | `capture/graph.py` | Keep until the account's output limit changes: it is a limit, not a substitute path. Added 1 Dec 2026 |
 | No stated discount means zero. Not when the review heard a discount, or the words mention one: then it is blank | `capture/guard.py` | Keep: shown before approval |
 | An unreadable `Retry-After` from Groq means waiting 60 seconds | `gateway.py` | Keep |
 | If browser storage is blocked, the sign-in is silently not remembered after a reload | `apps/web/app/page.tsx` | Keep until 2.1 replaces sign-in |

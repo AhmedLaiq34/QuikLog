@@ -154,6 +154,7 @@ def draft(text: str, catalog: dict, reading, shortlists: dict, readings: dict, c
     offered = []  # spoken phrases the number reader read: filled or offered
     seen = set()  # (field, line, paisa) the draft already holds or offers
     disputed = False  # the review differs from the draft, or heard an amount it lacks
+    kind_disputed = False  # the review read the other kind of entry
     unpriced = set()  # lines whose price the review heard and the draft lacks
 
     def phrase(observed: str | None, where: str) -> str | None:
@@ -197,11 +198,12 @@ def draft(text: str, catalog: dict, reading, shortlists: dict, readings: dict, c
         quote = f" (“{words}”)" if words else ""
         issues.append(f"{where}: the check heard {_pkr(paisa)}{quote}, which the draft does not use. "
                       "Check your words.")
-        if field == "price":
+        if field in ("price", "other"):
             unpriced.update(range(len(reading.lines)) if index is None else [index])
 
     kind = phrase(reading.kind and reading.kind.source, "Transaction type") and reading.kind.value
     if check.kind != "unclear" and check.kind != kind:
+        disputed = kind_disputed = True
         held = f"the draft says {kind}, but " if kind else ""
         issues.append(f"Transaction type: {held}the check read this as a {check.kind}. Check it.")
     role = ROLES.get(kind)
@@ -274,22 +276,24 @@ def draft(text: str, catalog: dict, reading, shortlists: dict, readings: dict, c
         note = "may be the total for this line, not the price of one unit."
         if fact is not None and phrase(fact.source, f"Line {n} price"):
             basis = single or bool(PRICE_BASIS.search(normalize(fact.source)))
+            # Said in words by either model's judgement: offered, never filled.
+            in_words = spelled(fact) or said.price_in_words
             if total:
                 role_note, disputed = f"“{fact.source}” {note}"[:300], True
                 issues.append(f"Line {n} price: “{fact.source}” may be the total for this line. "
                               "Enter the price of one unit.")
-            elif spelled(fact) and basis:
+            elif in_words and (basis or said.basis == "each"):
                 reread = numbers.paisa(readings.get(("price", index)))
                 spoken_price = _spoken(fact.source, reread, heard, reason)
                 seen.update(("price", index, amount) for amount in (reread, heard))
                 if reread:
                     offered.append(fact.source)
             else:
-                if not spelled(fact):
+                if not in_words:
                     # For a single unit the stated amount is the unit price either way.
                     counted = Decimal(count) if count and Decimal(count) in figures(line.quantity.source) else None
                     price = number(fact, fact.value, f"Line {n} price", 100, _paisa_in_range, counted)
-                if not basis and (price is not None or spelled(fact)):
+                if not basis and (price is not None or in_words):
                     price = None
                     issues.append(f"Line {n} price: was “{fact.source}” the price of one unit or the whole bill? "
                                   "Enter the confirmed unit price.")
@@ -337,7 +341,7 @@ def draft(text: str, catalog: dict, reading, shortlists: dict, readings: dict, c
             discount = None
             missed("discount", None, heard)
     elif phrase(fact.source, "Discount"):
-        if fact.value != 0 and spelled(fact):
+        if fact.value != 0 and (spelled(fact) or check.discount_in_words):
             reread = numbers.paisa(readings.get(("discount", None)))
             spoken_discount = _spoken(fact.source, reread, heard)
             seen.update(("discount", None, amount) for amount in (reread, heard))
@@ -370,7 +374,7 @@ def draft(text: str, catalog: dict, reading, shortlists: dict, readings: dict, c
         elif heard:
             missed("paid", None, heard)
     elif phrase(fact.source, "Cash paid"):
-        if spelled(fact):
+        if spelled(fact) or check.paid_in_words:
             reread = numbers.paisa(readings.get(("paid", None)))
             if reread:
                 spoken_paid = _spoken(fact.source, reread, heard)
@@ -409,7 +413,7 @@ def draft(text: str, catalog: dict, reading, shortlists: dict, readings: dict, c
     spare_figure = unused_figures(text, used, [*accounted, *offered])
     # A sale with no stated price takes the catalogue price, and says so on the card.
     for index, product in priceable:
-        if kind == "sale" and index not in unpriced and not spare_figure:
+        if kind == "sale" and not kind_disputed and index not in unpriced and not spare_figure:
             lines[index].update(unit_price_paisa=product["sale_price_paisa"], price_source="catalogue")
 
     filled = {}

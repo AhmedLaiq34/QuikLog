@@ -376,7 +376,8 @@ def test_what_the_review_says_is_ignored_unless_it_is_in_the_words_and_new(monke
 
 
 def test_an_item_the_draft_does_not_have_is_flagged_and_a_missing_one_is_an_error(monkeypatch):
-    extra = {"n": 2, "product": "none", "quantity": None, "unit_price_paisa": None, "basis": "unclear", "reason": ""}
+    extra = {"n": 2, "product": "none", "quantity": None, "unit_price_rupees": None, "price_in_words": False,
+             "basis": "unclear", "reason": ""}
     draft = run(monkeypatch, PLAIN, plain(), CATALOG,
                 review=lambda sent: {**reviewing()(sent), "lines": [reviewing()(sent)["lines"][0], extra]})
     assert specific(draft)[0].startswith("The check heard an item the draft does not have")

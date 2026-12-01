@@ -232,9 +232,10 @@ def agree(sent):
         return labels[0] if len(labels) == 1 else "ask" if labels else "none"
 
     return {"kind": sent["draft"]["kind"] or "unclear", "party": pick(records["party"]),
-            "lines": [{"n": line["n"], "product": pick(line["labels"]), "quantity": None, "unit_price_paisa": None,
-                       "basis": "unclear", "reason": ""} for line in records["lines"]],
-            "paid_paisa": None, "discount_paisa": None, "missed": []}
+            "lines": [{"n": line["n"], "product": pick(line["labels"]), "quantity": None, "unit_price_rupees": None,
+                       "price_in_words": False, "basis": "unclear", "reason": ""} for line in records["lines"]],
+            "paid_rupees": None, "paid_in_words": False, "discount_rupees": None, "discount_in_words": False,
+            "missed": []}
 
 
 def with_graph_fields(reply):
@@ -469,14 +470,20 @@ def _step_values(reply, *, review=False):
     def quantity(fact):
         return _decimal(quantity_from(str(value(fact)))) if value(fact) is not None else None
 
+    # The read step states money in paisa, the review in rupees.
+    def money(record, name):
+        if review:
+            return _decimal(str(record.get(name + "_rupees")).replace(",", "")
+                            if record.get(name + "_rupees") is not None else None)
+        return _decimal(value(record.get(name + "_paisa")), 100)
+
     kind = value(reply.get("kind"))
     found = {"kind": None if kind == "unclear" else kind,
-             "paid": _decimal(value(reply.get("paid_paisa")), 100),
-             "discount": _decimal(value(reply.get("discount_paisa")), 100)}
+             "paid": money(reply, "paid"), "discount": money(reply, "discount")}
     for position, line in enumerate(reply.get("lines") or [], 1):
         n = line.get("n", position) if review else position
         found[f"line {n} quantity"] = quantity(line.get("quantity"))
-        found[f"line {n} price"] = _decimal(value(line.get("unit_price_paisa")), 100)
+        found[f"line {n} price"] = money(line, "unit_price")
     return found
 
 

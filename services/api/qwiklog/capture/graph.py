@@ -20,6 +20,11 @@ from qwiklog.errors import Problem
 from . import guard, numbers, provider, review
 
 
+# shortcut: Qwen may write 1,000 tokens a minute, which fits about 4 items through the three calls
+# (read about 80 a item, review 50; measured 1 December 2026). Raise this with the account's limits.
+MAX_ITEMS = 4
+
+
 class _State(TypedDict, total=False):
     text: str
     catalog: dict
@@ -58,6 +63,9 @@ def _read(state: _State):
     with _step(state["steps"], "read", state["text"], share=True) as step:
         reading = provider.read(state["text"])
         step["parsed"] = reading.model_dump()
+    if len(reading.lines) > MAX_ITEMS and gateway.model_name() == gateway.DEFAULT_MODEL:
+        # The review could never fit in this minute, so "retry" would fail every time.
+        raise Problem(422, f"This is too long to check in one go. Split it into entries of up to {MAX_ITEMS} items.")
     return {"reading": reading}
 
 
@@ -103,7 +111,7 @@ def _review(state: _State):
     sent = review.message(text, reading, [(phrase, readings.get(key)) for key, phrase in
                                           guard.to_read(text, reading)], shortlists)
     with _step(state["steps"], "review", sent) as step:
-        checked = review.check(sent, text)
+        checked = review.check(sent, text, len(reading.lines))
         step["parsed"] = checked.model_dump()
     return {"shortlists": shortlists, "checked": checked}
 

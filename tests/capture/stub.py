@@ -24,11 +24,25 @@ def reading(lines, *, kind=("sale", "becha"), party=None, party_terms=(), paid=N
 
 def reviewing(lines=(), **changes):
     """A review that agrees except where told: `lines` is {line number: fields}, other fields as given."""
+    def rupees(fields):
+        """Tests state amounts in paisa; the review replies in rupee digits."""
+        out = dict(fields)
+        for name in ("unit_price", "paid", "discount"):
+            if name + "_paisa" in out:
+                value = out.pop(name + "_paisa")
+                out[name + "_rupees"] = None if value is None else f"{value / 100:g}"
+        if "paisa" in out:
+            out["rupees"] = f"{out.pop('paisa') / 100:g}"
+        return out
+
     def review(sent):
         reply = agree(sent)
         for n, fields in dict(lines).items():
-            reply["lines"][n - 1].update(fields)
-        return {**reply, **changes}
+            reply["lines"][n - 1].update(rupees(fields))
+        extra = rupees(changes)
+        if "missed" in extra:
+            extra["missed"] = [rupees(item) for item in extra["missed"]]
+        return {**reply, **extra}
 
     return review
 

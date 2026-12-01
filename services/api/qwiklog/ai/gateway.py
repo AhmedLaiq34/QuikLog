@@ -395,21 +395,21 @@ def completion(role, instruction, text, response_format, output_tokens):
             db.commit()
 
 
-def output_cap(role: str, text: str, model: str) -> int:
+def output_cap(role: str, text: str, model: str, lines: int = 1) -> int:
     """The most a reply may write, for the shopkeeper's words `text`. Kept close to need, because the
-    cap counts against the output limit when a request starts. Measured on Qwen before the entry reply
-    carried search words: a one-line entry wrote 56 to 130 tokens, each further item about 40, and a
-    question under 40 (ADR 001). The entry and review figures above those are estimates, not yet
-    measured, and so is the gpt-oss room. The number reader sizes its own."""
+    cap counts against the output limit when a request starts. Measured on Qwen on 1 December 2026: an
+    entry reading wrote 127 to 247 tokens for one or two items, and a question under 40. The gpt-oss
+    room is not measured against these caps. The number reader sizes its own."""
     room = _reasoning_room(role, model)
     if role == "question":
         return 120 + room
+    if role == "review":
+        # Labels and numbers per item, whatever the words' length (measured: 94 for one item, 145 for
+        # two). It shares a minute's output limit with the reading before it.
+        return min(1000, 120 + 70 * max(1, lines) + room)
     items = len(re.findall(r"\baur\b|\band\b|اور|[,،]", text, re.IGNORECASE))
     # The entry reply lists search words for each name, so it and each of its items need more.
-    # The review answers in labels and numbers, never the words back. It shares a minute's output
-    # limit with the reading before it, so a long entry must not make it ask for the whole limit.
-    base, item, ceiling = (200, 40, 600 + room) if role == "review" else (250, 80, 1000)
-    return min(ceiling, base + room + len(text) + item * items)
+    return min(1000, 250 + room + len(text) + 80 * items)
 
 
 def structured(role: str, instruction: str, text: str, schema: dict) -> dict:
