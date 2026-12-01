@@ -242,7 +242,7 @@ One pull request each, merged only with CI green.
 
 | Step | What | Model calls (second account) | Exit check |
 | --- | --- | --- | --- |
-| **G0** | ADR 004, part 1: this graph, tools without MCP, merged review, cost, risks | None | Written (approved with this plan) |
+| **G0** | ADR 004, part 1: this graph, tools without MCP, merged review, cost, risks | None | Written (approved with this plan); results added 2 Dec 2026 |
 | **G1** | Add `langgraph` (1.2.25, MIT). Today's pipeline moves into one graph node, with no behaviour change | None | All tests pass; saved replies score the same; a test shows the gateway still sees the shop inside graph nodes, otherwise calls are refused |
 | **G2** | Migration 007 and step recording | None | A test reconstructs every step of an entry from PostgreSQL; another shop cannot read it |
 | **G3** | Migration 008, `search_products` and `search_parties` | None | Tests on `evals/catalog/dev-1.json`: "dudh" finds milk through its alias "doodh"; "laal chai" returns both teas; "aslam" returns both Aslams; another shop's records never appear |
