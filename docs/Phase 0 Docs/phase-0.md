@@ -2,6 +2,8 @@
 
 Working plan and log for Phase 0 of `QWIKLOG_BUILD_PLAN.md` (section 7). Status: **complete, 1 December 2026.** All ten tasks are merged to `main` through pull requests 1 to 11 with green CI, and every exit check in section 6 was run. What is left for people to do is in section 10. Choices made without the owner are in [phase-0-decisions.md](phase-0-decisions.md).
 
+**After close:** one further change was merged, for amounts said in words (pull request 15). See [Phase_0_Pipeline_Issues.md](Phase_0_Pipeline_Issues.md). To pick up the work, start with [Phase_0_Handoff.md](Phase_0_Handoff.md).
+
 Sections 1 to 4 describe the starting point and the plan as agreed; sections 5a, 6, 9 and 10 describe the result.
 
 ## 1. Baseline (30 November 2026, commit `0e1a4c3`)
@@ -175,13 +177,14 @@ Each task lists what changes, how it is tested and its exit check. "Recorded rep
 
 ## 5a. Test suite
 
-358 backend tests, 3 web tests, 17 browser tests and the research pilot. None calls Groq.
+At close: 358 backend tests, 3 web tests, 17 browser tests and the research pilot. After pull request 15: 387, 3 and 18. None calls Groq.
 
 | Layer | Where | What it proves | Model |
 | --- | --- | --- | --- |
 | Module and database tests | `tests/capture`, `tests/ledger`, `tests/platform`, `tests/ask`, `tests/research` | Rules, constraints, tenant isolation, gateway quotas | Stubbed |
 | HTTP workflow tests | `tests/system` | Shop workflows through the public API on real PostgreSQL, the audit store | Stubbed |
 | Phase 0 acceptance | `tests/system/test_phase0_acceptance.py` | The tasks' required behaviour, written before the code | Hand-written replies |
+| Amounts said in words (after close) | `tests/capture/test_numbers.py`, `tests/system/test_number_reader.py` | Spoken amounts are offered, never filled or posted unconfirmed | Stubbed |
 | Review findings | `tests/capture/test_review_findings.py`, `tests/ledger/test_filled_values.py` | The ten defects found at review stay fixed | Hand-written replies |
 | Recorded live replies | `tests/evals`, `evals/replies` | The code does not score worse on what the model really replied | Saved replies |
 | Suite safety | `tests/conftest.py`, `tests/platform/test_suite_safety.py` | No test can reach Groq or use `.env` model settings | None |
@@ -217,7 +220,7 @@ CI blocks on any `pip-audit` finding and on `npm audit` findings of high severit
 | Lower reservations let Groq refuse a call the gateway allowed | An occasional "quota busy" error | The gateway already records the real token count and honours Groq's reset headers |
 | 0.5 changes pilot output by accident | Research results silently change | Byte-identical check against the saved SHA-256 in CI |
 | Dependency scans fail on day one | CI red before any real change | Record existing findings once. Block only new high-severity findings |
-| Private repository minutes run out | CI stops | Browser tests run only when the web or API changes |
+| Private repository minutes run out | CI stops | Browser tests run only when the web or API changes. *Not built: every run does everything. About 92 of 2,000 minutes used by 1 December* |
 | Many pull requests touch `main.py` | Merge conflicts | 0.5 merges first. Small pull requests, rebased before merging |
 
 ## 8. Owner decisions (30 November 2026)
@@ -247,6 +250,8 @@ CI blocks on any `pip-audit` finding and on `npm audit` findings of high severit
 | 1 Dec 2026 | Close | Owner | Exit checks ticked here and in the plan. Section 19 updated | `main` CI green. 22 CI runs, all passed, about 68 of the free plan's 2,000 monthly minutes. All commits single-author |
 | 1 Dec 2026 | Handover | Owner | Phase 0 documents moved to `docs/Phase 0 Docs/` and links updated. Wrote [Phase_0_Completion_Report.md](Phase_0_Completion_Report.md). Added one missed entry to the fallback register (currency word as a money question's unit) | 358 backend, 3 web and 17 browser tests, lint, types, build and pilot passed. Saved replies re-scored |
 | 1 Dec 2026 | After close | Owner | Spoken amounts were shown wrong with no warning ("pachpan" as 50). Branch `phase-0/15-number-reader`: amounts without digits are offered by a second model call and never filled. [Results](../research/number-words-experiment.md) | 387 backend, 3 web and 18 browser tests; build and types pass; pilot records unchanged apart from timings; 11 live sentences. History: [Phase_0_Pipeline_Issues.md](Phase_0_Pipeline_Issues.md) |
+| 1 Dec 2026 | After close | Owner | Merged through pull request 15 (`835cdb4`). Number reader re-tested on its final instructions before merge | CI green on the pull request and on `main`. 106 of 108 phrases |
+| 1 Dec 2026 | Handover | Owner | Phase 0 documents brought up to `835cdb4`. Wrote [Phase_0_Handoff.md](Phase_0_Handoff.md). Documentation only | 387 backend tests and lint passed. Saved replies re-scored |
 
 ## 10. Left for the team
 
@@ -258,3 +263,7 @@ CI blocks on any `pip-audit` finding and on `npm audit` findings of high severit
 | Regenerate `QWIKLOG_BUILD_PLAN.pdf` and `docs/guides/groq-workflows.pdf` | They predate Phase 0. The guide still describes offline behaviour |
 | Teammates remove `QWIKLOG_CAPTURE_MODE` and `QWIKLOG_QUERY_MODE` from their `.env` | No longer read. Done in the owner's |
 | Assign streams A, B and C | Owner's decision, after Phase 0 |
+| Examine decisions 1 to 53 | Taken without the owner |
+| Test the number reader on other sentence shapes (two items, payments, other word orders) | Only one shape was tried live |
+| Decide how quantities said in words, "5 sau", and a completely dropped price are handled | Not covered by pull request 15 |
+| Write ADR 004 before further Phase 3 work | The number reader was built without it |

@@ -1,18 +1,21 @@
 # Phase 0 completion report: Foundations and safety net
 
 **For:** the project lead orchestrator agent.
-**Status:** Phase 0 is complete, 1 December 2026. All ten tasks are merged and every exit check was run.
-**Code described:** `main` at `312c551`. Baseline before Phase 0: `0e1a4c3`.
-**Checked again for this report (1 December):** backend tests, web tests, production build, type check, lint, browser tests, research pilot, and re-scoring of saved model replies (sections 11 and 12). No model was called. The dependency scans were not re-run locally; they passed in CI.
-**Added after `312c551`, documentation only:** this report, the move of the Phase 0 documents into `docs/Phase 0 Docs/` with its link updates (including one test docstring), one new row in the fallback register, and small corrections to the decisions list and phase log. No product code changed.
+**Status:** Phase 0 is complete, 1 December 2026. All ten tasks are merged and every exit check was run. One change was made after it closed (pull request 15, section 7a).
+**Code described:** `main` at `835cdb4`. Phase 0 closed at `312c551`; baseline before Phase 0: `0e1a4c3`. Statements about the phase as closed say so.
+**Last updated:** 1 December 2026, after pull request 15. At `835cdb4`, backend tests, lint and re-scoring of saved replies were re-run for this update; web, browser, build and pilot checks passed in CI.
+
+Start with [Phase_0_Handoff.md](Phase_0_Handoff.md) for what to do next.
 
 Related documents in this folder:
 
 | File | Holds |
 | --- | --- |
 | [phase-0.md](phase-0.md) | The working plan and dated log: baseline, plan-against-code findings, tasks, exit checks |
-| [phase-0-decisions.md](phase-0-decisions.md) | All 41 decisions taken without the owner, with reasons and how to reverse each |
+| [phase-0-decisions.md](phase-0-decisions.md) | 41 decisions taken without the owner during the phase and 12 after it, with reasons |
 | [001-groq-free-tier-measurements.md](001-groq-free-tier-measurements.md) | ADR 001: model choice, account limits, token and latency measurements |
+| [Phase_0_Pipeline_Issues.md](Phase_0_Pipeline_Issues.md) | The spoken-amount defect found after close: issues, options and decisions |
+| [Phase_0_Handoff.md](Phase_0_Handoff.md) | Where to start: current state, what needs a decision, what comes next |
 
 The agenda for the whole project remains `QWIKLOG_BUILD_PLAN.md` at the repository root. Where this report and the plan differ, check the code, then correct whichever is wrong.
 
@@ -28,7 +31,7 @@ Phase 0 made later work safe, traceable and measurable, fixed the defects that l
 | --- | --- | --- |
 | Live model calls | Every call to the chosen model (Qwen) was refused (section 6, task 0.7) | Working; eight entries in one minute accepted |
 | CI | None | One GitHub Actions job on every pull request |
-| Tests | 267 backend, 3 web | 358 backend, 3 web, 17 browser |
+| Tests | 267 backend, 3 web | At close: 358 backend, 3 web, 17 browser. Now: 387, 3, 18 |
 | Offline interpretation | A rule parser could stand in for the model | Removed. Without a usable key, entry and questions fail clearly |
 | One bad phrase in a model reply | The whole entry was rejected | Only that field is blanked and named |
 | Tracing a wrong draft or answer | Not possible | Words, reply, result and evidence stored in PostgreSQL |
@@ -36,7 +39,7 @@ Phase 0 made later work safe, traceable and measurable, fixed the defects that l
 | Lost approval reply | A sale or purchase draft vanished on reload | Recovered and posted once |
 | New shop | Needed the demo seed and a guessable token | `create-shop` makes an empty shop with a random token |
 
-Size of the change: 81 files, 5,077 lines added and 898 removed (including lockfiles). The research pilot output is byte-identical to the baseline.
+Size of the phase at close: 81 files, 5,077 lines added and 898 removed (including lockfiles). Pull request 15 added another 44 files, much of it research notes and saved replies. CI still finds the research pilot unchanged.
 
 ---
 
@@ -48,10 +51,11 @@ Ordered by how much it could hurt if missed.
 2. **Evaluation data is thin.** 52 development sentences, one unreviewed author, prompts tuned against them. No validation or test split exists. No score here is an accuracy figure.
 3. **Groq's terms of use have not been read.** Required before any real shop's data is sent.
 4. **The model is a Groq preview model** (`qwen/qwen3.8-27b`) that may be withdrawn at short notice. There is no automatic switch, by design.
-5. **Throughput is tight.** The account allows 1,000 output tokens a minute on this model: about eight one-line entries a minute for the whole account, fewer if longer.
-6. **The code checks are word lists, with known gaps** (section 15). For example, "ek doodh becha pachpan mein" (55) is not noticed as a spoken figure. If the model also drops that price, the sale gets the catalogue price, marked as such on the card. **Update, 1 December, after this report:** the usual outcome was worse, a wrong spoken price with no mark. It has since been changed: see [Phase_0_Pipeline_Issues.md](Phase_0_Pipeline_Issues.md).
+5. **Throughput is tight.** About eight one-line entries a minute for the whole account when amounts are in digits. An amount said in words takes a second call: about 2,640 tokens against 810, so 2 to 3 such entries a minute and about 75 a day.
+6. **Spoken amounts are fixed only partly** (section 7a). Prices, payments and discounts said in words are now offered for a tap, not filled. **Quantities said in words are still filled unchecked**, and only one sentence shape was tested live.
 7. **Streams A, B and C are not assigned.** The owner built Phase 0 alone and will assign them with the team.
 8. **Two PDFs are stale:** `QWIKLOG_BUILD_PLAN.pdf` and `docs/guides/groq-workflows.pdf`.
+9. **Phase 3 work was started out of order** and without ADR 004, which that phase requires first (section 7a).
 
 ---
 
@@ -66,6 +70,7 @@ These come from the owner, `CLAUDE.md`, and plan section 3.
 | Quota | Ask the owner before a live run that would use a large part of the daily quota |
 | Secrets | The key is in `.env`. Never print `.env` or the key, and never commit it |
 | Fallbacks | None by default. Report every fallback added, kept or found, and record it in plan section 3 |
+| Language | No code interprets the user's language (owner, 1 December). Model steps read words, match records and understand numbers. Code checks shape, quotes, offered IDs and digits, looks up and computes. Older word lists stay until Phase 3 replaces them |
 | Database | Never edit an applied migration. Add a new one |
 | Frontend | Read `apps/web/AGENTS.md` and the relevant Next.js guide before writing frontend code |
 | Git | Commit, push or merge only when the owner asks. One author per commit, never a `Co-authored-by` line, even if a tool suggests one. Check outgoing commits before pushing. The author account is named in plan section 3 |
@@ -74,7 +79,7 @@ These come from the owner, `CLAUDE.md`, and plan section 3.
 | Process | Agree a task list with the owner before coding a phase. A task is done only when its exit check has been run and passed. Log in the phase log and plan section 19 |
 | Style | Explain in plain language with shop examples. Use the ponytail skill; the plan and `CLAUDE.md` win where they conflict, including on testing |
 
-The permission to commit, push and merge that was given covered Phase 0 (and two later documentation changes). Ask again for new work.
+The permission to commit, push and merge covered Phase 0, then pull requests 13, 14 and 15 one at a time. Ask again for new work.
 
 ---
 
@@ -97,6 +102,8 @@ Each step was one pull request, merged by fast-forwarding `main` after CI passed
 | 11 | Code review fixes | #11 | `00febd8` |
 | 12 | Close the phase | #12 | `6aa32a2` |
 | 13 | Record console checks (after close) | #13 | `312c551` |
+| 14 | Completion report, Phase 0 documents grouped | #14 | `9c34a5e` |
+| 15 | Offer amounts said in words instead of filling them in | #15 | `835cdb4` |
 
 The order differs from the task numbers on purpose: the package split went first because it moves files, and calibration went before the live fixes and the per-shop allowance. The reasons are in the phase log, section 4.
 
@@ -256,6 +263,18 @@ A review of `0e1a4c3..a9b8f4b` found 10 defects, 7 able to record or answer some
 
 ---
 
+## 7a. After close: amounts said in words (pull request 15)
+
+**Defect.** "Aslam ko ek doodh pachpan mein becha" put 50 on the card instead of 55, with no warning. The model misreads most Urdu number words above 20, and code checked a number only when its quote held digits.
+
+**Change.** An amount of money quoted without digits is left blank. A second model call, which only reads numbers and has the number words in its instructions, suggests it, and the owner taps to use it. Amounts in digits are handled as before.
+
+**Evidence.** Number reader alone: 106 of 108 phrases. Whole sentences, live: 9 of 9 spoken prices offered correctly, all of one shape and used while fixing, so not an accuracy figure.
+
+**Scope.** This is Phase 3 work (number handling, a multi-step pipeline), built at the owner's request before Phase 1, task 2.3 and ADR 004. The full account is in [Phase_0_Pipeline_Issues.md](Phase_0_Pipeline_Issues.md).
+
+---
+
 ## 8. The system as it now stands
 
 ### 8.1 Package map
@@ -266,6 +285,7 @@ services/api/qwiklog/
   ai/         gateway.py, audio_gateway.py, audit.py
   platform/   db.py (sessions, permissions), catalog.py, manage.py
   capture/    __init__.py (resolution, fills), provider.py (prompt, schema, checks),
+              numbers.py (second call for amounts said in words),
               words.py (what the words state), vocab.py (names and units)
   ask/        questions.py
   reporting/  registry.py, sql.py, language.py, answer.py
@@ -273,7 +293,9 @@ services/api/qwiklog/
   research/   frozen experiment, no product imports
 apps/web/     Next.js 16 dashboard; components/Capture.tsx, ShopTools.tsx; e2e/
 db/migrations/  001 to 006
-evals/        cases, catalogue snapshot, saved replies, run.py
+evals/        cases, catalogue snapshot, saved replies (including number-reader.json), run.py
+research/     repository root: pilot, plus the number-word experiments and their replies
+docs/research/  entry-pipeline report and notes, number-word experiment
 tests/        ask, capture, evals, ledger, platform, research, system, e2e/serve.py
 ```
 
@@ -283,8 +305,9 @@ tests/        ask, capture, evals, ledger, platform, research, system, e2e/serve
 
 1. Authenticate; require `entry.draft`; load the shop's catalogue.
 2. Write the words to `interpretations`.
-3. Gateway reserves quota, then calls Groq with a strict JSON schema (temperature 0, 30-second timeout, no automatic retry).
+3. Gateway reserves quota, then calls Groq with a JSON schema marked strict (temperature 0, 30-second timeout, no automatic retry). On Qwen the mark did not stop broken replies (ADR 001), so every reply is checked.
 4. `provider.py` checks each phrase and number against the words.
+   - Then, only if a price, payment or discount was quoted without digits (or a number word came back as the unit), a second call reads those phrases (`numbers.py`). One call covers all of them. Its answer is a suggestion.
 5. `capture/__init__.py` resolves names to catalogue records and applies the marked fills.
 6. Create the draft; complete the audit row. Nothing is posted.
 7. The owner reviews, saves (`PUT`) and confirms (`POST .../confirm`). PostgreSQL computes the amounts.
@@ -316,9 +339,11 @@ Both: keyed by `(shop_id, id)`, forced row-level security, writer role only (the
 { kind: "sale" | "purchase" | null,
   party_id, discount_paisa, paid_paisa,
   paid_source?: "total",              // cash filled from the invoice total
+  spoken_paid?: Spoken, spoken_discount?: Spoken,
   lines: [ { product_id, quantity, unit_price_paisa,
-             quoted_unit?, price_source?: "catalogue" } ],
+             quoted_unit?, price_source?: "catalogue", spoken_price?: Spoken } ],
   issues: [string] }
+Spoken = { words: string, paisa: int | null }   // shown on the card, never posted
 ```
 
 Money is integer paisa; quantities are decimal strings. `ledger/review.py` rejects unknown fields (`FIELDS`, `LINE_FIELDS`), flags a catalogue price on a purchase, and refuses a stale filled total. The web types are in `apps/web/lib/api.ts`.
@@ -355,6 +380,8 @@ The 7,000 input-per-minute limit is **not** enforced separately. The total-token
 | Reply not valid JSON or schema | 502 |
 | Entry or question call without a shop | 503 |
 
+Call roles: `entry`, `numbers`, `question`, `research`. A `numbers` call counts against the same shop and account limits as an entry. Its input estimate is about 25% low, because Urdu script takes more tokens per byte (ADR 001). If it is refused for quota, the whole entry is refused and retrying reads the entry again.
+
 Selectable models: `qwen/qwen3.8-27b` (default), `openai/gpt-oss-20b`, `openai/gpt-oss-120b`.
 
 ### 8.7 Settings and commands
@@ -381,14 +408,16 @@ Shop examples of what code does after the model replies:
 | Rule | Example and result |
 | --- | --- |
 | Credit | "sab udhaar" allows zero cash. If cash is blank, a warning asks for 0 |
-| Cash must be stated | A total the model worked out is dropped |
+| Cash must be stated | A total the model worked out is dropped. For a phrase without digits ("paisay de diye"), the number reader finding no amount is what drops it |
+| Amount said in words | "pachpan mein": price left blank, "Use PKR 55.00" offered. No reading: "Type the amount" |
+| Number word read as the unit | "doodh painsath mein" came back as unit "painsath": sent to the number reader |
 | Cash words without an amount | "cash mein becha": Python fills the total, marked |
 | Digital payment | "easypaisa se diye": cash left blank with a warning |
-| Catalogue price | "Aslam ko do doodh diye": catalogue price, marked. Not applied to purchases, to a stated price, or when the words hold an unexplained figure |
+| Catalogue price | "Aslam ko do doodh diye": catalogue price, marked. Not applied to purchases, to a stated or spoken price, or when the words hold an unexplained figure |
 | Per-unit basis | "150 rupay kilo" is per unit. "150 ka" for 2 items is asked about |
 | Quantity of 1 | A stated amount is accepted as the unit price |
 | Discount | Not mentioned means zero. Mentioned but unread stays blank |
-| Number words | "do", "دس", "aadha" become digits |
+| Number words as quantities | "do", "دس", "aadha" become digits. Quantities are not sent to the number reader |
 | Unit | None said means base unit. A different unit blanks quantity and price |
 | Period of a question | If the model leaves it out, it is read from "aaj", "abhi", "now", "kal"; if words like "since" or "before" appear, the owner is asked |
 
@@ -396,44 +425,44 @@ Shop examples of what code does after the model replies:
 
 ## 10. Fallback register
 
-Copy of plan section 3 as it stands now.
+Copy of plan section 3 at `835cdb4`. The plan is the master.
 
 **Removed in Phase 0:** the offline rule parser and interpreter and their unset-mode default; manual-entry error wording; `QWIKLOG_QUERY_MODE=model` meaning `groq`; the offline balance rule; the unmarked catalogue price; the guessable seed token; the `gpt-oss-20b` default; model calls without a shop.
 
-| Fallback or silent default | Where | Decision |
+| Fallback | Where | Decision |
 | --- | --- | --- |
-| 16 kHz mono WAV works without FFmpeg, and the error suggests it | `audio_gateway.py` | Remove in Phase 5 |
-| A wrong transcript can be re-recorded, edited or typed | Voice review | Keep |
-| Unpriced sale takes the catalogue price, marked | `capture/__init__.py` | Keep |
-| Cash words with no amount: total filled in, marked | `capture/__init__.py`, `words.py` | Keep |
-| Missing question period taken from the words | `ask/questions.py` | Keep |
-| A unit equal to the product's name is read as no unit | `capture/__init__.py` | Keep |
-| A currency word as the unit of a money question is ignored | `ask/questions.py` | Keep. Registered while writing this report |
-| No unit: quantity and price in the base unit | `capture/__init__.py` | Keep |
-| Quantity 1: amount accepted as unit price | `capture/provider.py` | Keep |
-| A quote shortened with "..." counts if parts appear in order | `capture/provider.py` | Keep |
-| No stated discount means zero | `capture/provider.py` | Keep |
-| Unreadable `Retry-After` means 60 seconds | `gateway.py` | Keep |
-| Blocked browser storage: sign-in silently not remembered | `apps/web/app/page.tsx` | Keep until task 2.1 |
-| Blocked browser storage: unresolved approval not recoverable after reload; the card says so | `Capture.tsx`, `PaymentReview.tsx` | Keep |
-| Study shrinks to 24 question families if time or quota runs short | Research protocol | Keep, declared in advance |
+| A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
+| A wrong transcript can be re-recorded, edited or typed instead | Voice review (Phase 5) | Keep: typing is a normal input and still uses the model |
+| A sale with no stated price takes the catalogue price, marked as such. Not applied when the words hold an unexplained figure, or when a price was said in words | `capture/__init__.py`, draft card | Keep: shown before approval. Known gap: if the entry reading drops a price completely (no price and no stray unit), the catalogue price still fills |
+| Cash words with no amount ("cash", "paisay de diye", "paid in full"): the invoice total is filled in as cash, marked as such | `capture/__init__.py`, `capture/words.py`, draft card | Keep: shown before approval. Added in 0.9 |
+| An amount of money said without digits is not filled in. A second model call (the number reader) suggests it and the owner taps to use it. If the reader gives no amount, the card asks the owner to type it. If the reader call itself fails, the whole entry fails with an error | `capture/numbers.py`, `capture/provider.py`, draft card | Keep: nothing said in words reaches the books unconfirmed. Added 1 Dec 2026 |
+| A cash phrase without digits in which the number reader finds no amount ("paisay de diye") is ignored, and the cash-words rule above then applies | `capture/provider.py` | Keep: no amount was said. Added 1 Dec 2026, replacing a word-list check |
+| A word the entry reading gave as the unit, which is not a known unit and came with no price and a quantity of 1, is taken as the price suggestion if the number reader reads an amount from it | `capture/provider.py` | Keep: seen live ("painsath" returned as the unit). Added 1 Dec 2026 |
+| A question whose period the model left out takes it from the words (aaj, abhi, now, kal) | `ask/questions.py` | Keep: the words state it. Added in 0.9 |
+| A unit equal to the product's own name ("3 jam") is read as no unit | `capture/__init__.py` | Keep: the quantity is shown in the product's unit. Added in 0.9 |
+| A currency word the model gives as the unit of a money question ("rupay") is ignored | `ask/questions.py` | Keep: the word names money, not a product unit. Added in 0.9, registered 1 Dec 2026 |
+| No unit said: quantity and price are read in the product's base unit | `capture/__init__.py` | Keep: the unit is shown on the card |
+| With a quantity of exactly 1, a stated amount is accepted as the unit price without "each" or "fi" | `capture/provider.py` | Keep: for one unit the total and the price are the same |
+| A quote the model shortened with "..." counts as the words if its parts appear in order | `capture/provider.py` | Keep: the field is shown for review. Added in 0.9 |
+| No stated discount means zero | `capture/provider.py` | Keep: shown before approval |
+| An unreadable `Retry-After` from Groq means waiting 60 seconds | `gateway.py` | Keep |
+| If browser storage is blocked, the sign-in is silently not remembered after a reload | `apps/web/app/page.tsx` | Keep until 2.1 replaces sign-in |
+| If browser storage is blocked, an unresolved approval cannot be recovered after a reload. The card says to keep the tab open | `apps/web/components/Capture.tsx`, `PaymentReview.tsx` | Keep: the person is told. Added for entries in 0.3 |
+| The study shrinks to 24 question families if review time or quota runs short | Research protocol (R1, R2) | Keep: declared before the test set is opened |
 
 ---
 
 ## 11. Tests and CI
 
-Results at `312c551`, re-run for this report:
+| Check | At close (`312c551`) | Now (`835cdb4`) |
+| --- | --- | --- |
+| Backend (`make -C ops test`) | 358 passed | 387 passed |
+| Web unit tests | 3 passed | 3 passed |
+| Production build, `tsc --noEmit`, `ruff` | Passed | Passed |
+| Browser (Playwright, `make -C ops e2e`) | 17 passed | 18 passed |
+| Research pilot | Byte-identical to the baseline | Unchanged (CI check) |
 
-| Check | Result |
-| --- | --- |
-| Backend (`make -C ops test`) | 358 passed |
-| Web unit tests | 3 passed |
-| Production build, `tsc --noEmit` | Passed |
-| `ruff` | Passed |
-| Browser (Playwright, `make -C ops e2e`) | 17 passed |
-| Research pilot | Byte-identical to the baseline |
-
-CI history: 26 runs, all successful, roughly 80 of the free plan's 2,000 monthly minutes (estimated from run durations). Longest run about 3 minutes.
+CI history up to `835cdb4`: 30 runs, all successful, about 92 of the free plan's 2,000 monthly minutes (estimated from run durations, rounded up per run). Longest run about 3 minutes.
 
 **No test calls Groq.** An autouse fixture (`tests/conftest.py`) removes the key and model settings and fails any connection outside the machine. In CI, missing database settings fail the run instead of skipping.
 
@@ -444,6 +473,7 @@ CI history: 26 runs, all successful, roughly 80 of the free plan's 2,000 monthly
 | Phase 0 behaviour, written before the code | `tests/system/test_phase0_acceptance.py` |
 | Review defects | `tests/capture/test_review_findings.py`, `tests/ledger/test_filled_values.py` |
 | Recorded live replies | `tests/evals/test_recorded_replies.py` |
+| Amounts said in words | `tests/capture/test_numbers.py`, `tests/system/test_number_reader.py`, one browser test in `phase0.spec.mjs` |
 | Browser, real API and throwaway database | `apps/web/e2e/ledger.spec.mjs`, `phase0.spec.mjs` (replies from `tests/replies.json`) |
 | Browser, forced failures with a synthetic API | `payment-retry.spec.mjs`, `clarification.spec.mjs` |
 
@@ -473,10 +503,13 @@ Development set: 30 entry cases (18 Roman Urdu, 5 English, 4 Urdu script, 3 mixe
 
 So most of the gain came from the code checks. The one remaining question error shows their limit: "کل کتنی چینی بکی تھی؟" (how much sugar sold yesterday) was read as stock. Code cannot catch a wrong measure; only the prompt line about "بکی" fixed it.
 
+**After pull request 15** (current replies, current code): entries **25 of 30**, questions 22 of 22, no field filled wrongly. Old replies: entries 22 of 30 with 3 wrong values, all warned; questions 21 of 22 with 1 unwarned error. An amount the number reader suggests is scored as that suggestion, using its saved answers (`evals/replies/number-reader.json`). The test floors were lowered from 26 to 25 and from 23 to 22.
+
 **Current entry misses** (fields blank, none filled wrongly):
 
 | Case | Words | Left blank |
 | --- | --- | --- |
+| `entry-dev-008` | آدھا کلو چینی، ڈیڑھ سو روپے فی کلو، نقد بیچی۔ | Cash: no longer worked out, because the price is only suggested |
 | `entry-dev-009` | نور سے دس بوتل دودھ خریدا، ہر بوتل سو روپے، سب ادھار | Unit price spelled in Urdu |
 | `entry-dev-024` | Hina ko 2 jam 120 fi jam, 40 rupay discount poore bill pe, cash | Product, discount, cash |
 | `entry-dev-028` | Aslam ko do doodh aur teen anday diye udhaar | Kind, customer, both prices |
@@ -488,13 +521,13 @@ So most of the gain came from the code checks. The one remaining question error 
 | Median / 95th percentile latency | 0.52 s / 0.85 s | 0.34 s / 0.46 s |
 | Cut off, schema failures | 0, 0 | 0, 0 |
 
-Roughly 240 entries or 640 questions a day on one account. Live runs on 1 December used about 80,000 tokens, 40% of one day's allowance.
+Roughly 240 entries or 640 questions a day on one account, or about 75 entries whose amounts are said in words (about 810 + 1,820 tokens each). The phase's own live runs used about 80,000 tokens; the work after close used about 170,000 on Qwen the same day.
 
 ---
 
 ## 13. Decisions taken without the owner
 
-41 in total, in [phase-0-decisions.md](phase-0-decisions.md). Those with the widest effect:
+41 during the phase and 12 after it (numbers 42 to 53), in [phase-0-decisions.md](phase-0-decisions.md). From the phase, those with the widest effect:
 
 | # | Decision |
 | --- | --- |
@@ -522,6 +555,7 @@ Roughly 240 entries or 640 questions a day on one account. Live runs on 1 Decemb
 | Experiment from the pilot "or an owner-only gated route" | Pilot command only |
 | Three streams in waves | One person, one sequence |
 | Decisions in `docs/decisions/`, logs in `docs/implementation/phases/` | Phase 0's documents are now together in `docs/Phase 0 Docs/` at the owner's request. Later phases follow the original rule unless the owner says otherwise |
+| Number handling and the pipeline design belong to Phase 3, after Phases 0, 1 and task 2.3, with ADR 004 approved first | A number-reader step was built early (section 7a). ADR 004 is not written |
 
 ---
 
@@ -529,7 +563,12 @@ Roughly 240 entries or 640 questions a day on one account. Live runs on 1 Decemb
 
 Behaviour to expect, not open defects:
 
-- The checks in `capture/words.py` and the question qualifiers are finite word lists. Unlisted spellings or spoken numbers pass unnoticed. Confirmed: "pachpan" without a currency word is not seen as a figure.
+- The checks in `capture/words.py` and the question qualifiers are finite word lists, and unlisted spellings pass unnoticed. They break the language rule and stay until Phase 3 replaces them.
+- Quantities said in words are filled from the entry reading, unchecked.
+- "5 sau" or "2 hazaar" (digits and words together) is left blank with no suggestion.
+- A price the entry reading drops completely still gets the marked catalogue price.
+- A cash sale priced in words no longer has its cash filled in.
+- Names match only when spelled as saved: "dudh" does not find Milk.
 - The checks blank more than strictly necessary, for example when a bare currency word appears.
 - A wrong posting cannot be corrected until Phase 1 adds reversals.
 - Lost owner tokens cannot be reissued.
@@ -556,7 +595,9 @@ Seen by reading the code, not tested:
 
 | Item | Who |
 | --- | --- |
-| Examine the 41 decisions and change any | Owner |
+| Examine the 53 decisions and change any | Owner |
+| Test the number reader on other sentence shapes: two items, payments, other word orders | Next session with quota |
+| Write ADR 004 before more Phase 3 work | Phase 3.0 |
 | Assign streams A, B, C | Owner and team |
 | Read Groq's terms of use before real shop data | Owner |
 | Second reviewer for `evals/*/dev.jsonl`; write validation and test splits (targets: 60 / 40 / 40 each for entries and questions) | Team (Track E) |
@@ -578,6 +619,8 @@ Things Phase 0 left that Phase 1 will touch:
 - Split tenders replace the single `paid_paisa`. Revisit with it: `paid_source`, the digital-payment rule in `capture/provider.py`, the entry prompt line "A digital payment cannot count as cash", the credit and full-cash checks in `capture/words.py`, `ledger/review.py`, the web types and the draft card, and the related eval cases.
 - A new event kind needs its own balance validator, a review of reporting views and reader grants, and, if it moves money out, the posting-lock and cash-availability triggers.
 - `interpretations.draft_id` references `ledger_drafts`.
+- Split tenders must also replace `spoken_paid`, and a new money field said in words must go through the number reader.
+- The number reader's raw reply is not in the audit store; its result is in `interpretations.parsed`.
 - Any new route that calls the model needs the gateway, the audit store and an owner-only permission.
 - Any prompt, schema or model change is re-evaluated before merge (Track E). Product changes must leave the pilot output unchanged.
 

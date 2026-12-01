@@ -1,6 +1,6 @@
 # ADR 001: Groq free-tier model and measurements
 
-30 November 2026, completed 1 December 2026 (task 0.7). Status: **final for Phase 0**. The owner closed the two console checks on 1 December 2026. The Track E validation set will re-test the choice.
+30 November 2026, completed 1 December 2026 (task 0.7). Status: **final for Phase 0**. The owner closed the two console checks on 1 December 2026. The Track E validation set will re-test the choice. A section added after close covers number words and the second call (1 December).
 
 ## Decision
 
@@ -58,7 +58,7 @@ A 4,000-character entry was accepted both in Roman Urdu (2,222 input tokens, 2,8
 
 ### How the gateway now reserves
 
-- **Input:** request bytes divided by 3.5, plus 64. Measured requests ran 4 to 8 bytes a token.
+- **Input:** request bytes divided by 3.5, plus 64. Measured entry and question requests ran 4 to 8 bytes a token. Urdu-heavy instructions run lower (see "After close").
 - **Output cap:** questions 120. Entries 150 + one per character + 40 per "aur", "and" or comma, at most 1,000.
 - **Output limit:** tokens written in the last 60 seconds plus the new cap must stay within 1,000. This window is stricter than Groq's, which appears to refill continuously.
 - **Input limit:** not enforced separately. The input estimate and output cap hold more than the real call uses, so the total-token limit stops a minute before 7,000 input is reached. Simulated with the measured token counts: 24 questions (6,672 input), 8 entries (5,760) or 1 entry of 4,000 characters (2,387). Revisit if the estimate is tightened or the input limit drops.
@@ -85,6 +85,23 @@ The prompts grew to state the shopkeeper's point of view and the credit, amount 
 | Fields filled wrongly | 0 (was 4) | 0 (was 10) |
 
 No reply used more than 69% of its output cap. **Eight different entries sent back to back were all accepted** in 5.5 seconds. The daily limit is now roughly 240 entries or 640 questions. The scores are on development sentences the prompts were tuned against, so they are not accuracy figures.
+
+## After close: number words and a second call (1 December 2026)
+
+The decision to use Qwen stands, with one weakness found: **it misreads most Urdu number words above 20** unless it has the words in front of it and reading numbers is its only job. `gpt-oss-120b` was similarly poor without a list (5 of 20 against 3 of 20, one sentence a call). Method and results: [number-words experiment](../research/number-words-experiment.md).
+
+An amount said in words now takes a second call that holds the number words:
+
+| | Entry call | Number-reader call |
+| --- | ---: | ---: |
+| Input tokens | about 715 | about 1,740 to 1,810 |
+| Output tokens | about 100 | about 16 for one phrase, up to about 160 for ten |
+| Total | about 810 | about 1,820 for one phrase |
+| Latency seen | 0.4 to 1.1 s | about 0.5 s |
+
+- A spoken-amount entry takes about **2,640 tokens**: about 75 a day on the account, 2 to 3 a minute, and 38 within one shop's 100,000-token allowance.
+- **The input estimate is too low for Urdu script.** The reader's request ran about 2.5 bytes a token, below the 3.5 the gateway divides by, so it reserved about 1,310 input tokens for 1,737 used.
+- **Strict mode did not shape replies on Qwen.** With a JSON schema marked strict, the reader returned broken text inside a field, and Groq reported a validation failure after generation. Showing an example reply in the instructions fixed it. Check every reply in code.
 
 ## Comparison
 

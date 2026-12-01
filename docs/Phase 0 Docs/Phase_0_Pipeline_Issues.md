@@ -1,6 +1,6 @@
 # Phase 0 pipeline issues
 
-What went wrong in the entry pipeline after Phase 0 closed, what was considered, and what was built. Written 1 December 2026.
+What went wrong in the entry pipeline after Phase 0 closed, what was considered, and what was built. Written 1 December 2026. The fix was merged through pull request 15 (`835cdb4`). Next steps: [Phase_0_Handoff.md](Phase_0_Handoff.md).
 
 An entry pipeline is the path from the shopkeeper's sentence to the card they approve.
 
@@ -127,7 +127,7 @@ For "ek doodh painsath mein", the entry call returned the unit as "painsath" and
 
 ## Fallbacks
 
-All are in the register in section 3 of the plan.
+All are in the register in section 3 of the plan. Choices made while building are decisions 42 to 53 in [phase-0-decisions.md](phase-0-decisions.md).
 
 - The reader finds no amount in a price or discount: the card asks the owner to type it.
 - It finds none in a cash phrase ("paisay de diye"): the phrase is ignored, and the cash-words total may then apply.
