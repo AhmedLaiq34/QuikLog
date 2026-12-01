@@ -2,8 +2,15 @@ import pytest
 
 from qwiklog.capture import provider
 from qwiklog.errors import Problem
+from tests.capture.stub import run
 
 
+def _product(name, unit):
+    return {"id": name, "name": name, "unit": unit, "sale_price_paisa": 15000, "aliases": []}
+
+
+_CATALOG = {"products": [_product("chai", "packet"), _product("doodh", "bottle")],
+            "parties": [{"id": "Sam", "name": "Sam", "role": "customer", "aliases": []}]}
 _TEXT = "Sam ko do chai packet 125.50 rupay each beche, sab udhaar."
 
 
@@ -11,16 +18,25 @@ def _extraction():
     return {
         "kind": {"value": "sale", "source": "beche"},
         "lines": [{
-            "product": "chai",
-            "quantity": {"value": "2", "source": "do"},
+            "product": "chai", "terms": ["chai", "tea"],
+            "quantity": {"value": "2", "source": "do", "written": "words"},
             "unit": "packet",
-            "unit_price_paisa": {"value": 12550, "source": "125.50 rupay each"},
+            "unit_price_paisa": {"value": 12550, "source": "125.50 rupay each", "written": "digits"},
         }],
-        "party": "Sam",
-        "paid_paisa": {"value": 0, "source": "sab udhaar"},
+        "party": "Sam", "party_terms": ["Sam"],
+        "paid_paisa": {"value": 0, "source": "sab udhaar", "written": "words"},
         "discount_paisa": None,
         "issues": [],
     }
+
+
+def _extract(monkeypatch, extraction, text=_TEXT, readings=()):
+    """The draft, and the issues without the standard one."""
+    draft = run(monkeypatch, text, extraction, _CATALOG, numbers={"do": "2", **dict(readings)})
+    return draft, draft["issues"][1:]
+
+
+_LINE = {"product_id": "chai", "quantity": "2", "unit_price_paisa": 12550}
 
 
 def test_extraction_uses_strict_schema_and_only_source_words(monkeypatch):
@@ -31,27 +47,17 @@ def test_extraction_uses_strict_schema_and_only_source_words(monkeypatch):
         for obj in [schema, *schema["$defs"].values()]:
             assert obj["additionalProperties"] is False
             assert set(obj["required"]) == set(obj["properties"])
+        assert "terms" in schema["$defs"]["_Line"]["properties"] and "party_terms" in schema["properties"]
         return _extraction()
 
     monkeypatch.setattr(gateway, "structured", structured)
-    assert provider.extract_mentions(_TEXT) == {
-        "kind": "sale",
-        "lines": [{"product": "chai", "quantity": "2", "unit": "packet", "unit_price_paisa": 12550, "price_stated": True}],
-        "party": "Sam", "paid_paisa": 0, "discount_paisa": 0, "issues": [],
-        "accounted": ["do", "125.50 rupay each"],
-    }
-
-
-def _extract(monkeypatch, extraction, text=_TEXT):
-    from qwiklog.ai import gateway
-
-    monkeypatch.setattr(gateway, "structured", lambda *_: extraction)
-    return provider.extract_mentions(text)
+    assert provider.read(_TEXT).model_dump() == _extraction()
 
 
 @pytest.mark.parametrize(("field", "value"), [
-    ("quantity", {"value": 2, "source": "do"}),
-    ("unit_price_paisa", {"value": True, "source": "125.50"}),
+    ("quantity", {"value": 2, "source": "do", "written": "words"}),
+    ("quantity", {"value": "2", "source": "do"}),  # the reply must say how it was written
+    ("unit_price_paisa", {"value": True, "source": "125.50", "written": "digits"}),
     ("catalog_id", "generated ID"),
 ])
 def test_a_reply_that_breaks_the_schema_is_refused(monkeypatch, field, value):
@@ -62,69 +68,77 @@ def test_a_reply_that_breaks_the_schema_is_refused(monkeypatch, field, value):
     assert exc.value.status == 502
 
 
+def _digits(value, source):
+    return {"value": value, "source": source, "written": "digits"}
+
+
 @pytest.mark.parametrize(("field", "value"), [
-    ("unit_price_paisa", {"value": 99999, "source": "125.50 rupay each"}),
-    ("unit_price_paisa", {"value": -1, "source": "125.50 rupay each"}),
-    ("unit_price_paisa", {"value": 10**30, "source": "125.50 rupay each"}),
-    ("unit_price_paisa", {"value": 12550, "source": "unspoken price"}),
-    ("quantity", {"value": "1e12", "source": "do"}),
-    ("quantity", {"value": "0.00", "source": "do"}),
+    ("unit_price_paisa", _digits(99999, "125.50 rupay each")),
+    ("unit_price_paisa", _digits(-1, "125.50 rupay each")),
+    ("unit_price_paisa", _digits(10**30, "125.50 rupay each")),
+    ("unit_price_paisa", _digits(12550, "unspoken price")),
+    ("quantity", {"value": "1e12", "source": "do", "written": "words"}),
+    ("quantity", {"value": "0.00", "source": "do", "written": "words"}),
     ("unit", "cartons"),
     ("product", "doodh"),
 ])
-def test_an_unverifiable_field_is_blanked_and_named_and_the_rest_kept(monkeypatch, field, value):
+def test_an_unverifiable_field_is_blanked_and_flagged_and_the_rest_kept(monkeypatch, field, value):
     extraction = _extraction()
     extraction["lines"][0][field] = value
-    result = _extract(monkeypatch, extraction)
-    expected = {"product": "chai", "quantity": "2", "unit": "packet", "unit_price_paisa": 12550,
-                "price_stated": True, field: None}
-    assert result["lines"] == [expected]
-    assert (result["kind"], result["party"], result["paid_paisa"]) == ("sale", "Sam", 0)
-    assert len(result["issues"]) == 1 and result["issues"][0].startswith("Line 1 ")
+    draft, issues = _extract(monkeypatch, extraction)
+    row, = draft["lines"]
+    expected = dict(_LINE)
+    if field == "quantity":  # the number reader's 2 differs from this, so it is only offered
+        expected.update(quantity=None, spoken_quantity={"words": "do", "value": "2"})
+        assert issues == []
+    else:
+        if field == "unit_price_paisa":
+            expected["unit_price_paisa"] = None
+        if field == "product":
+            expected.update(product_id=None, quoted_unit="packet")
+        assert issues and all(issue.startswith("Line 1") for issue in issues)
+    assert row == expected
+    assert (draft["kind"], draft["party_id"], draft["paid_paisa"]) == ("sale", "Sam", 0)
 
 
 def test_phrases_match_despite_case_spacing_and_urdu_digits(monkeypatch):
     extraction = _extraction()
     extraction["party"] = "sam"
-    extraction["lines"][0]["unit_price_paisa"] = {"value": 12550, "source": "125.50  RUPAY each"}
-    extraction["lines"][0]["quantity"] = {"value": "2", "source": "۲"}
-    result = _extract(monkeypatch, extraction, _TEXT.replace("ko do", "ko 2"))
-    assert result["issues"] == []
-    assert (result["party"], result["lines"][0]["quantity"], result["lines"][0]["unit_price_paisa"]) == ("sam", "2", 12550)
+    extraction["lines"][0]["unit_price_paisa"] = _digits(12550, "125.50  RUPAY each")
+    extraction["lines"][0]["quantity"] = _digits("2", "۲")
+    draft, issues = _extract(monkeypatch, extraction, _TEXT.replace("ko do", "ko 2"))
+    assert issues == []
+    assert draft["lines"] == [_LINE] and draft["party_id"] == "Sam"
 
 
 @pytest.mark.parametrize(("field", "value", "key"), [
     ("kind", {"value": "sale", "source": "sold"}, "kind"),
-    ("party", "Kamran", "party"),
-    ("paid_paisa", {"value": 500, "source": "sab udhaar 9 diye"}, "paid_paisa"),
-    ("discount_paisa", {"value": 100, "source": "one rupee off"}, "discount_paisa"),
+    ("party", "Kamran", "party_id"),
+    ("paid_paisa", _digits(900, "sab udhaar 9 diye"), "paid_paisa"),
+    ("discount_paisa", {"value": 100, "source": "one rupee off", "written": "words"}, "discount_paisa"),
 ])
 def test_an_unverifiable_total_stays_blank_never_zero(monkeypatch, field, value, key):
-    extraction = {**_extraction(), field: value}
-    result = _extract(monkeypatch, extraction)
-    assert result[key] is None and result["lines"][0]["quantity"] == "2"
-    assert len(result["issues"]) == 1
+    draft, issues = _extract(monkeypatch, {**_extraction(), field: value})
+    assert draft[key] is None and draft["lines"][0]["quantity"] == "2"
+    assert issues[0].startswith(("Transaction type", "Customer or supplier", "Cash paid", "Discount"))
 
 
 def test_source_amount_without_per_unit_basis_stays_unresolved(monkeypatch):
-    from qwiklog.ai import gateway
-
     extraction = _extraction()
     extraction["lines"][0]["unit_price_paisa"]["source"] = "125.50 rupay"
-    monkeypatch.setattr(gateway, "structured", lambda *_: extraction)
-    result = provider.extract_mentions(_TEXT.replace("rupay each", "rupay"))
-    assert result["lines"][0]["quantity"] == "2"
-    assert result["lines"][0]["unit_price_paisa"] is None
-    assert any("whole bill" in issue for issue in result["issues"])
+    draft, issues = _extract(monkeypatch, extraction, _TEXT.replace("rupay each", "rupay"))
+    assert draft["lines"][0]["quantity"] == "2"
+    assert draft["lines"][0]["unit_price_paisa"] is None
+    assert any("whole bill" in issue for issue in issues)
 
 
 def _priced(monkeypatch, text, quote, rupees):
     """Two units of milk whose price the model quotes as `quote` and reads as `rupees`."""
     extraction = {**_extraction(), "kind": {"value": "sale", "source": "becha"}, "paid_paisa": None, "lines": [{
-        "product": "doodh", "quantity": {"value": "2", "source": "2"}, "unit": None,
-        "unit_price_paisa": {"value": rupees * 100, "source": quote}}]}
-    result = _extract(monkeypatch, extraction, text)
-    return result["lines"][0]["unit_price_paisa"], result["issues"]
+        "product": "doodh", "terms": [], "quantity": _digits("2", "2"), "unit": None,
+        "unit_price_paisa": _digits(rupees * 100, quote)}]}
+    draft, issues = _extract(monkeypatch, extraction, text)
+    return draft["lines"][0]["unit_price_paisa"], issues
 
 
 def _after(quote):
@@ -162,7 +176,7 @@ def test_a_price_the_quotes_digits_do_not_hold_is_blanked_and_the_quote_named(mo
 
 
 def test_cash_not_among_the_quotes_digits_is_blanked(monkeypatch):
-    extraction = {**_extraction(), "paid_paisa": {"value": 99900, "source": "rs150 diye, 100 baqi"}}
-    result = _extract(monkeypatch, extraction, _TEXT.replace("sab udhaar", "rs150 diye, 100 baqi"))
-    assert result["paid_paisa"] is None
-    assert result["issues"] == ["Cash paid: the number read from “rs150 diye, 100 baqi” could not be verified. Enter it."]
+    extraction = {**_extraction(), "paid_paisa": _digits(99900, "rs150 diye, 100 baqi")}
+    draft, issues = _extract(monkeypatch, extraction, _TEXT.replace("sab udhaar", "rs150 diye, 100 baqi"))
+    assert draft["paid_paisa"] is None
+    assert "Cash paid: the number read from “rs150 diye, 100 baqi” could not be verified. Enter it." in issues

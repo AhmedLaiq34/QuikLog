@@ -18,9 +18,11 @@ pytestmark = pytest.mark.anyio
 WORDS = "Aslam ko 2 bottle doodh becha 150 rupay each, sab udhaar"
 REPLY = {
     "kind": {"value": "sale", "source": "becha"},
-    "lines": [{"product": "doodh", "unit": "bottle", "quantity": {"value": "2", "source": "2"},
-               "unit_price_paisa": {"value": 15000, "source": "150 rupay each"}}],
-    "party": "Aslam", "paid_paisa": {"value": 0, "source": "sab udhaar"}, "discount_paisa": None, "issues": [],
+    "lines": [{"product": "doodh", "terms": ["doodh", "milk"], "unit": "bottle",
+               "quantity": {"value": "2", "source": "2", "written": "digits"},
+               "unit_price_paisa": {"value": 15000, "source": "150 rupay each", "written": "digits"}}],
+    "party": "Aslam", "party_terms": ["Aslam"],
+    "paid_paisa": {"value": 0, "source": "sab udhaar", "written": "words"}, "discount_paisa": None, "issues": [],
 }
 BALANCE = "Aslam se abhi kitne paise lene hain?"
 PLAN = {"operation": "receivable", "entity": "Aslam", "period": "abhi", "unit": None, "whole_shop": False}
@@ -218,3 +220,53 @@ async def test_retention_clears_only_old_raw_replies(client, groq):
     after = {r["id"]: r for r in rows(client, "SELECT * FROM interpretations")}
     assert after[old]["raw_output"] is None and after[old]["input_text"] == WORDS
     assert after[new]["raw_output"]
+
+
+def stored_steps(client):
+    return rows(client, "SELECT * FROM interpretation_steps ORDER BY step_no")
+
+
+async def test_the_api_records_every_step_of_the_graph(client, groq):
+    groq(REPLY)
+    draft = (await client.post("/api/drafts", json={"text": WORDS})).json()
+    steps = stored_steps(client)
+    assert [(row["node"], row["status"]) for row in steps] == [
+        ("read", "ok"), ("lookup", "ok"), ("review", "ok"), ("guard", "ok")]
+    read, lookup, review, guard = steps
+    record, = rows(client, "SELECT * FROM interpretations")
+    # The entry's own record is the reading: its model, hashes and raw reply, not the review's.
+    assert all(record[key] == read[key] for key in ("model", "prompt_hash", "schema_hash", "raw_output"))
+    assert all(read[key] != review[key] for key in ("prompt_hash", "schema_hash", "raw_output"))
+    assert read["tokens"] == review["tokens"] == 680 and review["latency_ms"] is not None
+    assert lookup["parsed"][1][0]["name"] == "Full Cream Milk 1 L" and lookup["model"] is None
+    assert guard["parsed"] == draft["payload"]
+
+
+async def test_a_failed_review_fails_the_entry_and_keeps_every_step(client, groq):
+    groq(REPLY, review={"unexpected": "shape"})
+    response = await client.post("/api/drafts", json={"text": WORDS})
+    assert response.status_code == 502 and "review model" in response.json()["detail"]
+    steps = stored_steps(client)
+    assert [(row["node"], row["status"]) for row in steps] == [("read", "ok"), ("lookup", "ok"), ("review", "failed")]
+    assert "unexpected" in steps[-1]["raw_output"] and steps[-1]["error"] == response.json()["detail"]
+    record, = rows(client, "SELECT * FROM interpretations")
+    assert (record["status"], record["draft_id"], record["error"]) == ("failed", None, response.json()["detail"])
+    assert '"becha"' in record["raw_output"]
+
+
+async def test_no_model_is_called_inside_a_database_transaction(client, monkeypatch):
+    from qwiklog.ai import gateway
+
+    stub_groq(monkeypatch, REPLY)
+    send, open_transactions = gateway.httpx.post, []
+
+    def post(url, **kwargs):
+        with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
+            open_transactions.append(conn.execute(
+                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
+                " AND usename IN ('qwiklog_reader', 'qwiklog_writer') AND xact_start IS NOT NULL").fetchone()[0])
+        return send(url, **kwargs)
+
+    monkeypatch.setattr(gateway.httpx, "post", post)
+    assert (await client.post("/api/drafts", json={"text": WORDS})).status_code == 201
+    assert open_transactions == [0, 0]

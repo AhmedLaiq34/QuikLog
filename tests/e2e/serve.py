@@ -1,7 +1,9 @@
 """The real API on a throwaway database, with Groq replaced by recorded replies (browser tests).
 
-It never calls Groq. A sentence missing from tests/replies.json is answered with a server error, so a
-test cannot pass on an invented model reply. The throwaway database is dropped on shutdown.
+It never calls Groq. A sentence or number phrase missing from tests/replies.json is answered with a
+server error, so a test cannot pass on an invented model reply. The review call is not recorded: it is
+answered by tests.groq_stub.agree, which raises no objection. The throwaway database is dropped on
+shutdown.
 """
 import hashlib
 import os
@@ -16,7 +18,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 import uvicorn
 
-from tests.groq_stub import URL, chat_response, recorded_replies
+from tests.groq_stub import URL, agree, chat_response, recorded_replies, role_of
 
 DSN_NAMES = ("QWIKLOG_MIGRATOR_DSN", "QWIKLOG_WRITER_DSN", "QWIKLOG_READER_DSN")
 REPLIES = recorded_replies()
@@ -24,6 +26,8 @@ REPLIES = recorded_replies()
 
 def recorded(url, **kwargs):
     words = kwargs["json"]["messages"][-1]["content"]
+    if url == URL and role_of(kwargs["json"]) == "review":
+        return chat_response(agree(words))
     if url != URL or words not in REPLIES:
         return httpx.Response(500)
     return chat_response(REPLIES[words])

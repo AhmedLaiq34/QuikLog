@@ -1,7 +1,8 @@
 """Code checks on what the words state, used after the model has read them."""
 import pytest
 
-from qwiklog.capture import provider, words
+from qwiklog.capture import words
+from tests.capture.stub import fact, reading, run
 
 
 @pytest.mark.parametrize(("text", "full_cash"), [
@@ -40,8 +41,10 @@ def test_what_makes_an_amount_a_unit_price(source, has_basis):
     assert bool(words.PRICE_BASIS.search(source)) is has_basis
 
 
-def extraction(**changes):
-    return {"kind": None, "lines": [], "party": None, "paid_paisa": None, "discount_paisa": None, "issues": [], **changes}
+def read(monkeypatch, text, **changes):
+    reply = reading([], **{"kind": None, **changes})
+    # "paisay de diye" holds no digits, so the number reader is asked. It answers that no amount was said.
+    return run(monkeypatch, text, reply, {"products": [], "parties": []}, numbers={"paisay de diye": ""})
 
 
 @pytest.mark.parametrize(("text", "paid", "expected"), [
@@ -51,18 +54,10 @@ def extraction(**changes):
     ("300 cash diye", {"value": 30000, "source": "300 cash"}, 30000),
 ])
 def test_cash_is_only_what_the_words_state(monkeypatch, text, paid, expected):
-    from qwiklog.ai import gateway
-
-    monkeypatch.setattr(gateway, "structured", lambda *_: extraction(paid_paisa=paid))
-    # "paisay de diye" holds no digits, so the number reader is asked. It answers that no amount was said.
-    monkeypatch.setattr(provider.numbers, "read", lambda phrases: [None] * len(phrases))
-    assert provider.extract_mentions(text)["paid_paisa"] == expected
+    assert read(monkeypatch, text, paid=fact(paid["value"], paid["source"]))["paid_paisa"] == expected
 
 
 def test_a_shortened_quote_still_counts_as_the_words(monkeypatch):
-    from qwiklog.ai import gateway
-
-    fact = {"value": "sale", "source": "bought ... from us"}
-    monkeypatch.setattr(gateway, "structured", lambda *_: extraction(kind=fact))
-    assert provider.extract_mentions("Hina bought 3 jam from us")["kind"] == "sale"
-    assert provider.extract_mentions("Hina took from us, then bought")["kind"] is None  # parts out of order
+    kind = ("sale", "bought ... from us")
+    assert read(monkeypatch, "Hina bought 3 jam from us", kind=kind)["kind"] == "sale"
+    assert read(monkeypatch, "Hina took from us, then bought", kind=kind)["kind"] is None  # parts out of order

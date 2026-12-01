@@ -21,6 +21,7 @@ from .errors import Problem
 from .platform import catalog as catalogue
 from .platform.db import session
 from .reporting import run_prepared
+from .vocabulary import lookup
 
 app = FastAPI(title="Qwiklog", version="0.1.0")
 MAX_AUDIO = 10 * 1024 * 1024
@@ -167,7 +168,13 @@ def create_draft(body: DraftInput, token: Token):
         inventory = catalogue.catalog(conn, shop)
     with operation("entry", shop, actor):
         with audit.interpretation(token, "entry", body.text) as outcome:
-            payload = capture.extract(body.text, inventory)
+            def search(requests):
+                # A short read-only transaction of its own: none is open while a model is called.
+                with session(token, readonly=True, capability="entry.draft") as (conn, shop, _):
+                    return lookup.find(conn, shop, requests)
+
+            steps = outcome["steps"] = []  # before reading, so a failed entry keeps its steps
+            payload = capture.extract(body.text, inventory, search=search, steps=steps)
             outcome["parsed"] = payload
             with session(token, capability="entry.draft") as (conn, shop, actor):
                 draft = ledger.create_draft(conn, shop, actor, body.text, payload,

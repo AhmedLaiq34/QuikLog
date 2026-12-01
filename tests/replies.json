@@ -7,21 +7,33 @@
     "lines": [
       {
         "product": "milk",
+        "terms": [
+          "milk",
+          "doodh",
+          "دودھ"
+        ],
         "unit": "bottles",
         "quantity": {
           "value": "10",
-          "source": "10"
+          "source": "10",
+          "written": "digits"
         },
         "unit_price_paisa": {
           "value": 10000,
-          "source": "PKR 100 each"
+          "source": "PKR 100 each",
+          "written": "digits"
         }
       }
     ],
     "party": "Noor",
+    "party_terms": [
+      "Noor",
+      "نور"
+    ],
     "paid_paisa": {
       "value": 0,
-      "source": "on credit"
+      "source": "on credit",
+      "written": "words"
     },
     "discount_paisa": null,
     "issues": []
@@ -34,21 +46,34 @@
     "lines": [
       {
         "product": "doodh",
+        "terms": [
+          "doodh",
+          "dudh",
+          "milk",
+          "دودھ"
+        ],
         "unit": "bottle",
         "quantity": {
           "value": "2",
-          "source": "2"
+          "source": "2",
+          "written": "digits"
         },
         "unit_price_paisa": {
           "value": 15000,
-          "source": "150 rupay each"
+          "source": "150 rupay each",
+          "written": "digits"
         }
       }
     ],
     "party": "Aslam",
+    "party_terms": [
+      "Aslam",
+      "اسلم"
+    ],
     "paid_paisa": {
       "value": 0,
-      "source": "sab udhaar"
+      "source": "sab udhaar",
+      "written": "words"
     },
     "discount_paisa": null,
     "issues": []
@@ -61,18 +86,25 @@
     "lines": [
       {
         "product": null,
+        "terms": [],
         "unit": "bottles",
         "quantity": {
           "value": "10",
-          "source": "10"
+          "source": "10",
+          "written": "digits"
         },
         "unit_price_paisa": {
           "value": 10000,
-          "source": "100 rupay each"
+          "source": "100 rupay each",
+          "written": "digits"
         }
       }
     ],
     "party": "Noor",
+    "party_terms": [
+      "Noor",
+      "نور"
+    ],
     "paid_paisa": null,
     "discount_paisa": null,
     "issues": []
@@ -85,18 +117,30 @@
     "lines": [
       {
         "product": "doodh",
+        "terms": [
+          "doodh",
+          "dudh",
+          "milk",
+          "دودھ"
+        ],
         "unit": null,
         "quantity": {
           "value": "2",
-          "source": "2"
+          "source": "2",
+          "written": "digits"
         },
         "unit_price_paisa": {
           "value": 15000,
-          "source": "150 ka"
+          "source": "150 ka",
+          "written": "digits"
         }
       }
     ],
     "party": "Aslam",
+    "party_terms": [
+      "Aslam",
+      "اسلم"
+    ],
     "paid_paisa": null,
     "discount_paisa": null,
     "issues": []
@@ -118,9 +162,16 @@
     "lines": [
       {
         "product": "doodh",
+        "terms": [
+          "doodh",
+          "dudh",
+          "milk",
+          "دودھ"
+        ],
         "quantity": {
           "source": "do",
-          "value": "2"
+          "value": "2",
+          "written": "words"
         },
         "unit": "botal",
         "unit_price_paisa": null
@@ -128,9 +179,14 @@
     ],
     "paid_paisa": {
       "source": "udhaar",
-      "value": 0
+      "value": 0,
+      "written": "words"
     },
-    "party": "Aslam"
+    "party": "Aslam",
+    "party_terms": [
+      "Aslam",
+      "اسلم"
+    ]
   },
   "2 doodh cash mein becha 150 rupay each": {
     "discount_paisa": null,
@@ -142,19 +198,28 @@
     "lines": [
       {
         "product": "doodh",
+        "terms": [
+          "doodh",
+          "dudh",
+          "milk",
+          "دودھ"
+        ],
         "quantity": {
           "source": "2",
-          "value": "2"
+          "value": "2",
+          "written": "digits"
         },
         "unit": null,
         "unit_price_paisa": {
           "source": "150 rupay each",
-          "value": 15000
+          "value": 15000,
+          "written": "digits"
         }
       }
     ],
     "paid_paisa": null,
-    "party": null
+    "party": null,
+    "party_terms": []
   },
   "Bought 10 bottles of milk from Noor at PKR 100 each": {
     "kind": {
@@ -164,18 +229,29 @@
     "lines": [
       {
         "product": "milk",
+        "terms": [
+          "milk",
+          "doodh",
+          "دودھ"
+        ],
         "unit": "bottles",
         "quantity": {
           "value": "10",
-          "source": "10"
+          "source": "10",
+          "written": "digits"
         },
         "unit_price_paisa": {
           "value": 10000,
-          "source": "PKR 100 each"
+          "source": "PKR 100 each",
+          "written": "digits"
         }
       }
     ],
     "party": "Noor",
+    "party_terms": [
+      "Noor",
+      "نور"
+    ],
     "paid_paisa": null,
     "discount_paisa": null,
     "issues": []
@@ -188,21 +264,33 @@
     "lines": [
       {
         "product": "milk",
+        "terms": [
+          "milk",
+          "doodh",
+          "دودھ"
+        ],
         "unit": "bottles",
         "quantity": {
           "value": "2",
-          "source": "2"
+          "source": "2",
+          "written": "digits"
         },
         "unit_price_paisa": {
           "value": 15000,
-          "source": "PKR 150 each"
+          "source": "PKR 150 each",
+          "written": "digits"
         }
       }
     ],
     "party": "Aslam",
+    "party_terms": [
+      "Aslam",
+      "اسلم"
+    ],
     "paid_paisa": {
       "value": 0,
-      "source": "on credit"
+      "source": "on credit",
+      "written": "words"
     },
     "discount_paisa": null,
     "issues": []
@@ -222,27 +310,59 @@
     "lines": [
       {
         "product": "doodh",
+        "terms": [
+          "doodh",
+          "dudh",
+          "milk",
+          "دودھ"
+        ],
         "quantity": {
           "value": "1",
-          "source": "ek"
+          "source": "ek",
+          "written": "words"
         },
         "unit": null,
         "unit_price_paisa": {
           "value": 5000,
-          "source": "pachpan mein"
+          "source": "pachpan mein",
+          "written": "words"
         }
       }
     ],
     "party": "Aslam",
+    "party_terms": [
+      "Aslam",
+      "اسلم"
+    ],
     "paid_paisa": null,
     "discount_paisa": null,
     "issues": []
   },
-  "1: pachpan mein": {
+  "1: ek\n2: pachpan mein": {
     "amounts": [
       {
         "n": 1,
+        "rupees": "1"
+      },
+      {
+        "n": 2,
         "rupees": "55"
+      }
+    ]
+  },
+  "1: do": {
+    "amounts": [
+      {
+        "n": 1,
+        "rupees": "2"
+      }
+    ]
+  },
+  "1: دس": {
+    "amounts": [
+      {
+        "n": 1,
+        "rupees": "10"
       }
     ]
   }

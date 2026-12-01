@@ -2,11 +2,16 @@
 
     python -m evals.run --suite entry                  # re-score the saved replies, no model call
     python -m evals.run --suite entry --live           # call Groq, save every reply, then score
+    python -m evals.run --suite graph --live           # the entry graph's smoke sentences, every step saved
 
 A live run goes through the real API, so each call is in the audit store. It needs the database,
 a Groq key and the settings from .env, spends quota and is never run by tests or CI. Its calls count
 against the research and evaluation allowance, not a shop's. It waits out short quota refusals and
 stops on a long one. Replies are saved to evals/replies/<suite>-<split>.jsonl and committed.
+
+The entry suite saves only the read step's reply. Re-scoring runs it through the product's code
+checks with the other model steps stood in for (see `replay`), so it tests the checks, not the graph.
+The graph suite saves what the whole graph did and scores that.
 """
 import argparse
 from collections import Counter
@@ -15,6 +20,7 @@ from decimal import Decimal
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 from statistics import median
 import time
@@ -72,16 +78,18 @@ def evaluation_shop(snapshot):
     return shop, token
 
 
+READING = ("entry", "question")  # not the number reader's or the review's call that may follow
+
+
 def last_call(shop):
-    """The gateway's own metadata for this shop's newest model call."""
-    # The entry or question reading, not the number reader's call that may follow it.
-    query = ("SELECT fields FROM events WHERE event=? AND shop_id=? AND fields NOT LIKE '%\"numbers\"%'"
-             " ORDER BY sequence DESC LIMIT 1")
+    """The gateway's own metadata for this shop's newest entry or question reading."""
+    wanted = " OR ".join(f"""fields LIKE '%"role":"{role}"%'""" for role in READING)
+    query = f"SELECT fields FROM events WHERE event=? AND shop_id=? AND ({wanted}) ORDER BY sequence DESC LIMIT 1"
     with sqlite3.connect(os.getenv("QWIKLOG_GATEWAY_DB", ".local/groq-gateway.sqlite3")) as db:
         row = db.execute(query, ("model.result", str(shop))).fetchone()
         asked = db.execute(query, ("model.request", str(shop))).fetchone()
     fields = json.loads(row[0]) if row else {}
-    fields["reserved_tokens"] = json.loads(asked[0])["reserved_tokens"] if asked else None
+    fields["reserved_tokens"] = json.loads(asked[0]).get("reserved_tokens") if asked else None
     return fields
 
 
@@ -137,39 +145,168 @@ def record(suite, cases, path):
     print(f"Quota refusals waited out: {refusals}")
 
 
+def record_graph(cases, snapshot, path):
+    """Run each smoke sentence through the real API and save the draft and every step of the graph."""
+    import psycopg
+    from fastapi.testclient import TestClient
+    from psycopg.rows import dict_row
+
+    from qwiklog.main import app
+
+    os.environ["QWIKLOG_BUDGET"] = "research"
+    done = {item["id"] for item in load(path)} if path.exists() else set()
+    shop = token = None
+    path.parent.mkdir(exist_ok=True)
+    with TestClient(app) as client, path.open("a", encoding="utf-8") as out:
+        for case in cases:
+            if case["id"] in done:
+                continue
+            if shop is None:
+                shop, token = evaluation_shop(snapshot)
+            for attempt in range(1, 7):
+                response = client.post("/api/drafts", json={"text": case["text"]},
+                                       headers={"Authorization": f"Bearer {token}"})
+                if response.status_code != 429:
+                    break
+                wait = int(response.headers.get("Retry-After", "60"))
+                if wait > 300 or attempt == 6:
+                    raise SystemExit(f"Stopped at {case['id']}: {response.json()['detail']} Saved cases are kept. "
+                                     "A refusal that repeats may mean the entry's calls do not fit in one minute.")
+                print(case["id"], "quota refused, waiting", flush=True)
+                # The retried entry reads again from the start, so the whole minute is left to clear.
+                time.sleep(max(wait, 60) + 1)
+            with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"], row_factory=dict_row) as conn:
+                row = conn.execute("SELECT id, error FROM interpretations WHERE shop_id = %s"
+                                   " ORDER BY created_at DESC LIMIT 1", (shop,)).fetchone()
+                steps = conn.execute(
+                    "SELECT node, model, prompt_hash, schema_hash, raw_output, tokens, latency_ms, status, error"
+                    " FROM interpretation_steps WHERE shop_id = %s AND interpretation_id = %s ORDER BY step_no",
+                    (shop, row["id"])).fetchall()
+                records = conn.execute(
+                    "SELECT id::text AS id, name FROM products WHERE shop_id = %(shop)s UNION ALL"
+                    " SELECT id::text, name FROM parties WHERE shop_id = %(shop)s", {"shop": shop}).fetchall()
+            ok = response.status_code == 201
+            # A failure is a result when a model replied and its reply failed: it has tokens, or the
+            # guard refused it. Otherwise (a key, an outage) the case is left to be run again.
+            if not ok and not (steps and (steps[-1]["node"] == "guard" or steps[-1]["tokens"])):
+                print(case["id"], response.status_code, "not saved:", row["error"], flush=True)
+                continue
+            item = {"id": case["id"], "text": case["text"], "http": response.status_code, "error": row["error"],
+                    "payload": response.json()["payload"] if ok else None,
+                    "issues": response.json()["issues"] if ok else None,
+                    "records": {record["id"]: record["name"] for record in records},
+                    "steps": steps, "tokens": sum(step["tokens"] or 0 for step in steps)}
+            out.write(json.dumps(item, ensure_ascii=False) + "\n")
+            out.flush()
+            print(case["id"], response.status_code, item["tokens"], "tokens", flush=True)
+
+
 # --- scoring ----------------------------------------------------------------------------------
 
+def exact_search(snapshot):
+    """Stands in for the database lookup when replaying: only records whose name or alias is one of
+    the search words, all marked exact."""
+    from qwiklog.capture.vocab import candidates
+
+    def search(requests):
+        results = []
+        for kind, terms in requests:
+            rows, role = (snapshot["products"], None) if kind == "product" else (snapshot["parties"], kind)
+            found = {row["id"]: row for term in terms for row in candidates(term, rows, role=role)}
+            results.append([{"id": row["id"], "name": row["name"], "unit": row.get("unit"),
+                             "sale_price_paisa": row.get("sale_price_paisa"), "exact": True}
+                            for row in found.values()][:8])
+        return results
+
+    return search
+
+
+def agree(sent):
+    """A review with no objection, derived from what it was sent and nothing else. It takes the
+    draft's kind, points at a record only when one alone is offered ("ask" for several, "none" for
+    none), and gives no amounts of its own. Used by replays and by the stubbed tests."""
+    sent = json.loads(sent)
+    records = sent["records_data"]
+
+    def pick(labels):
+        return labels[0] if len(labels) == 1 else "ask" if labels else "none"
+
+    return {"kind": sent["draft"]["kind"] or "unclear", "party": pick(records["party"]),
+            "lines": [{"n": line["n"], "product": pick(line["labels"]), "quantity": None, "unit_price_paisa": None,
+                       "basis": "unclear", "reason": ""} for line in records["lines"]],
+            "paid_paisa": None, "discount_paisa": None, "missed": []}
+
+
+def with_graph_fields(reply):
+    """An entry reply saved before the graph lacks the fields it added. They are filled in without a
+    model: no search words (the quoted phrase is still searched), and a number marked "words" only
+    when its quote has no digits, which was the rule then. Anything already present is kept."""
+    from qwiklog.capture.vocab import normalize
+
+    if not isinstance(reply.get("lines"), list):
+        return reply
+
+    def number(fact):
+        if not isinstance(fact, dict) or not isinstance(fact.get("source"), str):
+            return fact
+        return {"written": "digits" if re.search("[0-9]", normalize(fact["source"])) else "words", **fact}
+
+    def facts(item, names):
+        return {key: number(value) if key in names else value for key, value in item.items()}
+
+    return {"party_terms": [], **facts(reply, ("paid_paisa", "discount_paisa")),
+            "lines": [{"terms": [], **facts(line, ("quantity", "unit_price_paisa"))} if isinstance(line, dict)
+                      else line for line in reply["lines"]]}
+
+
 def replay(raw, function):
-    """Run product code with the model replaced by one saved reply, and the number reader by its
-    saved answers. A phrase the reader never answered stops the replay: record it with --live."""
+    """Run product code on one saved reply of the read step (or of a question), with no model call.
+
+    Test-side stand-ins for what was not saved:
+    - the reply gets the graph's new fields (`with_graph_fields`);
+    - the number reader answers an amount from its saved answers (a phrase it never answered stops
+      the replay: record it with --live) and agrees with the entry reading on a quantity, so these
+      replays say nothing about how spelled quantities are read;
+    - the review raises no objection (`agree`).
+    """
     from qwiklog.ai import gateway
     from qwiklog.capture import numbers
+    from qwiklog.capture.words import quantity_from
 
     readings = number_readings()
+    try:
+        reply = json.loads(raw)
+    except (TypeError, ValueError):
+        reply = None
+    if isinstance(reply, dict):
+        reply = with_graph_fields(reply)
+    quantities = {line["quantity"]["source"]: quantity_from(str(line["quantity"]["value"]))
+                  for line in (reply or {}).get("lines", []) if isinstance(line, dict) and line.get("quantity")}
 
-    def read(phrases):
-        missing = [phrase for phrase in phrases if phrase not in readings]
+    def values(phrases, **_):
+        missing = [phrase for phrase in phrases if phrase not in readings and phrase not in quantities]
         if missing:
             raise SystemExit(f"No saved number reading for {missing}. Run the entry suite with --live.")
-        return [readings[phrase] for phrase in phrases]
+        return [quantities[phrase] if phrase not in readings
+                else None if readings[phrase] is None else str(Decimal(readings[phrase]) / 100)
+                for phrase in phrases]
 
     def saved(*_args, **_kwargs):
-        try:
-            reply = json.loads(raw)
-        except (TypeError, ValueError):
-            reply = None
         if not isinstance(reply, dict):
             from qwiklog.errors import Problem
             raise Problem(502, "The saved reply is not a JSON object.")
         return reply
 
-    original, gateway.structured = gateway.structured, saved
-    reader, numbers.read = numbers.read, read
+    def review(role, instruction, text, *_args):
+        assert role == "review", role
+        return agree(text), {}
+
+    original = gateway.structured, gateway.completion, numbers.values
+    gateway.structured, gateway.completion, numbers.values = saved, review, values
     try:
         return function()
     finally:
-        gateway.structured = original
-        numbers.read = reader
+        gateway.structured, gateway.completion, numbers.values = original
 
 
 def number(value, scale=1):
@@ -187,7 +324,7 @@ def entry_fields(case, item):
     from qwiklog import capture
 
     snapshot = catalog(case["catalog"])
-    draft = replay(item["raw"], lambda: capture.extract(case["text"], snapshot))
+    draft = replay(item["raw"], lambda: capture.extract(case["text"], snapshot, search=exact_search(snapshot)))
     names = {row["id"]: row["name"] for row in [*snapshot["products"], *snapshot["parties"]]}
     expected = case["expected"]
     triples = [
@@ -200,15 +337,16 @@ def entry_fields(case, item):
     ]
     for n, want in enumerate(expected["lines"]):
         got = draft["lines"][n] if n < len(draft["lines"]) else {}
+        quantity = got.get("quantity") or got.get("spoken_quantity", {}).get("value")
         triples += [
             (f"line {n + 1} product", want["product"], names.get(got.get("product_id"))),
-            (f"line {n + 1} quantity", number(want["quantity"]), number(got.get("quantity"))),
+            (f"line {n + 1} quantity", number(want["quantity"]), number(quantity)),
             (f"line {n + 1} price", number(want["price"]),
              number(suggested(got.get("unit_price_paisa"), got.get("spoken_price")), 100)),
         ]
     warned = (any(not issue.startswith(GENERIC) for issue in draft["issues"])
               or any(key in draft for key in ("spoken_paid", "spoken_discount"))
-              or any("spoken_price" in line for line in draft["lines"]))
+              or any(key in line for line in draft["lines"] for key in ("spoken_price", "spoken_quantity", "choices")))
     return triples, warned
 
 
@@ -294,14 +432,185 @@ def report(suite, cases, replies, *, verbose):
     return summary
 
 
+# --- scoring the graph ------------------------------------------------------------------------
+
+# How a warning about one field begins (capture/guard.py). "Line n:" covers a line's unit.
+WARNINGS = {"kind": ("Transaction type",), "party": ("Customer", "Supplier"),
+            "paid": ("Cash paid", "Your words say udhaar", "Your words mention a digital"),
+            "discount": ("Discount", "Your words mention a discount")}
+
+
+def _reply(item, node):
+    """The model's reply at one step, or {} when there is none to read."""
+    for step in item["steps"]:
+        if step["node"] == node:
+            try:
+                found = json.loads(step["raw_output"])
+            except (TypeError, ValueError):
+                break
+            return found if isinstance(found, dict) else {}
+    return {}
+
+
+def _decimal(value, scale=1):
+    try:
+        return None if value is None else Decimal(str(value)) / scale
+    except ArithmeticError:
+        return str(value)
+
+
+def _step_values(reply, *, review=False):
+    """A step reply's values by field, in the units of the expected drafts."""
+    from qwiklog.capture.words import quantity_from
+
+    def value(fact):
+        return fact.get("value") if isinstance(fact, dict) else fact
+
+    def quantity(fact):
+        return _decimal(quantity_from(str(value(fact)))) if value(fact) is not None else None
+
+    kind = value(reply.get("kind"))
+    found = {"kind": None if kind == "unclear" else kind,
+             "paid": _decimal(value(reply.get("paid_paisa")), 100),
+             "discount": _decimal(value(reply.get("discount_paisa")), 100)}
+    for position, line in enumerate(reply.get("lines") or [], 1):
+        n = line.get("n", position) if review else position
+        found[f"line {n} quantity"] = quantity(line.get("quantity"))
+        found[f"line {n} price"] = _decimal(value(line.get("unit_price_paisa")), 100)
+    return found
+
+
+def graph_case(case, item):
+    """One smoke case against its expected draft. In "expected", values are in PKR, null must be
+    left blank, and a record "ask" must be offered, not chosen."""
+    expected, payload = case["expected"], item["payload"]
+    model_steps = [step for step in item["steps"] if step["model"]]
+    result = {"id": case["id"], "calls": len(model_steps), "tokens": item["tokens"],
+              "latency_ms": sum(step["latency_ms"] or 0 for step in model_steps),
+              "wrong_values": [], "unwarned_values": [], "wrong_records": [], "unwarned_records": [],
+              "left_blank": [], "offered_right": [], "offered_wrong": [], "read_fixed": [], "read_broke": [],
+              "review_right": [], "review_wrong": []}
+    if payload is None:
+        return {**result, "failed": item["error"]}
+    names, issues = item["records"], payload["issues"]
+
+    def warned(field):
+        if field.startswith("line "):
+            _, n, part = field.split()
+            return any(issue.startswith((f"Line {n} {part}", f"Line {n}:")) for issue in issues)
+        return any(issue.startswith(WARNINGS[field]) for issue in issues)
+
+    def record(field, want, chosen, offered):
+        chosen, offered = names.get(chosen), [names.get(choice) for choice in offered or []]
+        if chosen is not None and chosen != want:
+            note = f"{field}: expected {want}, chose {chosen}"
+            result["wrong_records"].append(note)
+            if not warned(field):
+                result["unwarned_records"].append(note)
+        elif chosen is None and want is not None:
+            if want == "ask" and offered:
+                return
+            result["left_blank"].append(f"{field}: expected {want}, offered {offered or 'nothing'}")
+
+    held, final = {}, {}  # expected and final values by field
+
+    def value(field, want, filled, offers):
+        offers = [offer for offer in offers if offer is not None]
+        held[field] = want
+        final[field] = filled if filled is not None else offers[0] if offers else None
+        if filled is not None and filled != want:
+            note = f"{field}: expected {want}, filled {filled}"
+            result["wrong_values"].append(note)
+            if not warned(field):
+                result["unwarned_values"].append(note)
+        for offer in offers:
+            result["offered_right" if offer == want else "offered_wrong"].append(
+                f"{field}: expected {want}, offered {offer}")
+        if filled is None and not offers and want is not None:
+            result["left_blank"].append(f"{field}: expected {want}")
+
+    def money(field, want, source, filled_key, spoken_key):
+        spoken = source.get(spoken_key) or {}
+        value(field, _decimal(want), _decimal(source.get(filled_key), 100),
+              [_decimal(spoken.get(key), 100) for key in ("paisa", "other_paisa")])
+
+    value("kind", expected["kind"], payload["kind"], [])
+    record("party", expected["party"], payload["party_id"], payload.get("party_choices"))
+    money("paid", expected["paid"], payload, "paid_paisa", "spoken_paid")
+    money("discount", expected["discount"], payload, "discount_paisa", "spoken_discount")
+    want_lines, got_lines = expected["lines"], payload["lines"]
+    if len(want_lines) != len(got_lines):
+        result["left_blank"].append(f"line count: expected {len(want_lines)}, got {len(got_lines)}")
+    for n in range(1, max(len(want_lines), len(got_lines)) + 1):
+        want = want_lines[n - 1] if n <= len(want_lines) else {"product": None, "quantity": None, "price": None}
+        got = got_lines[n - 1] if n <= len(got_lines) else {}
+        record(f"line {n} product", want["product"], got.get("product_id"), got.get("choices"))
+        spoken = got.get("spoken_quantity") or {}
+        value(f"line {n} quantity", _decimal(want["quantity"]), _decimal(got.get("quantity")),
+              [_decimal(spoken.get(key)) for key in ("value", "other")])
+        money(f"line {n} price", want["price"], got, "unit_price_paisa", "spoken_price")
+
+    read = _step_values(_reply(item, "read"))
+    if read["discount"] is None:
+        read["discount"] = Decimal(0)  # no stated discount is zero in the draft
+    review = _step_values(_reply(item, "review"), review=True)
+    for field, want in held.items():
+        before, after = read.get(field), final[field]
+        if before != after:
+            if after == want:
+                result["read_fixed"].append(f"{field}: {before} to {after}")
+            elif before == want:
+                result["read_broke"].append(f"{field}: {before} to {after}")
+        heard = review.get(field)
+        if heard is not None and heard != before:
+            result["review_right" if heard == want else "review_wrong"].append(
+                f"{field}: reading {before}, review {heard}")
+    return result
+
+
+def report_graph(cases, items, *, verbose):
+    by_id = {item["id"]: item for item in items}
+    results = [graph_case(case, by_id[case["id"]]) for case in cases if case["id"] in by_id]
+    lists = [key for key, value in (results[0].items() if results else ()) if isinstance(value, list)]
+    latencies = [result["latency_ms"] for result in results if "failed" not in result]
+    summary = {
+        "suite": "graph", "cases": len(cases), "scored": len(results),
+        "failed": sum("failed" in result for result in results),
+        **{key: sum(len(result[key]) for result in results) for key in lists},
+        **{key: sum(result[key] for result in results) for key in ("calls", "tokens")},
+        "median_latency_ms": median(latencies) if latencies else None,
+    }
+    print(json.dumps(summary, indent=2))
+    if verbose:
+        texts = {case["id"]: case["text"] for case in cases}
+        for result in results:
+            print(f"\n{result['id']}  {texts[result['id']]}  [{result['calls']} calls, {result['tokens']} tokens, "
+                  f"{result['latency_ms']} ms]")
+            if "failed" in result:
+                print("    FAILED:", result["failed"])
+            for key in lists:
+                for note in result[key]:
+                    print(f"    {key}: {note}")
+    return summary, results
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--suite", choices=("entry", "ask"), required=True)
+    parser.add_argument("--suite", choices=("entry", "ask", "graph"), required=True)
     parser.add_argument("--split", default="dev")
     parser.add_argument("--live", action="store_true", help="call Groq for cases without a saved reply")
     parser.add_argument("--replies", type=Path, help="reply file to record to and score")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
+    if args.suite == "graph":
+        cases = load(ROOT / "graph" / "smoke.jsonl")
+        path = args.replies or ROOT / "replies" / "graph-smoke.jsonl"
+        if args.live:
+            record_graph(cases, json.loads((ROOT / "graph" / "catalog.json").read_text(encoding="utf-8")), path)
+        if not path.exists():
+            parser.error(f"No saved cases at {path}. Run once with --live.")
+        report_graph(cases, load(path), verbose=not args.quiet)
+        return
     cases = load(ROOT / args.suite / f"{args.split}.jsonl")
     path = args.replies or replies_path(args.suite, args.split)
     if args.live:

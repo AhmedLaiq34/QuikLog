@@ -1,9 +1,9 @@
 """Amounts said in words are read by their own model call and offered, never filled in."""
 import pytest
 
-from qwiklog import capture
-from qwiklog.capture import numbers, provider
+from qwiklog.capture import numbers
 from qwiklog.errors import Problem
+from tests.capture.stub import fact, line, reading, run
 
 
 def _reader(monkeypatch, rupees, calls=None):
@@ -55,70 +55,20 @@ def test_a_reply_of_the_wrong_shape_is_an_error(monkeypatch):
     assert raised.value.status == 502
 
 
-def _extraction(price=None, paid=None, discount=None, quantity=("1", "ek")):
-    return {
-        "kind": {"value": "sale", "source": "becha"},
-        "lines": [{"product": "doodh", "quantity": {"value": quantity[0], "source": quantity[1]}, "unit": None,
-                   "unit_price_paisa": price and {"value": price[0], "source": price[1]}}],
-        "party": "Aslam", "paid_paisa": paid and {"value": paid[0], "source": paid[1]},
-        "discount_paisa": discount and {"value": discount[0], "source": discount[1]}, "issues": [],
-    }
+def test_the_reader_is_told_about_quantities_and_that_a_unit_is_not_a_number():
+    assert "one quantity of\ngoods" in numbers.PROMPT and "pao" in numbers.PROMPT and "dedh kilo 1.5" in numbers.PROMPT
 
 
-def _mentions(monkeypatch, text, extraction, readings):
-    from qwiklog.ai import gateway
-
-    asked = []
-    monkeypatch.setattr(gateway, "structured", lambda *_: extraction)
-    monkeypatch.setattr(numbers, "read", lambda phrases: asked.append(phrases) or readings[:len(phrases)])
-    return provider.extract_mentions(text), asked
+def test_a_reading_may_be_a_fraction_of_a_quantity_but_money_is_whole_paisa(monkeypatch):
+    _reader(monkeypatch, ["0.125", "0", "1.5", "1234567890123"])
+    found = numbers.values(["a", "b", "c", "d"])
+    assert [numbers.quantity(value) for value in found] == ["0.125", None, "1.5", None]
+    assert [numbers.paisa(value) for value in found] == [None, None, 150, 123456789012300]
 
 
-def test_a_price_said_in_words_is_offered_not_filled(monkeypatch):
-    text = "Aslam ko ek doodh pachpan mein becha"
-    mentions, asked = _mentions(monkeypatch, text, _extraction(price=(5000, "pachpan mein")), [5500])
-    line, = mentions["lines"]
-    assert line["unit_price_paisa"] is None and line["price_stated"] is True
-    assert line["spoken_price"] == {"words": "pachpan mein", "paisa": 5500}
-    assert asked == [["pachpan mein"]]
-
-
-def test_digits_are_used_as_before_and_the_reader_is_not_called(monkeypatch):
-    text = "Aslam ko ek doodh 55 mein becha"
-    mentions, asked = _mentions(monkeypatch, text, _extraction(price=(5500, "55 mein")), [])
-    assert mentions["lines"][0]["unit_price_paisa"] == 5500 and "spoken_price" not in mentions["lines"][0]
-    assert asked == []
-
-
-def test_cash_and_discount_said_in_words_share_one_reading(monkeypatch):
-    text = "Aslam ko ek doodh 200 mein becha, sau diye, bees kam kiye"
-    extraction = _extraction(price=(20000, "200 mein"), paid=(10000, "sau diye"), discount=(2000, "bees kam"))
-    mentions, asked = _mentions(monkeypatch, text, extraction, [2000, 10000])
-    assert asked == [["bees kam", "sau diye"]]
-    assert mentions["paid_paisa"] is None and mentions["spoken_paid"] == {"words": "sau diye", "paisa": 10000}
-    assert mentions["discount_paisa"] is None and mentions["spoken_discount"] == {"words": "bees kam", "paisa": 2000}
-
-
-def test_zero_cash_from_udhaar_is_not_read(monkeypatch):
-    text = "Aslam ko ek doodh 55 mein udhaar becha"
-    mentions, asked = _mentions(monkeypatch, text, _extraction(price=(5500, "55 mein"), paid=(0, "udhaar")), [])
-    assert mentions["paid_paisa"] == 0 and asked == []
-
-
-def test_a_bill_amount_in_words_is_still_asked_about_not_read(monkeypatch):
-    text = "Aslam ko do doodh do sau ka becha"
-    mentions, asked = _mentions(monkeypatch, text, _extraction(price=(10000, "do sau ka"), quantity=("2", "do")), [])
-    assert asked == [] and "spoken_price" not in mentions["lines"][0]
-    assert any("one unit or the whole bill" in issue for issue in mentions["issues"])
-
-
-def test_a_cash_phrase_with_no_amount_leaves_no_suggestion(monkeypatch):
-    text = "Aslam ko ek doodh 55 mein becha, paisay de diye"
-    mentions, asked = _mentions(monkeypatch, text,
-                                _extraction(price=(5500, "55 mein"), paid=(5500, "paisay de diye")), [None])
-    assert asked == [["paisay de diye"]]
-    assert mentions["paid_paisa"] is None and "spoken_paid" not in mentions
-    assert "paisay de diye" not in mentions["accounted"]
+def _entry(price=None, paid=None, discount=None, quantity=("1", "ek"), unit=None):
+    return reading([line("doodh", fact(*quantity), unit, price and fact(*price))], party="Aslam",
+                   paid=paid and fact(*paid), discount=discount and fact(*discount))
 
 
 CATALOG = {
@@ -127,55 +77,106 @@ CATALOG = {
 }
 
 
-def _draft(monkeypatch, mentions):
-    monkeypatch.setattr(capture.provider, "extract_mentions", lambda _: mentions)
-    monkeypatch.setattr(capture.gateway, "audit", lambda *_, **__: None)
-    return capture.extract("Aslam ko ek doodh pachpan mein becha, cash", CATALOG)
+def _draft(monkeypatch, text, extraction, rupees=()):
+    """The draft and what the number reader was sent. `rupees` answers each phrase after "ek"."""
+    calls = []
+    answers = {"ek": "1", "do": "2", **dict(rupees)}
+    draft = run(monkeypatch, text, extraction, CATALOG, numbers=answers, calls=calls)
+    asked = [row.split(": ", 1)[1] for name, sent in calls if name == "amounts" for row in sent.splitlines()]
+    return draft, asked
 
 
-def _said(**line):
-    return {"kind": "sale", "party": "Aslam", "paid_paisa": None, "discount_paisa": 0, "issues": [],
-            "lines": [{"product": "doodh", "quantity": "1", "unit": None, "unit_price_paisa": None,
-                       "price_stated": True, "spoken_price": {"words": "pachpan mein", "paisa": 5500}, **line}],
-            "accounted": ["ek", "pachpan mein"]}
+PACHPAN = "Aslam ko ek doodh pachpan mein becha"
+
+
+def test_a_price_said_in_words_is_offered_not_filled(monkeypatch):
+    draft, asked = _draft(monkeypatch, PACHPAN, _entry(price=(5000, "pachpan mein")), {"pachpan mein": "55"})
+    row, = draft["lines"]
+    assert row["quantity"] == "1" and row["unit_price_paisa"] is None and "price_source" not in row
+    assert row["spoken_price"] == {"words": "pachpan mein", "paisa": 5500}
+    assert asked == ["ek", "pachpan mein"]
+
+
+def test_digits_are_used_as_before_and_only_the_spelled_quantity_is_read_again(monkeypatch):
+    draft, asked = _draft(monkeypatch, "Aslam ko ek doodh 55 mein becha", _entry(price=(5500, "55 mein")))
+    assert draft["lines"][0]["unit_price_paisa"] == 5500 and "spoken_price" not in draft["lines"][0]
+    assert asked == ["ek"]
+
+
+def test_quantity_cash_and_discount_said_in_words_share_one_reading(monkeypatch):
+    text = "Aslam ko ek doodh 200 mein becha, sau diye, bees kam kiye"
+    extraction = _entry(price=(20000, "200 mein"), paid=(10000, "sau diye"), discount=(2000, "bees kam"))
+    draft, asked = _draft(monkeypatch, text, extraction, {"bees kam": "20", "sau diye": "100"})
+    assert asked == ["ek", "bees kam", "sau diye"]
+    assert draft["paid_paisa"] is None and draft["spoken_paid"] == {"words": "sau diye", "paisa": 10000}
+    assert draft["discount_paisa"] is None and draft["spoken_discount"] == {"words": "bees kam", "paisa": 2000}
+
+
+def test_zero_cash_from_udhaar_is_not_read(monkeypatch):
+    extraction = _entry(price=(5500, "55 mein"), paid=(0, "udhaar"))
+    draft, asked = _draft(monkeypatch, "Aslam ko ek doodh 55 mein udhaar becha", extraction)
+    assert draft["paid_paisa"] == 0 and asked == ["ek"]
+
+
+def test_a_bill_amount_in_words_is_still_asked_about_not_offered(monkeypatch):
+    extraction = _entry(price=(10000, "do sau ka"), quantity=("2", "do"))
+    draft, asked = _draft(monkeypatch, "Aslam ko do doodh do sau ka becha", extraction, {"do sau ka": "200"})
+    assert asked == ["do", "do sau ka"] and "spoken_price" not in draft["lines"][0]
+    assert draft["lines"][0]["unit_price_paisa"] is None and "price_source" not in draft["lines"][0]
+    assert any("one unit or the whole bill" in issue for issue in draft["issues"])
+
+
+def test_a_cash_phrase_with_no_amount_leaves_no_suggestion_and_the_total_is_filled(monkeypatch):
+    extraction = _entry(price=(5500, "55 mein"), paid=(5500, "paisay de diye"))
+    draft, asked = _draft(monkeypatch, "Aslam ko ek doodh 55 mein becha, paisay de diye", extraction,
+                          {"paisay de diye": ""})
+    assert asked == ["ek", "paisay de diye"]
+    assert "spoken_paid" not in draft and (draft["paid_paisa"], draft["paid_source"]) == (5500, "total")
+
+
+CASH = "Aslam ko ek doodh pachpan mein becha, cash"
 
 
 def test_a_spoken_price_never_becomes_the_catalogue_price(monkeypatch):
-    line, = _draft(monkeypatch, _said())["lines"]
-    assert line["unit_price_paisa"] is None and "price_source" not in line
-    assert line["spoken_price"] == {"words": "pachpan mein", "paisa": 5500}
+    draft, _ = _draft(monkeypatch, CASH, _entry(price=(5500, "pachpan mein")), {"pachpan mein": "55"})
+    row, = draft["lines"]
+    assert row["unit_price_paisa"] is None and "price_source" not in row
+    assert row["spoken_price"] == {"words": "pachpan mein", "paisa": 5500}
+    assert draft["paid_paisa"] is None and "paid_source" not in draft  # no total from an unconfirmed price
 
 
-def test_a_spoken_price_for_another_unit_is_dropped(monkeypatch):
-    line, = _draft(monkeypatch, _said(unit="kilo"))["lines"]
-    assert line["unit_price_paisa"] is None and "spoken_price" not in line
+def test_a_spoken_price_and_quantity_for_another_unit_are_dropped(monkeypatch):
+    extraction = _entry(price=(5500, "pachpan mein"), unit="kilo")
+    draft, _ = _draft(monkeypatch, "Aslam ko ek kilo doodh pachpan mein becha", extraction, {"pachpan mein": "55"})
+    row, = draft["lines"]
+    assert row["quantity"] is None and row["unit_price_paisa"] is None
+    assert "spoken_price" not in row and "spoken_quantity" not in row
 
 
 def test_cash_said_in_words_is_not_replaced_by_the_total(monkeypatch):
-    mentions = {**_said(unit_price_paisa=5500, spoken_price=None), "spoken_paid": {"words": "sau", "paisa": 10000}}
-    mentions["lines"][0].pop("spoken_price")
-    draft = _draft(monkeypatch, mentions)
+    extraction = _entry(price=(5500, "55 mein"), paid=(10000, "sau"))
+    draft, _ = _draft(monkeypatch, "Aslam ko ek doodh 55 mein becha, sau cash", extraction, {"sau": "100"})
     assert draft["paid_paisa"] is None and "paid_source" not in draft
     assert draft["spoken_paid"] == {"words": "sau", "paisa": 10000}
 
 
-@pytest.mark.parametrize(("reading", "unit", "offered"), [
-    (6500, None, {"words": "painsath", "paisa": 6500}),  # it was the price
-    (None, "painsath", None),  # not an amount: the line is left as the entry reading gave it
+@pytest.mark.parametrize(("rupees", "quoted_unit", "offered"), [
+    ("65", None, {"words": "painsath", "paisa": 6500}),  # it was the price
+    ("", "painsath", None),  # not an amount: the line is left as the entry reading gave it
 ])
-def test_a_number_word_read_as_the_unit_is_offered_as_the_price(monkeypatch, reading, unit, offered):
-    extraction = _extraction()
-    extraction["lines"][0]["unit"] = "painsath"
-    mentions, asked = _mentions(monkeypatch, "Aslam ko ek doodh painsath mein becha", extraction, [reading])
-    line, = mentions["lines"]
-    assert asked == [["painsath"]] and line["quantity"] == "1"
-    assert line["unit"] == unit and line.get("spoken_price") == offered
-    assert line["price_stated"] is (offered is not None)
+def test_a_number_word_read_as_the_unit_is_offered_as_the_price(monkeypatch, rupees, quoted_unit, offered):
+    draft, asked = _draft(monkeypatch, "Aslam ko ek doodh painsath mein becha", _entry(unit="painsath"),
+                          {"painsath": rupees})
+    row, = draft["lines"]
+    assert asked == ["ek", "painsath"] and row.get("spoken_price") == offered
+    assert "price_source" not in row
+    if quoted_unit:  # an unknown unit blocks the figures
+        assert row["quantity"] is None and any("bottle" in issue for issue in draft["issues"])
+    else:
+        assert row["quantity"] == "1"
 
 
 @pytest.mark.parametrize("unit", ["botal", "kilo", "doodh"])
 def test_a_known_unit_or_the_products_name_is_not_sent_to_the_reader(monkeypatch, unit):
-    extraction = _extraction()
-    extraction["lines"][0]["unit"] = unit
-    _, asked = _mentions(monkeypatch, f"Aslam ko ek {unit} doodh becha", extraction, [])
-    assert asked == []
+    _, asked = _draft(monkeypatch, f"Aslam ko ek {unit} doodh becha", _entry(unit=unit))
+    assert asked == ["ek"]

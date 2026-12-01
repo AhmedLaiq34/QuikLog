@@ -3,30 +3,24 @@ from datetime import date
 
 import pytest
 
-from qwiklog import capture
 from qwiklog.ai import gateway
 from qwiklog.ask.questions import prepare_product, reply_product
 from qwiklog.capture import words
 from research.fixtures import CATALOG as ASK_CATALOG
+from tests.capture.stub import fact, line, reading, run
 
 CATALOG = {"products": [{"id": "milk", "name": "Milk", "unit": "bottle", "sale_price_paisa": 15000, "aliases": ["doodh"]}],
            "parties": [{"id": "aslam", "name": "Aslam", "role": "customer", "aliases": []}]}
 
 
-def fact(value, source):
-    return {"value": value, "source": source}
-
-
 def draft(monkeypatch, text, *, price=None, paid=None, quantity="2"):
     spoken = "do" if " do " in f" {text} " else "2"
-    reply = {"kind": fact("sale", "diye"), "party": None, "discount_paisa": None, "issues": [], "paid_paisa": paid,
-             "lines": [{"product": "doodh", "unit": None, "quantity": fact(quantity, spoken), "unit_price_paisa": price}]}
-    monkeypatch.setattr(gateway, "structured", lambda *_: reply)
-    monkeypatch.setattr(capture.provider.numbers, "read", lambda phrases: [5000] * len(phrases))
-    return capture.extract(text, CATALOG)
+    reply = reading([line("doodh", fact(quantity, spoken), None, price)], kind=("sale", "diye"), paid=paid)
+    heard = {phrase: "50" for phrase in [item["source"] for item in (price, paid) if item]}
+    return run(monkeypatch, text, reply, CATALOG, numbers={**heard, "do": "2"})
 
 
-@pytest.mark.parametrize("paid", [None, {"value": 5000, "source": "pachas rupay cash"}])
+@pytest.mark.parametrize("paid", [None, fact(5000, "pachas rupay cash")])
 def test_a_spelled_part_payment_never_becomes_the_whole_total(monkeypatch, paid):
     result = draft(monkeypatch, "2 doodh diye 150 rupay each, pachas rupay cash diye",
                    price=fact(15000, "150 rupay each"), paid=paid)

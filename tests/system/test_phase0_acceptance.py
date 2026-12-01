@@ -23,16 +23,17 @@ def groq(client, monkeypatch):
 
 
 def fact(value, source):
-    return {"value": value, "source": source}
+    return {"value": value, "source": source,
+            "written": "digits" if any(c.isdigit() for c in source) else "words"}
 
 
 def line(product, quantity=None, unit=None, price=None):
-    return {"product": product, "quantity": quantity, "unit": unit, "unit_price_paisa": price}
+    return {"product": product, "terms": [], "quantity": quantity, "unit": unit, "unit_price_paisa": price}
 
 
 def entry(kind, lines, party=None, paid=None):
-    return {"kind": kind, "lines": lines, "party": party, "paid_paisa": paid,
-            "discount_paisa": None, "issues": []}
+    return {"kind": kind and {"value": kind["value"], "source": kind["source"]}, "lines": lines, "party": party,
+            "party_terms": [], "paid_paisa": paid, "discount_paisa": None, "issues": []}
 
 
 async def draft(client, text):
@@ -137,7 +138,7 @@ async def test_ready_names_what_is_broken_while_health_stays_up(client, monkeypa
 
 
 async def test_a_shop_over_its_allowance_gets_a_clear_refusal(client, groq, monkeypatch):
-    monkeypatch.setenv("QWIKLOG_SHOP_DAILY_TOKENS", "2000")
+    monkeypatch.setenv("QWIKLOG_SHOP_DAILY_TOKENS", "3000")  # room for one entry's two calls
     groq(CASH_SALE)
     await draft(client, CASH_WORDS)
     response = await client.post("/api/drafts", json={"text": CASH_WORDS})
@@ -159,10 +160,12 @@ async def test_chosen_model_is_the_default(client, groq):
     assert calls[0]["model"] == "qwen/qwen3.8-27b"
 
 
-async def test_eight_entries_fit_in_one_minute(client, groq, monkeypatch):
+async def test_three_entries_fit_in_one_minute(client, groq, monkeypatch):
+    # Phase 0 required eight. The entry graph makes two or three calls an entry, and its plan accepts
+    # two to three entries a minute (entry-graph-and-fix-pass.md, 5.6).
     monkeypatch.setenv("QWIKLOG_GROQ_MODEL", "qwen/qwen3.8-27b")
     groq(CASH_SALE)
-    for _ in range(8):
+    for _ in range(3):
         await draft(client, CASH_WORDS)
 
 

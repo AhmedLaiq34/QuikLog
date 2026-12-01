@@ -43,15 +43,19 @@ _exchange = ContextVar("qwiklog_model_exchange", default=None)
 
 
 @contextmanager
-def record():
+def record(*, share=False):
     """Collect what a call used and received, for the audit store. Nothing here is logged.
-    A call that was sent also leaves latency_ms, and tokens when Groq reported them."""
+    A call that was sent also leaves latency_ms, and tokens when Groq reported them.
+    A record inside another hides its calls from the outer one, unless it shares them."""
+    outer = _exchange.get()
     exchange = {}
     token = _exchange.set(exchange)
     try:
         yield exchange
     finally:
         _exchange.reset(token)
+        if share and outer is not None:
+            outer.update(exchange)
 
 
 @contextmanager
@@ -392,16 +396,20 @@ def completion(role, instruction, text, response_format, output_tokens):
 
 
 def output_cap(role: str, text: str, model: str) -> int:
-    """The most a reply may write. Kept close to need, because the cap counts against the output
-    limit when a request starts. Measured on Qwen: a one-line entry writes 56 to 130 tokens, each
-    further item about 40, and a question under 40 (ADR 001). The gpt-oss room is not yet measured
-    against these caps. The number reader sizes its own."""
+    """The most a reply may write, for the shopkeeper's words `text`. Kept close to need, because the
+    cap counts against the output limit when a request starts. Measured on Qwen before the entry reply
+    carried search words: a one-line entry wrote 56 to 130 tokens, each further item about 40, and a
+    question under 40 (ADR 001). The entry and review figures above those are estimates, not yet
+    measured, and so is the gpt-oss room. The number reader sizes its own."""
     room = _reasoning_room(role, model)
     if role == "question":
         return 120 + room
     items = len(re.findall(r"\baur\b|\band\b|اور|[,،]", text, re.IGNORECASE))
-    base = 200 if role == "review" else 150
-    return min(1000, base + room + len(text) + 40 * items)
+    # The entry reply lists search words for each name, so it and each of its items need more.
+    # The review answers in labels and numbers, never the words back. It shares a minute's output
+    # limit with the reading before it, so a long entry must not make it ask for the whole limit.
+    base, item, ceiling = (200, 40, 600 + room) if role == "review" else (250, 80, 1000)
+    return min(ceiling, base + room + len(text) + item * items)
 
 
 def structured(role: str, instruction: str, text: str, schema: dict) -> dict:

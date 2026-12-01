@@ -1,0 +1,123 @@
+"""The smoke suite's recorder and scorer (evals/run.py --suite graph). No model is called."""
+import json
+
+import pytest
+
+from evals import run
+from tests.groq_stub import stub_groq
+
+CASES = run.load(run.ROOT / "graph" / "smoke.jsonl")
+SNAPSHOT = json.loads((run.ROOT / "graph" / "catalog.json").read_text(encoding="utf-8"))
+
+
+def _fact(value, source, written="digits"):
+    return {"value": value, "source": source, "written": written}
+
+
+# smoke-04: "Bilal ko 2 dudh 150 each udhaar"
+SPELLING = {
+    "kind": {"value": "sale", "source": "udhaar"},
+    "lines": [{"product": "dudh", "terms": ["doodh", "milk"], "quantity": _fact("2", "2"), "unit": None,
+               "unit_price_paisa": _fact(15000, "150 each")}],
+    "party": "Bilal", "party_terms": ["Bilal"], "paid_paisa": _fact(0, "udhaar", "words"),
+    "discount_paisa": None, "issues": [],
+}
+
+
+def test_a_case_is_recorded_through_the_api_with_every_step_and_scored(disposable_database, monkeypatch, tmp_path,
+                                                                     capsys):
+    monkeypatch.setenv("QWIKLOG_BUDGET", "research")  # record_graph sets it; restore it afterwards
+    stub_groq(monkeypatch, SPELLING)
+    case, path = CASES[3], tmp_path / "graph.jsonl"
+    assert case["id"] == "smoke-04"
+    run.record_graph([case], SNAPSHOT, path)
+    item, = run.load(path)
+    assert item["http"] == 201 and item["error"] is None
+    assert [step["node"] for step in item["steps"]] == ["read", "lookup", "review", "guard"]
+    assert item["tokens"] == 2 * 680 and json.loads(item["steps"][0]["raw_output"]) == SPELLING
+    assert item["records"][item["payload"]["party_id"]] == "Bilal"
+
+    summary, (result,) = run.report_graph([case], [item], verbose=True)
+    assert (summary["scored"], summary["calls"], summary["tokens"]) == (1, 2, 1360)
+    # The database lookup found Milk by a search word, and the draft says what the owner should check.
+    assert result["wrong_values"] == result["wrong_records"] == result["left_blank"] == []
+    assert any("dudh" in issue for issue in item["payload"]["issues"])
+    run.record_graph([case], SNAPSHOT, path)  # already saved: not run again
+    assert len(run.load(path)) == 1
+    assert "smoke-04" in capsys.readouterr().out
+
+
+def test_a_saved_case_is_scored_without_a_database_or_model():
+    names = {"m": "Milk", "a": "Aslam Khan", "b": "Aslam Baig"}
+    expected = {"kind": "sale", "party": "ask", "paid": 2000, "discount": 0,
+                "lines": [{"product": "Milk", "quantity": "2", "price": 500},
+                          {"product": "ask", "quantity": "1", "price": None}]}
+    payload = {
+        "kind": "sale", "party_id": "a", "paid_paisa": None, "discount_paisa": 0, "issues": ["Check it."],
+        "spoken_paid": {"words": "2 hazaar", "paisa": 200000, "other_paisa": 200},
+        "lines": [
+            {"product_id": "m", "quantity": "3", "unit_price_paisa": None,
+             "spoken_price": {"words": "5 sau", "paisa": 50000}},
+            {"product_id": None, "choices": ["a"], "quantity": None, "unit_price_paisa": 700,
+             "spoken_quantity": {"words": "ek", "value": "1"}},
+        ],
+    }
+    read = {"kind": {"value": "sale"}, "discount_paisa": None, "paid_paisa": {"value": 200},
+            "lines": [{"quantity": {"value": "2"}, "unit_price_paisa": {"value": 50000}},
+                      {"quantity": {"value": "do"}, "unit_price_paisa": None}]}
+    review = {"kind": "unclear", "paid_paisa": 200000, "discount_paisa": None,
+              "lines": [{"n": 1, "quantity": "3", "unit_price_paisa": None},
+                        {"n": 2, "quantity": None, "unit_price_paisa": 700}]}
+    step = {"model": "m", "latency_ms": 10, "tokens": 100}
+    item = {"id": "x", "payload": payload, "records": names, "tokens": 200,
+            "steps": [{**step, "node": "read", "raw_output": json.dumps(read)},
+                      {**step, "node": "review", "raw_output": json.dumps(review)},
+                      {"node": "guard", "model": None, "latency_ms": 1, "raw_output": None}]}
+    result = run.graph_case({"id": "x", "expected": expected}, item)
+    assert (result["calls"], result["tokens"], result["latency_ms"]) == (2, 200, 20)
+    assert [note.split(":")[0] for note in result["wrong_values"]] == ["line 1 quantity", "line 2 price"]
+    assert result["unwarned_values"] == result["wrong_values"]
+    assert result["wrong_records"] == result["unwarned_records"] == ["party: expected ask, chose Aslam Khan"]
+    assert [note.split(":")[0] for note in result["offered_right"]] == ["paid", "line 1 price", "line 2 quantity"]
+    assert [note.split(":")[0] for note in result["offered_wrong"]] == ["paid"]
+    # Reading to final: the offered 2,000 mends the reading's 2; the quantity was broken; 7 was added.
+    assert [note.split(":")[0] for note in result["read_fixed"]] == ["paid", "line 2 quantity"]
+    assert [note.split(":")[0] for note in result["read_broke"]] == ["line 1 quantity", "line 2 price"]
+    assert [note.split(":")[0] for note in result["review_right"]] == ["paid"]
+    assert [note.split(":")[0] for note in result["review_wrong"]] == ["line 1 quantity", "line 2 price"]
+    summary, _ = run.report_graph([{"id": "x", "text": "w", "expected": expected}], [item], verbose=False)
+    assert (summary["wrong_values"], summary["unwarned_values"], summary["wrong_records"]) == (2, 2, 1)
+
+
+def test_a_failed_case_is_reported_as_failed():
+    item = {"id": "x", "payload": None, "error": "The review model left out an item.", "tokens": 5, "steps": []}
+    summary, (result,) = run.report_graph([{"id": "x", "text": "w", "expected": {}}], [item], verbose=True)
+    assert summary["failed"] == 1 and result["failed"] == item["error"]
+
+
+@pytest.mark.parametrize("role", ["numbers", "review"])
+def test_the_last_reading_call_is_not_confused_with_the_later_calls(monkeypatch, role):
+    from qwiklog.ai import gateway
+
+    shop = "11111111-1111-4111-8111-111111111111"
+    with gateway.trace(shop):
+        for name, tokens in (("entry", 1), (role, 2)):
+            gateway.audit("model.request", role=name, count=1)
+            gateway.audit("model.result", role=name, tokens=tokens)
+    assert run.last_call(shop)["tokens"] == 1
+
+
+@pytest.mark.parametrize(("review", "saved"), [
+    ({"unexpected": "shape"}, True),  # the model replied and its reply failed: a result
+    (None, False),  # no model could be reached: left to be run again
+])
+def test_a_failure_is_saved_only_when_a_model_replied(disposable_database, monkeypatch, tmp_path, review, saved):
+    monkeypatch.setenv("QWIKLOG_BUDGET", "research")
+    if review is not None:
+        stub_groq(monkeypatch, SPELLING, review=review)
+    path = tmp_path / "graph.jsonl"
+    run.record_graph([CASES[3]], SNAPSHOT, path)
+    items = run.load(path)
+    assert len(items) == saved
+    if saved:
+        assert items[0]["http"] == 502 and items[0]["payload"] is None and "review" in items[0]["error"]

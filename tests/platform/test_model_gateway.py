@@ -153,12 +153,12 @@ def reply(status=200, *, finish="stop", usage=None, message=None):
 
 def test_output_limit_counts_what_was_written_plus_the_next_cap(store, monkeypatch):
     monkeypatch.setenv("QWIKLOG_GROQ_MODEL", "qwen/qwen3.8-27b")
-    monkeypatch.setenv("QWIKLOG_GROQ_OTPM", "450")
+    monkeypatch.setenv("QWIKLOG_GROQ_OTPM", "550")
     monkeypatch.setattr(gateway.httpx, "post", reply())
-    for _ in range(3):  # each caps at 168 and writes 140: 0, 140 and 280 written leave room
+    for _ in range(3):  # each caps at 268 and writes 140: 0, 140 and 280 written leave room
         interpret()
     with pytest.raises(Problem) as err:
-        interpret()  # 420 written and 168 more would not fit
+        interpret()  # 420 written and 268 more would not fit
     assert err.value.status == 429
     with sqlite3.connect(store) as db:
         assert db.execute("SELECT DISTINCT tokens, output FROM calls").fetchall() == [(700, 140)]
@@ -197,7 +197,7 @@ def test_an_unknown_outcome_keeps_its_reservation(store, monkeypatch):
         interpret()
     with sqlite3.connect(store) as db:
         tokens, output = db.execute("SELECT tokens, output FROM calls").fetchone()
-    assert output == 518 and tokens > output
+    assert output == 618 and tokens > output
 
 
 def test_a_request_too_large_for_the_account_says_retrying_will_not_help(store, monkeypatch):
@@ -236,12 +236,12 @@ def test_the_output_cap_covers_the_measured_replies_with_room_to_spare():
 
 @pytest.mark.parametrize(("model", "role", "words", "cap"), [
     ("qwen/qwen3.8-27b", "question", "x" * 50, 120),
-    ("qwen/qwen3.8-27b", "entry", "do chai aur doodh", 150 + 17 + 40),
+    ("qwen/qwen3.8-27b", "entry", "do chai aur doodh", 250 + 17 + 80),
     ("qwen/qwen3.8-27b", "review", "do chai aur doodh", 200 + 17 + 40),
     ("qwen/qwen3.8-27b", "entry", "x" * 4000, 1000),
-    ("qwen/qwen3.8-27b", "review", "x" * 4000, 1000),
+    ("qwen/qwen3.8-27b", "review", "x" * 4000, 600),
     ("openai/gpt-oss-20b", "question", "x" * 50, 400),
-    ("openai/gpt-oss-120b", "entry", "doodh", 505),
+    ("openai/gpt-oss-120b", "entry", "doodh", 605),
     ("openai/gpt-oss-120b", "review", "doodh", 555),
     ("openai/gpt-oss-120b", "entry", "x" * 4000, 1000),
 ])
@@ -251,7 +251,7 @@ def test_each_model_gets_its_own_reply_limit(model, role, words, cap):
 
 @pytest.mark.parametrize(("model", "role", "sent_cap"), [
     ("qwen/qwen3.8-27b", "numbers", 70), ("openai/gpt-oss-20b", "numbers", 420),
-    ("qwen/qwen3.8-27b", "entry", 168), ("openai/gpt-oss-20b", "entry", 518),
+    ("qwen/qwen3.8-27b", "entry", 268), ("openai/gpt-oss-20b", "entry", 618),
     ("openai/gpt-oss-20b", "review", 568),
 ])
 def test_the_limit_sent_to_groq_suits_the_model(store, monkeypatch, model, role, sent_cap):
