@@ -1,6 +1,6 @@
 # ADR 001: Groq free-tier model and measurements
 
-30 November 2026, completed 1 December 2026 (task 0.7). Status: **final for Phase 0**, with two console checks open for the owner (below). The Track E validation set will re-test the choice.
+30 November 2026, completed 1 December 2026 (task 0.7). Status: **final for Phase 0**. The owner closed the two console checks on 1 December 2026. The Track E validation set will re-test the choice.
 
 ## Decision
 
@@ -31,10 +31,10 @@ So from the day this limit applied, no entry or question could succeed, and the 
 | --- | --- | --- |
 | Is usage counted per model? | Yes. After four Qwen calls, `gpt-oss-20b` still had 999 of 1,000 daily requests | Response headers, 1 December |
 | Who shares a limit? | The whole organization, not each key. Teammates need their own organization | [Rate limits](https://console.groq.com/docs/rate-limits) |
-| Separate input and output limits? | Output: yes, as above. Input: not observed. **Owner:** hover over tokens per minute on the Limits page | Probe; docs |
+| Separate input and output limits? | Yes: 7,000 input and 1,000 output tokens a minute on `qwen3.8-27b` | Owner, [Limits page](https://console.groq.com/settings/limits) |
 | Are cached tokens counted? | No | [Rate limits](https://console.groq.com/docs/rate-limits) |
 | Data retention | Inference data is not retained by default. Inputs and outputs may be logged for up to 30 days for reliability or abuse. Stored in the United States | [Your data](https://console.groq.com/docs/your-data), read 1 December |
-| Zero Data Retention | Available to every customer in Data Controls. **Owner:** decide and switch it on | Same page |
+| Zero Data Retention | Available to every customer in Data Controls. The owner is not concerned about retention, so nothing was changed | Same page; owner |
 
 Groq's terms of use were not reviewed. Do that before any real shop's data is sent.
 
@@ -61,6 +61,7 @@ A 4,000-character entry was accepted both in Roman Urdu (2,222 input tokens, 2,8
 - **Input:** request bytes divided by 3.5, plus 64. Measured requests ran 4 to 8 bytes a token.
 - **Output cap:** questions 120. Entries 150 + one per character + 40 per "aur", "and" or comma, at most 1,000.
 - **Output limit:** tokens written in the last 60 seconds plus the new cap must stay within 1,000. This window is stricter than Groq's, which appears to refill continuously.
+- **Input limit:** not enforced separately. The input estimate and output cap hold more than the real call uses, so the total-token limit stops a minute before 7,000 input is reached. Simulated with the measured token counts: 24 questions (6,672 input), 8 entries (5,760) or 1 entry of 4,000 characters (2,387). Revisit if the estimate is tightened or the input limit drops.
 - **A call Groq rejects** (any status but 200) holds no tokens, so a retry is not refused. It still counts as a request. A call with no answer keeps its reservation.
 
 ### What it means for a shop

@@ -597,7 +597,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 
 ## 18. Open items
 
-- **Groq account checks** (0.7): per-model counting, data-use terms and any separate input and output limits. Teammates need their own keys.
+- **Groq terms of use:** not reviewed. Read them before real shop data. Teammates need their own keys.
 - **Research venue and the supervisor's agreement** to any change of question: settle during R0.
 - **Party merging** (2.2): support it, or retire one record and redirect.
 - **A free demo host** (6): decide only if one fits the terms.
@@ -606,7 +606,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 
 | Phase | Started | Finished | Log | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/implementation/phases/phase-0.md) | All tasks and exit checks done. Review the [decisions taken](docs/decisions/phase-0-decisions.md). Open: Groq console checks, Track E review and splits |
+| 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/implementation/phases/phase-0.md) | All tasks and exit checks done. Review the [decisions taken](docs/decisions/phase-0-decisions.md). Open: Track E review and splits |
 | R0 | | | | |
 | 1 | | | | |
 | 2 | | | | |

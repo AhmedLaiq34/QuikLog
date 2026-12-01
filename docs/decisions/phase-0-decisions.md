@@ -17,7 +17,6 @@ These affect money, your repository or your quota. Numbers refer to the full tab
 | 33 | While an approval's outcome is unknown, the card is locked | Power cut during Approve: only Retry works |
 | 30 | Viewers can read the books but no longer ask questions | |
 | 19, 27 | Live Groq runs used about 80,000 tokens, 40% of one day's free quota, without asking again | |
-| 21 | ADR 001 is marked final although two console checks are open | |
 
 ## Confusions found in the plan
 
@@ -59,7 +58,7 @@ See section 10 of the [phase log](../implementation/phases/phase-0.md).
 | 18 | 0.7 | Each entry's output cap is sized from its words instead of a fixed 1,024. A long many-item entry can be cut off and refused with "split it" | The cap counts against the output limit. A fixed large cap would allow only one entry at a time | Tune `output_cap` in `qwiklog/ai/gateway.py` |
 | 19 | 0.7 | Live measurement calls were made without asking again: about 60 calls and 40,000 tokens (20% of a day) in task 0.7 | The plan you ordered includes this run, and you were asleep | |
 | 20 | 0.7 | Added a small evaluation runner (`evals/run.py`) with 30 entry and 22 question cases I wrote, and saved their replies | The measurement, the 0.9 regression tests and Track E all need them. The cases are unreviewed development data | Have a second person review `evals/*/dev.jsonl` |
-| 21 | 0.7 | ADR 001 is marked final although two console checks are open (input limit breakdown, Data Controls) | Only you can see the console | Reopen the ADR after checking |
+| 21 | 0.7 | ADR 001 was marked final while two console checks were open. **Closed 1 December:** 7,000 input and 1,000 output tokens a minute; the owner is not concerned about data retention | Only the owner could see the console | |
 | 22 | 0.9 | Cash from the model is kept only if the words state the amount, or it is zero with credit or no-cash words. A total the model worked out is dropped, and Python fills it only for cash words | The plan says the model never calculates. Applied to purchases too, not only cash sales | Limit the fill to sales in `capture/__init__.py` |
 | 23 | 0.9 | The catalogue price is not used when the words contain a figure the draft does not account for, such as "160 mein" | Silently showing PKR 150 when 160 was said would be the worst kind of error. Spelled-out figures ("ek sau sath") are not caught | |
 | 24 | 0.9 | When the quantity is exactly 1, a stated amount is accepted as the unit price without "each" or "fi" | For one unit the total and the unit price are the same | |

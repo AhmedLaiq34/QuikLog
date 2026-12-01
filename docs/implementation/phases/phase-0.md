@@ -204,7 +204,7 @@ CI blocks on any `pip-audit` finding and on `npm audit` findings of high severit
 - [x] Every entry and question, including failures, can be reconstructed from PostgreSQL. *`tests/system/test_audit.py`. Voice transcription is not covered (Phase 5).*
 - [x] A viewer cannot spend model quota or run the experiment. A shop over its allowance gets a clear refusal.
 - [x] The pilot output is unchanged after the package split. *Byte-identical, checked in CI on every pull request.*
-- [x] ADR 001 is final, and eight entries in one minute are accepted. *Live: eight in 5.5 seconds. The ADR has two console checks open for the owner.*
+- [x] ADR 001 is final, and eight entries in one minute are accepted. *Live: eight in 5.5 seconds.*
 - [x] *(added)* `create-shop` makes an empty shop, and no default token remains.
 - [x] *(added)* `/api/ready` reports an unreachable database.
 
@@ -251,9 +251,9 @@ CI blocks on any `pip-audit` finding and on `npm audit` findings of high severit
 
 | Item | Why it is open |
 | --- | --- |
-| Groq console: hover over tokens per minute for an input limit; decide on Zero Data Retention in Data Controls; read the terms of use before real shop data | Only the account owner can see the console |
+| Read Groq's terms of use before real shop data | Not reviewed. The input limit (7,000 a minute) was confirmed and data retention set aside by the owner on 1 December |
 | A second person reviews `evals/*/dev.jsonl`; write validation and test splits (Track E targets 60/40/40) | One unreviewed author wrote the 52 development cases |
 | Re-test the model choice on a validation set (task 0.7) | There is no validation set yet |
 | Regenerate `QWIKLOG_BUILD_PLAN.pdf` and `docs/guides/groq-workflows.pdf` | They predate Phase 0. The guide still describes offline behaviour |
-| Remove `QWIKLOG_CAPTURE_MODE` and `QWIKLOG_QUERY_MODE` from each `.env` | No longer read |
+| Teammates remove `QWIKLOG_CAPTURE_MODE` and `QWIKLOG_QUERY_MODE` from their `.env` | No longer read. Done in the owner's |
 | Assign streams A, B and C | Owner's decision, after Phase 0 |
