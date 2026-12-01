@@ -49,7 +49,7 @@ Ordered by how much it could hurt if missed.
 3. **Groq's terms of use have not been read.** Required before any real shop's data is sent.
 4. **The model is a Groq preview model** (`qwen/qwen3.8-27b`) that may be withdrawn at short notice. There is no automatic switch, by design.
 5. **Throughput is tight.** The account allows 1,000 output tokens a minute on this model: about eight one-line entries a minute for the whole account, fewer if longer.
-6. **The code checks are word lists, with known gaps** (section 15). For example, "ek doodh becha pachpan mein" (55) is not noticed as a spoken figure. If the model also drops that price, the sale gets the catalogue price, marked as such on the card.
+6. **The code checks are word lists, with known gaps** (section 15). For example, "ek doodh becha pachpan mein" (55) is not noticed as a spoken figure. If the model also drops that price, the sale gets the catalogue price, marked as such on the card. **Update, 1 December, after this report:** the usual outcome was worse, a wrong spoken price with no mark. It has since been changed: see [Phase_0_Pipeline_Issues.md](Phase_0_Pipeline_Issues.md).
 7. **Streams A, B and C are not assigned.** The owner built Phase 0 alone and will assign them with the team.
 8. **Two PDFs are stale:** `QWIKLOG_BUILD_PLAN.pdf` and `docs/guides/groq-workflows.pdf`.
 

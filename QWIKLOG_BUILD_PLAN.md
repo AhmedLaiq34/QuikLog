@@ -66,9 +66,10 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 
 **Engineering rules**
 
-- **The principle stays:** the model interprets words, Python validates and resolves, PostgreSQL computes every amount, and the human approves every posting.
+- **The principle stays:** the model interprets words, Python validates, PostgreSQL computes every amount, and the human approves every posting.
+- **No code interprets the user's language** (owner, 1 December 2026). Reading the words, matching them to records and understanding numbers, spellings and wording belong to model steps only. Code may check the shape of a model reply, check that a quoted phrase appears in the words, check that a chosen ID was among those offered, compare two model readings, run fixed database lookups on search words the model wrote, and compute amounts. Number-word tables, spelling keys, word lists and code-based name matching are out. The Phase 0 checks in `capture/words.py`, `capture/vocab.py` and the question qualifiers break this rule; they stay until the Phase 3 pipeline matches or beats them on the evaluation sets, then they are removed. Whether a number-word table may be used **only to flag** a mismatch (never to fill a field) is the owner's decision after the number-word experiment (section 10, 3.0).
 - **No fallbacks unless they make sense.** The product is built around LLMs and is not expected to work without them. Every fallback that is added, kept or found is reported to the owner and listed in the register below.
-- **No offline interpretation mode** (after task 0.10). Deterministic Python stays for name resolution, number and wording checks, validation and every calculation.
+- **No offline interpretation mode** (after task 0.10). Deterministic Python stays for validation and every calculation.
 - **Tests and CI never call Groq.** They use recorded or stubbed model replies. Each developer uses their own free-plan key, kept in `.env`.
 - **Never edit an applied migration.** Add `006_*.sql` onwards. A new event kind needs its own balance validator, a review of the reporting views and reader grants, and (if it moves money out) the posting-lock and cash-availability triggers.
 - **Money is integer paisa, quantities are decimal strings,** the business calendar is Asia/Karachi and IDs are UUIDs.
@@ -88,8 +89,11 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 | --- | --- | --- |
 | A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
 | A wrong transcript can be re-recorded, edited or typed instead | Voice review (Phase 5) | Keep: typing is a normal input and still uses the model |
-| A sale with no stated price takes the catalogue price, marked as such. Not applied when the words hold an unexplained figure | `capture/__init__.py`, draft card | Keep: shown before approval |
+| A sale with no stated price takes the catalogue price, marked as such. Not applied when the words hold an unexplained figure, or when a price was said in words | `capture/__init__.py`, draft card | Keep: shown before approval. Known gap: if the entry reading drops a price completely (no price and no stray unit), the catalogue price still fills |
 | Cash words with no amount ("cash", "paisay de diye", "paid in full"): the invoice total is filled in as cash, marked as such | `capture/__init__.py`, `capture/words.py`, draft card | Keep: shown before approval. Added in 0.9 |
+| An amount of money said without digits is not filled in. A second model call (the number reader) suggests it and the owner taps to use it. If the reader gives no amount, the card asks the owner to type it. If the reader call itself fails, the whole entry fails with an error | `capture/numbers.py`, `capture/provider.py`, draft card | Keep: nothing said in words reaches the books unconfirmed. Added 1 Dec 2026 |
+| A cash phrase without digits in which the number reader finds no amount ("paisay de diye") is ignored, and the cash-words rule above then applies | `capture/provider.py` | Keep: no amount was said. Added 1 Dec 2026, replacing a word-list check |
+| A word the entry reading gave as the unit, which is not a known unit and came with no price and a quantity of 1, is taken as the price suggestion if the number reader reads an amount from it | `capture/provider.py` | Keep: seen live ("painsath" returned as the unit). Added 1 Dec 2026 |
 | A question whose period the model left out takes it from the words (aaj, abhi, now, kal) | `ask/questions.py` | Keep: the words state it. Added in 0.9 |
 | A unit equal to the product's own name ("3 jam") is read as no unit | `capture/__init__.py` | Keep: the quantity is shown in the product's unit. Added in 0.9 |
 | A currency word the model gives as the unit of a money question ("rupay") is ignored | `ask/questions.py` | Keep: the word names money, not a product unit. Added in 0.9, registered 1 Dec 2026 |
@@ -327,7 +331,7 @@ Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, e
 - Collisions between entities of the same role are stored and disable automatic selection. The same word for different roles (customer Malik and supplier Malik) is told apart by the field being filled.
 - Correcting an alias retires the old revision. Posted lines keep their original IDs. The app lists affected receipts and points to the correction flow.
 - **A vocabulary snapshot ID:** entry and questions resolve against the same versioned snapshot, so research can freeze one.
-- **One shared resolver** in `qwiklog/vocabulary/`, replacing both `capture/vocab.py` matching and `intent._rank`. It handles normalisation (Unicode, case, digits, Urdu letter variants), Roman Urdu spelling variants, exact matching, ranked fuzzy suggestions, and pack size and unit in the label. It auto-selects only a single exact active match.
+- **One shared lookup** in `qwiklog/vocabulary/`, replacing both `capture/vocab.py` matching and `intent._rank` (changed 1 December 2026 under the rule in section 3). `search_products(shop, terms)` and `search_parties(shop, role, terms)` take search words written by the model (for example `milk`, `doodh`, `dudh`, `دودھ`), search names and active aliases (PostgreSQL `pg_trgm`), and return a short list of about 5 to 8 records with pack size and unit in the label. The lookup never chooses: the model picks from the list or asks, and code accepts only an offered ID. Aliases are stored in every script the shop uses. Measure the short list's recall on Track E (research report, experiment 4).
 
 **2.4 Pack conversions**
 - Per-product, versioned conversions (for example 1 carton = 12 bottles, 1 pao = 250 g).
@@ -366,7 +370,16 @@ The owner's earlier design (rewriter, tool-using agent with read-only database t
   2. a single call plus one conditional second call that sees a shortlist of candidates and returns one offered ID or "ask";
   3. a tool-calling agent with read-only lookup tools and a step limit;
   4. any of these with a query rewriter or a reviewer model added.
-- **Not a candidate:** an offline rule parser as a first step or fallback (owner's decision, 30 November 2026). Deterministic checks on the model's reply, such as for credit wording and numbers, are in scope.
+- **Not a candidate:** an offline rule parser as a first step or fallback (owner's decision, 30 November 2026), or any code that interprets the words (section 3, 1 December 2026). Checks on the model's reply that read no language are in scope: shape, quotes present in the words, offered IDs, agreement between two readings.
+
+**Research done, 1 December 2026** ([report](docs/research/entry-pipeline-report.md), [notes](docs/research/entry-pipeline-notes/)). Recommended, pending the owner's approval in ADR 004:
+1. **Call A, read:** every field with the exact words it came from; each number field has a quote or says "not said"; search words for each product and party; a one-line English gloss in the same reply (no separate translation call).
+2. **Fixed lookups:** 2.3's search returns short lists, labelled `p1`, `c1`, and so on.
+3. **Call B, choose and count, without seeing Call A's numbers:** an offered ID or "ask" per mention, and every number the sentence expresses with its value and role.
+4. **Code compares:** each ID was offered; both readings agree on every number; every number Call B heard is used in the draft. A number heard but unused turns the field red, and approval waits for one tap.
+5. **Card:** each value shows its source ("55 heard: 'pachpan'", "50 from your list, not heard").
+
+Estimated 1,250 tokens and 2 calls per entry (about 160 entries a day for the account, against about 240 today). Rejected, with measured reasons in the report: a separate translate-first call, model-written SQL, a tool-calling agent loop, the whole catalogue in the prompt, sampling three times and voting, and a model judge that reviews the draft. Groq does not combine strict structured output with tool calls, so code runs the steps. Check whether Groq enforces strict schemas on `qwen/qwen3.8-27b` (the sources disagree). Experiment 1 (number words) was run on 1 December 2026 ([results](docs/research/number-words-experiment.md)): the model misreads most Roman Urdu number words above 20, and a second reading often repeats the same wrong number (both readings gave the identical wrong value in 30 of 79 sentences). Steps 3 and 4 therefore catch a dropped number but **not a misread one**. ADR 004 must say how spoken amounts are handled before this design is approved.
 - **For each candidate:** expected accuracy, Groq calls and tokens per turn under the free-tier limits, latency, how often quota would refuse it, failure modes, what shop data the model sees, and how it is audited.
 - **Prototype and measure** the two or three strongest candidates on the development set only. Report field accuracy, the rate of wrong values shown without a warning, calls and tokens per successful draft, and latency.
 - **Deliver** ADR 004 with the recommendation, the evidence and the rejected options, and apply the same decision to questions (Phase 4).
@@ -377,7 +390,7 @@ The owner's earlier design (rewriter, tool-using agent with read-only database t
 1. **Transaction kinds.** Extract every kind from Phase 1, each with its own typed schema and validator: sale, purchase, customer receipt, supplier payment, expense, sales return, supplier return. Recognise the kind first (per ADR 004), then extract with that kind's schema, so each request stays small.
 2. **Multi-item entries**, with item order preserved.
 3. **Settlement details:** split tenders, credit, discount scope (whole bill or per item, asking when unclear), the stated price basis (each, per weight or line total), and a stated bill total that differs from the computed total blocks approval.
-4. **Number handling:** a deterministic table of Roman Urdu and Urdu number words ("do", "dhai sau", "ڈیڑھ سو") and Urdu digits. Every extracted number is checked against its source words, or is highlighted as unverified on the card.
+4. **Number handling:** every extracted number carries its source words, and the second reading (Call B) lists every number independently. A disagreement, or a number heard but not used, is highlighted on the card and blocks approval until the owner chooses. No code table of number words (section 3) unless the owner allows a flag-only table after experiment 1.
 5. **Clarification as a short conversation on the draft.** Code decides which field is unresolved and asks about it, offering catalogue choices where possible. Each reply makes a new revision, and the earlier approval is invalidated. Any field that is still uncertain stays blank with its issue, and never erases the others.
 6. **Payments by voice or text:** "Aslam ne 500 diye" becomes a receipt preview with allocations. "Ali ke khate mein paanch sau" asks whether it is a payment or a credit sale.
 7. **Confirmation card:** show the business date, stock change, payments and amount due, and highlight any field the model filled that the user has not checked.
@@ -537,7 +550,7 @@ Prompt, model and architecture choices cannot be made without data. This track s
 
 **Splits:** development (free to tune on), validation (for choosing between options) and test (frozen, run once per phase that claims a result). The `refinement/language.md` acceptance fixtures and every sentence quoted in prompts are development data.
 
-**Sources:** the team writes sentences in the way shopkeepers talk. Each sentence is reviewed by a second person for natural wording and correct expected output.
+**Sources:** the team writes sentences in the way shopkeepers talk. Each sentence is reviewed by a second person for natural wording and correct expected output. **Start collecting real shopkeeper sentences now** (with consent, names changed): every published system in the research report tested on real user wording, and Phase 3's choice depends on it. Include several spellings per item (dudh, doodh, دودھ), number words from 1 to 99, sau and hazaar compounds, sawa, dedh, dhai and paune, prices per unit and as a total, sentences with no price, two-item sentences, non-transactions ("aaj kuch nahi bika") and a product named like an instruction. Score whole entries as well as fields.
 
 **Scorer:** `python -m evals.run --suite entry --split validation`, run by hand against Groq. It reports:
 - schema validity;
@@ -575,6 +588,7 @@ evals/           entry/, ask/, voice/ cases and the scorer
 research/        benchmark, fixtures, pilot and study runner, results
 docs/Phase 0 Docs/  Phase 0 log, decisions, ADR 001 and completion report
 docs/decisions/  ADRs from Phase 1 on
+docs/research/   design research reports and their source notes
 docs/implementation/phases/  one log per phase
 ops/             Makefile, compose, Dockerfiles, backup scripts
 ```
@@ -596,11 +610,14 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | 30 Nov 2026 | Interpretation model: `qwen/qwen3.8-27b`, provisional (ADR 001) |
 | 30 Nov 2026 | Only the shop owner uses the model: a khata is the owner's book. Whether the viewer role stays is decided in Phase 2 |
 | 30 Nov 2026 | The owner builds all of Phase 0. Streams are assigned afterwards |
+| 1 Dec 2026 | No code interprets the user's language: model steps read words, match records and understand numbers. Code validates, looks up and computes (section 3) |
+| 1 Dec 2026 | Not "translate to English, then text-to-SQL" as separate steps: the model writes an English gloss and search words in its reading, and fixed lookups run them (research report). Final architecture in ADR 004 |
 
 ## 18. Open items
 
 - **Groq terms of use:** not reviewed. Read them before real shop data. Teammates need their own keys.
 - **Research venue and the supervisor's agreement** to any change of question: settle during R0.
+- **Spoken amounts (defect found and fixed, 1 December 2026):** a price said in words could reach the card wrong with no warning. Such amounts are now offered, not filled ([results](docs/research/number-words-experiment.md)). History: [Phase 0 pipeline issues](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md). Still open: quantities said in words are filled unchecked, and amounts mixing digits and words ("5 sau") are left blank without a suggestion.
 - **Party merging** (2.2): support it, or retire one record and redirect.
 - **A free demo host** (6): decide only if one fits the terms.
 
@@ -612,7 +629,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | R0 | | | | |
 | 1 | | | | |
 | 2 | | | | |
-| 3 | | | | |
+| 3 | | | | Early work, 1 Dec 2026: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md) and a number-reader step for spoken amounts, built early at the owner's request, before this phase's entry conditions and ADR 004 ([history](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md)). Not started otherwise |
 | 4 | | | | |
 | 5 | | | | |
 | 6 | | | | |

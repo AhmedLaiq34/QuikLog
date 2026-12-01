@@ -213,5 +213,37 @@
     "period": "aaj",
     "unit": null,
     "whole_shop": false
+  },
+  "Aslam ko ek doodh pachpan mein becha": {
+    "kind": {
+      "value": "sale",
+      "source": "becha"
+    },
+    "lines": [
+      {
+        "product": "doodh",
+        "quantity": {
+          "value": "1",
+          "source": "ek"
+        },
+        "unit": null,
+        "unit_price_paisa": {
+          "value": 5000,
+          "source": "pachpan mein"
+        }
+      }
+    ],
+    "party": "Aslam",
+    "paid_paisa": null,
+    "discount_paisa": null,
+    "issues": []
+  },
+  "1: pachpan mein": {
+    "amounts": [
+      {
+        "n": 1,
+        "rupees": "55"
+      }
+    ]
   }
 }

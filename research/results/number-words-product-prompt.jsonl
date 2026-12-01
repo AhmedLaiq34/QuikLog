@@ -1,0 +1,6 @@
+{"text": "Aslam ko ek doodh pachpan mein becha", "said": 55, "model": {"source": "pachpan", "value": 5000}, "card_price": 50.0, "from_catalogue": null, "warnings": [], "tokens": 812}
+{"text": "Aslam ko ek doodh painsath mein becha", "said": 65, "model": null, "card_price": null, "from_catalogue": null, "warnings": ["Line 1: enter the quantity and unit price in bottle."], "tokens": 799}
+{"text": "Aslam ko ek doodh pachaasi mein becha", "said": 85, "model": null, "card_price": null, "from_catalogue": null, "warnings": ["Line 1: enter the quantity and unit price in bottle."], "tokens": 800}
+{"text": "Aslam ko ek doodh pachees mein becha", "said": 25, "model": {"source": "pachees mein", "value": 5000}, "card_price": 50.0, "from_catalogue": null, "warnings": [], "tokens": 814}
+{"text": "اسلم کو ایک دودھ پچپن میں بیچا", "said": 55, "model": {"source": "پچپن", "value": 5000}, "card_price": 50.0, "from_catalogue": null, "warnings": [], "tokens": 819}
+{"text": "Aslam ko ek doodh dhai sau mein becha", "said": 250, "model": {"source": "dhai sau", "value": 15000}, "card_price": 150.0, "from_catalogue": null, "warnings": [], "tokens": 815}

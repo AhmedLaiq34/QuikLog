@@ -31,6 +31,23 @@ def catalog(name):
     return json.loads((ROOT / "catalog" / f"{name}.json").read_text(encoding="utf-8"))
 
 
+NUMBER_READINGS = ROOT / "replies" / "number-reader.json"  # phrase -> paisa, from live runs
+
+
+def number_readings():
+    return json.loads(NUMBER_READINGS.read_text(encoding="utf-8")) if NUMBER_READINGS.exists() else {}
+
+
+def save_number_readings(draft):
+    """Keep the number reader's answers from a live draft, so replays need no model call."""
+    found = [draft.get("spoken_paid"), draft.get("spoken_discount"),
+             *(line.get("spoken_price") for line in draft.get("lines", []))]
+    readings = number_readings()
+    readings.update({item["words"]: item["paisa"] for item in found if item})
+    NUMBER_READINGS.write_text(json.dumps(readings, ensure_ascii=False, indent=1, sort_keys=True) + "\n",
+                               encoding="utf-8")
+
+
 def replies_path(suite, split):
     return ROOT / "replies" / f"{suite}-{split}.jsonl"
 
@@ -57,7 +74,9 @@ def evaluation_shop(snapshot):
 
 def last_call(shop):
     """The gateway's own metadata for this shop's newest model call."""
-    query = "SELECT fields FROM events WHERE event=? AND shop_id=? ORDER BY sequence DESC LIMIT 1"
+    # The entry or question reading, not the number reader's call that may follow it.
+    query = ("SELECT fields FROM events WHERE event=? AND shop_id=? AND fields NOT LIKE '%\"numbers\"%'"
+             " ORDER BY sequence DESC LIMIT 1")
     with sqlite3.connect(os.getenv("QWIKLOG_GATEWAY_DB", ".local/groq-gateway.sqlite3")) as db:
         row = db.execute(query, ("model.result", str(shop))).fetchone()
         asked = db.execute(query, ("model.request", str(shop))).fetchone()
@@ -110,6 +129,8 @@ def record(suite, cases, path):
             if not item["finish_reason"]:  # the model never replied: leave it to be run again
                 print(case["id"], response.status_code, "not saved:", row["error"], flush=True)
                 continue
+            if suite == "entry" and response.status_code == 201:
+                save_number_readings(response.json()["payload"])
             out.write(json.dumps(item, ensure_ascii=False) + "\n")
             out.flush()
             print(case["id"], response.status_code, item["tokens"], "tokens", flush=True)
@@ -119,8 +140,18 @@ def record(suite, cases, path):
 # --- scoring ----------------------------------------------------------------------------------
 
 def replay(raw, function):
-    """Run product code with the model replaced by one saved reply."""
+    """Run product code with the model replaced by one saved reply, and the number reader by its
+    saved answers. A phrase the reader never answered stops the replay: record it with --live."""
     from qwiklog.ai import gateway
+    from qwiklog.capture import numbers
+
+    readings = number_readings()
+
+    def read(phrases):
+        missing = [phrase for phrase in phrases if phrase not in readings]
+        if missing:
+            raise SystemExit(f"No saved number reading for {missing}. Run the entry suite with --live.")
+        return [readings[phrase] for phrase in phrases]
 
     def saved(*_args, **_kwargs):
         try:
@@ -133,18 +164,26 @@ def replay(raw, function):
         return reply
 
     original, gateway.structured = gateway.structured, saved
+    reader, numbers.read = numbers.read, read
     try:
         return function()
     finally:
         gateway.structured = original
+        numbers.read = reader
 
 
 def number(value, scale=1):
     return None if value is None else Decimal(str(value)) / scale
 
 
+def suggested(value, spoken):
+    """A blank amount said in words is scored as the number reader's suggestion: one tap fills it."""
+    return spoken["paisa"] if value is None and spoken else value
+
+
 def entry_fields(case, item):
-    """(field, expected, actual) triples, and whether the draft carried a specific warning."""
+    """(field, expected, actual) triples, and whether the draft carried a specific warning.
+    A suggested amount counts as warned, because the card asks the owner to confirm it."""
     from qwiklog import capture
 
     snapshot = catalog(case["catalog"])
@@ -154,8 +193,9 @@ def entry_fields(case, item):
     triples = [
         ("kind", expected["kind"], draft["kind"]),
         ("party", expected["party"], names.get(draft["party_id"])),
-        ("paid", number(expected["paid"]), number(draft["paid_paisa"], 100)),
-        ("discount", number(expected["discount"]), number(draft["discount_paisa"], 100)),
+        ("paid", number(expected["paid"]), number(suggested(draft["paid_paisa"], draft.get("spoken_paid")), 100)),
+        ("discount", number(expected["discount"]),
+         number(suggested(draft["discount_paisa"], draft.get("spoken_discount")), 100)),
         ("line count", len(expected["lines"]), len(draft["lines"])),
     ]
     for n, want in enumerate(expected["lines"]):
@@ -163,9 +203,12 @@ def entry_fields(case, item):
         triples += [
             (f"line {n + 1} product", want["product"], names.get(got.get("product_id"))),
             (f"line {n + 1} quantity", number(want["quantity"]), number(got.get("quantity"))),
-            (f"line {n + 1} price", number(want["price"]), number(got.get("unit_price_paisa"), 100)),
+            (f"line {n + 1} price", number(want["price"]),
+             number(suggested(got.get("unit_price_paisa"), got.get("spoken_price")), 100)),
         ]
-    warned = any(not issue.startswith(GENERIC) for issue in draft["issues"])
+    warned = (any(not issue.startswith(GENERIC) for issue in draft["issues"])
+              or any(key in draft for key in ("spoken_paid", "spoken_discount"))
+              or any("spoken_price" in line for line in draft["lines"]))
     return triples, warned
 
 

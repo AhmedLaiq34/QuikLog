@@ -70,6 +70,8 @@ def _resolve_mentions(text: str, mentions: dict, catalog: dict) -> dict:
         if mismatch:
             issues.append(f"Line {position}: enter the quantity and unit price in {product['unit']}.")
             quantity = price = None
+        # An amount said in words is suggested, not filled in. It was said for the spoken unit.
+        spoken = {} if mismatch or "spoken_price" not in line else {"spoken_price": line["spoken_price"]}
         if not line["product"]:
             issues.append(f"Line {position}: which product did you buy or sell? Select it or add it to the catalogue.")
         marker = {}
@@ -82,12 +84,14 @@ def _resolve_mentions(text: str, mentions: dict, catalog: dict) -> dict:
             "quantity": quantity,
             "unit_price_paisa": price,
             **marker,
+            **spoken,
         })
     if discount == 0 and words.states_discount(text):
         discount = None
         issues.append("Your words mention a discount, but its amount was not read. Enter it, or zero.")
     filled = {}
-    if kind and paid is None:
+    said = {key: mentions[key] for key in ("spoken_paid", "spoken_discount") if key in mentions}
+    if kind and paid is None and "spoken_paid" not in said:
         if words.states_credit(text):
             issues.append("Your words say udhaar (credit), but the cash paid was not read. Enter 0 if nothing was paid.")
         elif words.states_full_cash(text) and not spare_figure:  # a part payment would be a spare figure
@@ -96,7 +100,7 @@ def _resolve_mentions(text: str, mentions: dict, catalog: dict) -> dict:
                 filled = {"paid_source": "total"}
     return {
         "kind": kind, "party_id": str(party["id"]) if party else None, "lines": lines,
-        "paid_paisa": paid, "discount_paisa": discount, "issues": issues, **filled,
+        "paid_paisa": paid, "discount_paisa": discount, "issues": issues, **filled, **said,
     }
 
 

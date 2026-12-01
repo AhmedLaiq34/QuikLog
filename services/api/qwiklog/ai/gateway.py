@@ -35,7 +35,7 @@ ALLOWANCES = {"QWIKLOG_SHOP_DAILY_TOKENS": 100_000, "QWIKLOG_ACTOR_RPM": 10,
 OUTPUT_CEILINGS = {DEFAULT_MODEL: 1000}
 # Bytes of request per input token, on the safe side: measured requests ran 4 to 8 (ADR 001).
 BYTES_PER_TOKEN = 3.5
-ROLES = {"entry", "question", "research"}
+ROLES = {"entry", "numbers", "question", "research"}
 _context = ContextVar("qwiklog_model_trace", default=None)
 _exchange = ContextVar("qwiklog_model_exchange", default=None)
 

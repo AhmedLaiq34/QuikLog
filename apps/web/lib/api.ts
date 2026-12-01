@@ -16,9 +16,15 @@ export interface Catalog {
   products: Product[];
   parties: Party[];
 }
+// An amount said in words: the number reader's suggestion, confirmed by the owner, never posted.
+export interface Spoken {
+  words: string;
+  paisa: number | null;
+}
 export interface Line {
   quoted_unit?: string;
   price_source?: "catalogue";
+  spoken_price?: Spoken;
   product_id: string | null;
   quantity: string | null;
   unit_price_paisa: number | null;
@@ -31,6 +37,8 @@ export interface Payload {
   discount_paisa: number | null;
   issues: string[];
   paid_source?: "total";
+  spoken_paid?: Spoken;
+  spoken_discount?: Spoken;
 }
 export interface Draft {
   id: string;

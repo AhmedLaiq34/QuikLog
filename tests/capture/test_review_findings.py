@@ -22,6 +22,7 @@ def draft(monkeypatch, text, *, price=None, paid=None, quantity="2"):
     reply = {"kind": fact("sale", "diye"), "party": None, "discount_paisa": None, "issues": [], "paid_paisa": paid,
              "lines": [{"product": "doodh", "unit": None, "quantity": fact(quantity, spoken), "unit_price_paisa": price}]}
     monkeypatch.setattr(gateway, "structured", lambda *_: reply)
+    monkeypatch.setattr(capture.provider.numbers, "read", lambda phrases: [5000] * len(phrases))
     return capture.extract(text, CATALOG)
 
 

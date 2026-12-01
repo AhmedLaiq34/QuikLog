@@ -85,12 +85,6 @@ def _tokens(text: str) -> list[str]:
     return re.findall(r"[^\W\d_]+|[؀-ۿ]+", text)
 
 
-def states_a_number(phrase: str) -> bool:
-    spelled = normalize(phrase)
-    return bool(re.search(r"[0-9]", spelled)) or any(
-        word in NUMBER_WORDS or word in _AMOUNT_WORDS for word in _tokens(spelled))
-
-
 def unused_figures(text: str, used, quoted=()) -> bool:
     """True when the words may hold a figure the draft does not account for.
 

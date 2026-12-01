@@ -54,6 +54,8 @@ def test_cash_is_only_what_the_words_state(monkeypatch, text, paid, expected):
     from qwiklog.ai import gateway
 
     monkeypatch.setattr(gateway, "structured", lambda *_: extraction(paid_paisa=paid))
+    # "paisay de diye" holds no digits, so the number reader is asked. It answers that no amount was said.
+    monkeypatch.setattr(provider.numbers, "read", lambda phrases: [None] * len(phrases))
     assert provider.extract_mentions(text)["paid_paisa"] == expected
 
 

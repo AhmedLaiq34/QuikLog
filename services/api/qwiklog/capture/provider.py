@@ -8,9 +8,9 @@ from pydantic import BaseModel, ConfigDict
 
 from qwiklog.errors import Problem
 
-from .vocab import normalize
-from .words import (PRICE_BASIS, allows_zero_cash, names_cash, quantity_from, states_a_number,
-                    states_digital_payment)
+from . import numbers
+from .vocab import _UNITS, base_unit, normalize
+from .words import PRICE_BASIS, allows_zero_cash, names_cash, quantity_from, states_digital_payment
 
 
 AUDIO_SUFFIXES = {
@@ -107,6 +107,14 @@ def extract_mentions(text: str) -> dict:
     words = normalize(text)
     issues = [issue for issue in extraction.issues if issue.strip()]
     accounted = []  # phrases whose figures the draft uses
+    in_words = []  # (where, phrase) for amounts stated without digits, read again below
+
+    def said_in_words(fact, where) -> bool:
+        """An amount whose words hold no digits is not filled in: a number reader suggests it."""
+        if re.search(r"[0-9]", normalize(fact.source)):
+            return False
+        in_words.append((where, fact.source))
+        return True
 
     def quoted(observed: str) -> bool:
         """The phrase is in the words. A model may shorten a quote with "..."; the parts must be in order."""
@@ -150,7 +158,7 @@ def extract_mentions(text: str) -> dict:
         spelled = _Fact[str](value=quantity_from(line.quantity.value), source=line.quantity.source)
         return number(spelled, field, 1, _positive_decimal)
 
-    def unit_price(line: _Line, count, field: str):
+    def unit_price(line: _Line, count, field: str, where):
         fact = line.unit_price_paisa
         price = number(fact, field, 100, _paisa_in_range)
         if price is None:
@@ -160,7 +168,7 @@ def extract_mentions(text: str) -> dict:
             issues.append(f"{field}: was “{fact.source}” the price of one unit or the whole bill? "
                           "Enter the confirmed unit price.")
             return None
-        return price
+        return None if said_in_words(fact, where) else price
 
     def cash():
         """Only a stated amount, or zero backed by credit words. Code works out any total."""
@@ -175,9 +183,8 @@ def extract_mentions(text: str) -> dict:
             return None
         if fact.value == 0:
             return value(fact, "Cash paid") if allows_zero_cash(text) else None
-        if not states_a_number(fact.source):
-            return None  # "paisay de diye": a figure the model worked out is dropped
-        return number(fact, "Cash paid", 100, _paisa_in_range)
+        paid = number(fact, "Cash paid", 100, _paisa_in_range)
+        return None if paid and said_in_words(fact, "paid") else paid
 
     lines = []
     for n, line in enumerate(extraction.lines, 1):
@@ -187,18 +194,46 @@ def extract_mentions(text: str) -> dict:
             "product": product,
             "quantity": count,
             "unit": phrase(line.unit, f"Line {n} unit"),
-            "unit_price_paisa": unit_price(line, count, f"Line {n} price"),
+            "unit_price_paisa": unit_price(line, count, f"Line {n} price", n - 1),
             # A price the words state, even one that could not be used, is never replaced from the catalogue.
             "price_stated": line.unit_price_paisa is not None,
         })
     discount = number(extraction.discount_paisa, "Discount", 100, _paisa_in_range)
+    if discount and said_in_words(extraction.discount_paisa, "discount"):
+        discount = None
+    paid = cash()  # before the reading, so a payment said in words is read with the rest
+    # A number word the entry reading could not place often comes back as the unit ("ek doodh painsath
+    # mein": unit "painsath", no price). The number reader says whether it is an amount.
+    for n, (line, raw) in enumerate(zip(lines, extraction.lines)):
+        unit = line["unit"]
+        if (raw.unit_price_paisa is None and line["quantity"] == "1" and unit and unit != line["product"]
+                and base_unit(unit) not in _UNITS.values()):
+            in_words.append((("unit", n), unit))
+    spoken = {}
+    readings = numbers.read([said for _, said in in_words]) if in_words else []
+    for (where, said), paisa in zip(in_words, readings):
+        found = {"words": said, "paisa": paisa}
+        if paisa is None and said in accounted:
+            accounted.remove(said)  # nothing was read from it, so any figure in it stays unexplained
+        if where == "paid":
+            if paisa is not None:  # "paisay de diye": no amount was said, so a worked-out figure is dropped
+                spoken["spoken_paid"] = found
+        elif where == "discount":
+            spoken["spoken_discount"] = found
+        elif isinstance(where, tuple):
+            if paisa is not None:  # it was the price, not a unit
+                lines[where[1]].update(unit=None, spoken_price=found, price_stated=True)
+                accounted.append(said)
+        else:
+            lines[where]["spoken_price"] = found
     return {
         "kind": value(extraction.kind, "Transaction type"),
         "lines": lines,
         "party": phrase(extraction.party, "Customer or supplier"),
-        "paid_paisa": cash(),
+        "paid_paisa": paid,
         # No stated discount is zero. A stated one that fails its check stays blank for the owner.
         "discount_paisa": 0 if extraction.discount_paisa is None else discount,
         "issues": issues,
         "accounted": accounted,
+        **spoken,
     }

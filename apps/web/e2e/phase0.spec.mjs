@@ -121,3 +121,17 @@ test("0.10: a model failure does not suggest a manual entry", async ({ page, sho
   await expect(alert).not.toContainText("manual entry");
   await expect(alert).toContainText("Your words are kept");
 });
+
+test("a price said in words is offered, not filled in", async ({ page, shop }) => {
+  await signIn(page, shop.owner);
+  await createDraft(page, "Aslam ko ek doodh pachpan mein becha"); // the recorded entry reading says 50
+  const price = page.getByLabel("Unit price (PKR) per bottle");
+  await expect(price).toHaveValue("");
+  await expect(page.getByText("You said “pachpan mein”.")).toBeVisible();
+  await page.getByRole("button", { name: "Use PKR 55.00" }).click();
+  await expect(price).toHaveValue("55.00");
+  await expect(page.getByText("Read as PKR 55.00.")).toBeVisible();
+  await page.getByLabel("Cash received (PKR)").fill("0");
+  await resolveIssues(page);
+  await expect(price).toHaveValue("55.00"); // survives a saved revision
+});

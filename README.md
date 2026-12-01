@@ -77,6 +77,7 @@ Code also checks what the words say, and the card shows what it filled in:
 
 - **Credit.** "udhaar", "ادھار" or "on credit" with no amount read raises a warning. Zero cash is accepted only with credit or no-cash words.
 - **Cash.** The model never adds up. For "cash" or "paid in full" with no amount, Python fills in the invoice total and the card says so.
+- **Amounts said in words.** A price, payment or discount without digits ("pachpan", "dhai sau", "ڈیڑھ سو") is never filled in. A second model call reads the number and the card offers it ("Use PKR 55.00") for the owner to tap. Such an entry uses two calls and about three times the tokens of one in digits.
 - **Price.** A sale with no stated price takes the catalogue price, marked as such. If the words may hold a figure the draft does not use (a number, a spelled amount or a currency word), the price is left blank instead.
 - **Digital payments.** Easypaisa, JazzCash, bank, card and cheque money is not cash. When the words name one, only an amount the words call cash is recorded, nothing is filled in, and a warning asks for the cash amount.
 - **Discount.** A mentioned discount with no amount read is left blank, never zero.

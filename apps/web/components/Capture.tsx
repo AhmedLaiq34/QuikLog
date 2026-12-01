@@ -24,6 +24,7 @@ import {
   type Draft,
   type Payload,
   type Receipt,
+  type Spoken,
 } from "../lib/api";
 import AudioCapture from "./AudioCapture";
 
@@ -34,7 +35,14 @@ interface Props {
   onOpenCatalogue: () => void;
 }
 
-type EditableLine = { product: string; quantity: string; price: string; quotedUnit?: string; priceSource?: "catalogue" };
+type EditableLine = {
+  product: string;
+  quantity: string;
+  price: string;
+  quotedUnit?: string;
+  priceSource?: "catalogue";
+  spokenPrice?: Spoken;
+};
 type EditableFields = {
   kind: Payload["kind"];
   party: string;
@@ -42,7 +50,28 @@ type EditableFields = {
   discount: string;
   lines: EditableLine[];
   paidSource?: "total"; // the cash was filled in from the total, because the words say cash
+  spokenPaid?: Spoken;
+  spokenDiscount?: Spoken;
 };
+
+// An amount said in words is never filled in by itself: the number reader's reading is offered.
+function SaidInWords({ said, value, onUse }: { said: Spoken; value: string; onUse: (pkr: string) => void }) {
+  const reading = said.paisa === null ? null : toPkr(said.paisa);
+  return (
+    <small>
+      You said “{said.words}”.{" "}
+      {reading === null ? (
+        "Type the amount."
+      ) : value === reading ? (
+        `Read as PKR ${reading}.`
+      ) : (
+        <button type="button" className="btn quiet" onClick={() => onUse(reading)}>
+          Use PKR {reading}
+        </button>
+      )}
+    </small>
+  );
+}
 
 function toFields(payload: Payload): EditableFields {
   return {
@@ -56,8 +85,11 @@ function toFields(payload: Payload): EditableFields {
       price: toPkr(line.unit_price_paisa),
       quotedUnit: line.quoted_unit,
       priceSource: line.price_source,
+      spokenPrice: line.spoken_price,
     })),
     paidSource: payload.paid_source,
+    spokenPaid: payload.spoken_paid,
+    spokenDiscount: payload.spoken_discount,
   };
 }
 
@@ -208,7 +240,7 @@ function Review({
     const basis = line.quotedUnit || previous?.base_unit || previous?.unit;
     const unit = next?.base_unit || next?.unit;
     if (unit && basis && unit.trim().toLowerCase() !== basis.trim().toLowerCase()) {
-      editLine(index, { product: id, quantity: "", price: "", quotedUnit: undefined, priceSource: undefined });
+      editLine(index, { product: id, quantity: "", price: "", quotedUnit: undefined, priceSource: undefined, spokenPrice: undefined });
       setInfo(`This item is stocked by ${next?.unit}. Enter its quantity and price in that unit.`);
       return;
     }
@@ -238,9 +270,12 @@ function Review({
         discount_paisa: discount,
         issues: issues.filter((issue) => !resolved.includes(issue)),
         paid_source: fields.paidSource,
+        spoken_paid: fields.spokenPaid,
+        spoken_discount: fields.spokenDiscount,
         lines: fields.lines.map((line, i) => ({
           quoted_unit: line.quotedUnit,
           price_source: line.priceSource,
+          spoken_price: line.spokenPrice,
           product_id: line.product || null,
           quantity: line.quantity.trim() || null,
           unit_price_paisa: readPkr(
@@ -502,6 +537,13 @@ function Review({
                     />
                   </label>
                   {line.priceSource && <small>Catalogue price. The words gave none.</small>}
+                  {line.spokenPrice && (
+                    <SaidInWords
+                      said={line.spokenPrice}
+                      value={line.price}
+                      onUse={(price) => editLine(i, { price, priceSource: undefined })}
+                    />
+                  )}
                 </div>
               </div>
               <div className="toolbar">
@@ -555,6 +597,13 @@ function Review({
             onChange={(e) => edit({ discount: e.target.value })}
           />
         </label>
+        {fields.spokenDiscount && (
+          <SaidInWords
+            said={fields.spokenDiscount}
+            value={fields.discount}
+            onUse={(discount) => edit({ discount })}
+          />
+        )}
         <div>
           <label className="field">
             Cash {fields.kind === "sale" ? "received" : "paid"} (PKR)
@@ -567,6 +616,9 @@ function Review({
             />
           </label>
           {fields.paidSource && <small>The invoice total, filled in because your words say cash.</small>}
+          {fields.spokenPaid && (
+            <SaidInWords said={fields.spokenPaid} value={fields.cash} onUse={(cash) => edit({ cash })} />
+          )}
         </div>
       </div>
       {issues.length > 0 && (
