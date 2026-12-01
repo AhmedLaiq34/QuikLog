@@ -196,7 +196,7 @@ def test_an_unknown_outcome_keeps_its_reservation(store, monkeypatch):
         interpret()
     with sqlite3.connect(store) as db:
         tokens, output = db.execute("SELECT tokens, output FROM calls").fetchone()
-    assert output == 168 and tokens > output
+    assert output == 518 and tokens > output
 
 
 def test_a_request_too_large_for_the_account_says_retrying_will_not_help(store, monkeypatch):
@@ -229,7 +229,56 @@ def test_the_output_cap_covers_the_measured_replies_with_room_to_spare():
     for suite, role in (("entry", "entry"), ("ask", "question")):
         words = {case["id"]: case["text"] for case in map(json.loads, (root / suite / "dev.jsonl").open(encoding="utf-8"))}
         for item in map(json.loads, (root / "replies" / f"{suite}-dev.jsonl").open(encoding="utf-8")):
-            assert item["completion_tokens"] * 1.2 <= gateway.output_cap(role, words[item["id"]]), item["id"]
+            cap = gateway.output_cap(role, words[item["id"]], gateway.DEFAULT_MODEL)
+            assert item["completion_tokens"] * 1.2 <= cap, item["id"]
+
+
+@pytest.mark.parametrize(("model", "role", "words", "cap"), [
+    ("qwen/qwen3.8-27b", "question", "x" * 50, 120),
+    ("qwen/qwen3.8-27b", "entry", "do chai aur doodh", 150 + 17 + 40),
+    ("qwen/qwen3.8-27b", "review", "do chai aur doodh", 200 + 17 + 40),
+    ("qwen/qwen3.8-27b", "entry", "x" * 4000, 1000),
+    ("qwen/qwen3.8-27b", "review", "x" * 4000, 1000),
+    ("openai/gpt-oss-20b", "question", "x" * 50, 400),
+    ("openai/gpt-oss-120b", "entry", "doodh", 505),
+    ("openai/gpt-oss-120b", "review", "doodh", 555),
+    ("openai/gpt-oss-120b", "entry", "x" * 4000, 1000),
+])
+def test_each_model_gets_its_own_reply_limit(model, role, words, cap):
+    assert gateway.output_cap(role, words, model) == cap
+
+
+@pytest.mark.parametrize(("model", "role", "sent_cap"), [
+    ("qwen/qwen3.8-27b", "numbers", 70), ("openai/gpt-oss-20b", "numbers", 420),
+    ("qwen/qwen3.8-27b", "entry", 168), ("openai/gpt-oss-20b", "entry", 518),
+    ("openai/gpt-oss-20b", "review", 568),
+])
+def test_the_limit_sent_to_groq_suits_the_model(store, monkeypatch, model, role, sent_cap):
+    monkeypatch.setenv("QWIKLOG_GROQ_MODEL", model)
+    sent = []
+
+    def post(url, **kwargs):
+        sent.append(kwargs["json"]["max_completion_tokens"])
+        return reply()(url, **kwargs)
+
+    monkeypatch.setattr(gateway.httpx, "post", post)
+    if role == "numbers":
+        with gateway.trace(SHOP, ACTOR):
+            gateway.completion(role, "System", "words", {"type": "json_object"}, 70)
+    else:
+        interpret(role=role)
+    assert sent == [sent_cap]
+
+
+def test_a_recorded_call_carries_its_tokens_and_latency(store, monkeypatch):
+    monkeypatch.setattr(gateway.httpx, "post", successful)
+    with gateway.record() as exchange:
+        interpret()
+        assert exchange["tokens"] == 80 and exchange["latency_ms"] >= 0
+        monkeypatch.setattr(gateway.httpx, "post", reply(500, message="upstream failed"))
+        with pytest.raises(Problem):
+            interpret()
+    assert "tokens" not in exchange and exchange["latency_ms"] >= 0
 
 
 OTHER_SHOP, OTHER_ACTOR = "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"
@@ -278,7 +327,7 @@ def test_research_has_its_own_budget_and_cannot_use_up_the_shops(store, monkeypa
     interpret()
 
 
-@pytest.mark.parametrize("role", ["entry", "question"])
+@pytest.mark.parametrize("role", ["entry", "question", "review"])
 @pytest.mark.parametrize("shop", [None, "not-a-shop"])
 def test_a_shop_call_without_a_shop_is_refused(store, monkeypatch, role, shop):
     monkeypatch.setattr(gateway.httpx, "post", lambda *a, **k: pytest.fail("unexpected network call"))

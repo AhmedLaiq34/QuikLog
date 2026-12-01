@@ -35,14 +35,17 @@ ALLOWANCES = {"QWIKLOG_SHOP_DAILY_TOKENS": 100_000, "QWIKLOG_ACTOR_RPM": 10,
 OUTPUT_CEILINGS = {DEFAULT_MODEL: 1000}
 # Bytes of request per input token, on the safe side: measured requests ran 4 to 8 (ADR 001).
 BYTES_PER_TOKEN = 3.5
-ROLES = {"entry", "numbers", "question", "research"}
+# gpt-oss writes its reasoning within the reply limit, so each of its replies gets this much more.
+REASONING_ROOM = {"entry": 350, "numbers": 350, "review": 350, "question": 280}
+ROLES = {"entry", "numbers", "question", "research", "review"}
 _context = ContextVar("qwiklog_model_trace", default=None)
 _exchange = ContextVar("qwiklog_model_exchange", default=None)
 
 
 @contextmanager
 def record():
-    """Collect what a call used and received, for the audit store. Nothing here is logged."""
+    """Collect what a call used and received, for the audit store. Nothing here is logged.
+    A call that was sent also leaves latency_ms, and tokens when Groq reported them."""
     exchange = {}
     token = _exchange.set(exchange)
     try:
@@ -126,8 +129,16 @@ def audit(event, **fields):
         _event(db, event, safe)
 
 
+def model_name():
+    return os.getenv("QWIKLOG_GROQ_MODEL", DEFAULT_MODEL).strip()
+
+
+def _reasoning_room(role, model):
+    return REASONING_ROOM.get(role, 0) if model.startswith("openai/gpt-oss") else 0
+
+
 def model_settings():
-    model = os.getenv("QWIKLOG_GROQ_MODEL", DEFAULT_MODEL).strip()
+    model = model_name()
     if model not in MODELS:
         raise Problem(503, "Select a supported Groq free-plan text model.")
     key = os.getenv("GROQ_API_KEY", "").strip()
@@ -289,9 +300,13 @@ def completion(role, instruction, text, response_format, output_tokens):
     exchange = _exchange.get()
     if exchange is None:
         exchange = {}
+    for key in ("tokens", "latency_ms"):
+        exchange.pop(key, None)  # never an earlier call's figures
     exchange.update(model=model, prompt_hash=hashlib.sha256(instruction.encode()).hexdigest(),
                     schema_hash=hashlib.sha256(json.dumps(response_format, sort_keys=True).encode()).hexdigest())
     limits = _limits(model)
+    if role == "numbers":  # its cap is sized for the reply alone, whichever model reads it
+        output_tokens += _reasoning_room(role, model)
     output_tokens = min(output_tokens, limits.get("OTPM", output_tokens))
     messages = [{"role": "system", "content": instruction}, {"role": "user", "content": text}]
     request = {"model": model, "temperature": 0, "max_completion_tokens": output_tokens,
@@ -365,6 +380,7 @@ def completion(role, instruction, text, response_format, output_tokens):
     finally:
         fields.setdefault("status", "failed")
         fields["latency_ms"] = round((time.monotonic() - started) * 1000)
+        exchange.update({key: fields[key] for key in ("tokens", "latency_ms") if key in fields})
         with _store() as db:
             db.execute("BEGIN IMMEDIATE")
             if observed is not None:
@@ -375,17 +391,20 @@ def completion(role, instruction, text, response_format, output_tokens):
             db.commit()
 
 
-def output_cap(role: str, text: str) -> int:
+def output_cap(role: str, text: str, model: str) -> int:
     """The most a reply may write. Kept close to need, because the cap counts against the output
-    limit when a request starts. Measured: a one-line entry writes 56 to 130 tokens, each further
-    item about 40, and a question under 40 (ADR 001)."""
+    limit when a request starts. Measured on Qwen: a one-line entry writes 56 to 130 tokens, each
+    further item about 40, and a question under 40 (ADR 001). The gpt-oss room is not yet measured
+    against these caps. The number reader sizes its own."""
+    room = _reasoning_room(role, model)
     if role == "question":
-        return 120
+        return 120 + room
     items = len(re.findall(r"\baur\b|\band\b|اور|[,،]", text, re.IGNORECASE))
-    return min(OUTPUT_CEILINGS[DEFAULT_MODEL], 150 + len(text) + 40 * items)
+    base = 200 if role == "review" else 150
+    return min(1000, base + room + len(text) + 40 * items)
 
 
 def structured(role: str, instruction: str, text: str, schema: dict) -> dict:
     response_format = {"type": "json_schema", "json_schema":{"name": role, "strict": True, "schema": schema}}
-    result, _ = completion(role, instruction, text, response_format, output_cap(role, text))
+    result, _ = completion(role, instruction, text, response_format, output_cap(role, text, model_name()))
     return result
