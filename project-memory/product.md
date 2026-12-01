@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026, last updated 28 November 2026; newer changes have since made it out of date. It summarises the initial proposal. The design has since changed: the refined proposal, no offline mode, and a LangGraph entry pipeline with a review step. For the current state, see [the refined proposal](../docs/proposals/Qwiklog_Refined_Proposal.md) and [the build plan](../QWIKLOG_BUILD_PLAN.md).
+
 # Product scope and user workflows
 
 Small retailers often keep sales, stock and customer credit in a paper *khata* (ledger) or a form-based app. Slow entry leaves gaps in the books. A shopkeeper who asks how much sugar sold last week, who owes money, or whether the month was profitable needs a figure traceable to the shop’s own transactions. The proposal pairs easier capture with verifiable answers. [§§1–2, pp. 1–2](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=1)

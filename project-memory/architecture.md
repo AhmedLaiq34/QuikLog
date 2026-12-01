@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026, last updated 28 November 2026; newer changes have since made it out of date. It summarises the initial proposal. The design has since changed: the refined proposal, no offline mode, and a LangGraph entry pipeline with a review step. For the current state, see [the refined proposal](../docs/proposals/Qwiklog_Refined_Proposal.md) and [the build plan](../QWIKLOG_BUILD_PLAN.md).
+
 # Architecture and AI components
 
 The router chooses a typed tool. On the record path, the owner approves what the tool will save. On the ask path, generated SQL passes through a guard and executes under the current shop’s permissions. Both paths use the same shop-specific vocabulary. Arithmetic, date boundaries, stock and credit belong to deterministic code. [§§4.1–4.4, pp. 3–4](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=3)

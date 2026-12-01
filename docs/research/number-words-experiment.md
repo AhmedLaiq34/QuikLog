@@ -1,3 +1,5 @@
+> **Partly stale, marked 2 December 2026.** Written 1 December 2026; newer changes have since made parts of it out of date. Its first section, how today's product handled spoken numbers, describes the pipeline before pull request 15 and the entry graph. The measurements of how the model reads number words still stand. For the current state, see [ADR 004](../decisions/004-entry-graph.md).
+
 # Can the model read number words? (1 December 2026)
 
 **Answer: not reliably above 20.** In today's product a price said in words can reach the draft card wrong, with no warning.

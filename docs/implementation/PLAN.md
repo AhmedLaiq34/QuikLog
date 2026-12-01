@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026; newer changes have since made it out of date. It plans the first increment, before Phase 0 removed offline mode, before the Groq gateway and before the entry graph. For the current state, see [the build plan](../../QWIKLOG_BUILD_PLAN.md).
+
 # Qwiklog initial implementation · 27 November 2026
 
 A shop owner should be able to review and post a purchase, sell part of the stock on credit, and reproduce the amount owed from the recorded sale. The first increment will make that workflow executable from a clean checkout. It also establishes the interfaces needed to compare three query conditions on the same synthetic data. The [refined proposal](../proposals/Qwiklog_Refined_Proposal.md) and its annexes govern later releases.

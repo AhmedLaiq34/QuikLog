@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026; newer changes have since made it out of date. It is a stream report from the first increment, before Phase 0, the Groq gateway, the removal of offline mode and the entry graph. For the current state, see [the build plan](../../../QWIKLOG_BUILD_PLAN.md).
+
 # Web implementation log · 27 November 2026
 
 The initial browser workflow connects a shop owner to the catalog, records a reviewed purchase and credit sale, then shows the resulting stock, balance and dated evidence. The [implementation contract](../PLAN.md) defines the API. The [delivery plan](../../../refinement/delivery.md) defines the demo.

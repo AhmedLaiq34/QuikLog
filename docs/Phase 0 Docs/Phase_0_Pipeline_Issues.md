@@ -1,3 +1,5 @@
+> **Partly stale, marked 2 December 2026.** Written 1 December 2026; newer changes have since made parts of it out of date. It describes the single-call entry pipeline and its number reader. The entry graph replaced that pipeline on 2 December 2026. The history of what went wrong still stands. For the current state, see [ADR 004](../decisions/004-entry-graph.md).
+
 # Phase 0 pipeline issues
 
 What went wrong in the entry pipeline after Phase 0 closed, what was considered, and what was built. Written 1 December 2026. The fix was merged through pull request 15 (`835cdb4`). Next steps: [Phase_0_Handoff.md](Phase_0_Handoff.md).

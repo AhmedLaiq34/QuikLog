@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026, last updated 28 November 2026; newer changes have since made it out of date. It logs the first increments, before Phase 0 and the entry graph. Its statements about offline mode, the capture pipeline and the default settings no longer hold. For the current state, see [the build plan, section 19](../../QWIKLOG_BUILD_PLAN.md) and [the Phase 0 log](../Phase%200%20Docs/phase-0.md).
+
 # Qwiklog implementation log · 27 November 2026
 
 The first increment verified a purchase and credit sale against PostgreSQL. The second extends those records so the shop can show exactly which invoice a customer receipt or supplier payment settles.

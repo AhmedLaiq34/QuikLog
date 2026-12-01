@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026; newer changes have since made it out of date. It is a stream report from the first increment, before Phase 0, the Groq gateway, the removal of offline mode and the entry graph. For the current state, see [the build plan](../../../QWIKLOG_BUILD_PLAN.md).
+
 # Research team implementation log
 
 ## 27 November 2026 · Assignment and contracts

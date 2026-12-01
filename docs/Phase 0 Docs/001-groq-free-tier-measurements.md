@@ -1,3 +1,5 @@
+> **Partly stale, marked 2 December 2026.** Written 30 November 2026, completed 1 December 2026; newer changes have since made parts of it out of date. Its limits and model comparison still stand, but its token counts and daily capacity (690 tokens an entry, about 290 entries a day) were measured on the single-call pipeline. The entry graph uses about 2,500 tokens an entry (about 80 a day) until the cost package lands. For the current state, see [ADR 004](../decisions/004-entry-graph.md) and [the cost study](../research/entry-cost-options.md).
+
 # ADR 001: Groq free-tier model and measurements
 
 30 November 2026, completed 1 December 2026 (task 0.7). Status: **final for Phase 0**. The owner closed the two console checks on 1 December 2026. The Track E validation set will re-test the choice. A section added after close covers number words and the second call (1 December).

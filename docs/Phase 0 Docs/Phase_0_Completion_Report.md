@@ -1,3 +1,5 @@
+> **Partly stale, marked 2 December 2026.** Written 1 December 2026; newer changes have since made parts of it out of date. It describes `main` at `835cdb4`. Phase 0's results still stand, but the entry pipeline it describes was replaced by the entry graph on 2 December 2026. For the current state, see [the build plan, section 1](../../QWIKLOG_BUILD_PLAN.md) and [ADR 004](../decisions/004-entry-graph.md).
+
 # Phase 0 completion report: Foundations and safety net
 
 **For:** the project lead orchestrator agent.

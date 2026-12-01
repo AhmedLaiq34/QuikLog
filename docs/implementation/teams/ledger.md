@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026; newer changes have since made it out of date. It is a stream report from the first increment, before Phase 0, the Groq gateway, the removal of offline mode and the entry graph. For the current state, see [the build plan](../../../QWIKLOG_BUILD_PLAN.md).
+
 # Ledger implementation log · 27 November 2026
 
 The purchase and sale workflow passed 17 PostgreSQL regression cases. A separate check of the stored ledger reproduced the handoff fixture. Buying ten bottles for PKR 100 each with PKR 1,000 cash and selling two on credit at PKR 150 each left eight bottles, zero cash, PKR 300 receivable and PKR 200 cost of goods sold. [Acceptance targets](../PLAN.md)

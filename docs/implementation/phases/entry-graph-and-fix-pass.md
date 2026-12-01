@@ -1,3 +1,5 @@
+> **Partly stale, marked 2 December 2026.** Written 1 December 2026; newer changes have since made parts of it out of date. It is the plan that was carried out on 2 December 2026. The build differs from it in places (for example the review answers in rupees, an entry is limited to 4 items, and no trigram indexes were added). Where it differs from the code, the code and ADR 004 are right. For the current state, see [ADR 004](../../decisions/004-entry-graph.md) and [the build plan](../../../QWIKLOG_BUILD_PLAN.md).
+
 # Entry graph and the Phase 0 fix pass
 
 **Status:** approved by the owner on 1 December 2026; being built since the owner's "start executing" the same day. The owner allowed both API keys.

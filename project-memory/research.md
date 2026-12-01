@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026, last updated 28 November 2026; newer changes have since made it out of date. It summarises the initial proposal. The design has since changed: the refined proposal, no offline mode, and a LangGraph entry pipeline with a review step. For the current state, see [the refined proposal](../docs/proposals/Qwiklog_Refined_Proposal.md) and [the build plan](../QWIKLOG_BUILD_PLAN.md).
+
 # Research and evaluation
 
 The principal research question is how reliably a shopkeeper can query a business database in Roman Urdu, Urdu script or mixed language. The experiment varies retrieval and verification while measuring both correct answers and wrong or incomplete answers presented to the user. A second comparison evaluates models that turn bookkeeping messages into structured records. [§§7.2–7.4, pp. 6–7](../docs/proposals/Qwiklog_Initial_Proposal.pdf#page=6)

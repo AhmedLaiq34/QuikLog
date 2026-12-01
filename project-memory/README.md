@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026, last updated 28 November 2026; newer changes have since made it out of date. It summarises the initial proposal. The design has since changed: the refined proposal, no offline mode, and a LangGraph entry pipeline with a review step. For the current state, see [the refined proposal](../docs/proposals/Qwiklog_Refined_Proposal.md) and [the build plan](../QWIKLOG_BUILD_PLAN.md).
+
 # Qwiklog initial proposal
 
 Qwiklog is an R&D Product for small retailers in Pakistan. A shopkeeper can speak or type a sale, purchase or credit entry in familiar language, review how the system understood it, and confirm the entry. When the owner asks about the business, Qwiklog aims to compute an exact answer from that shop’s records, show the evidence, and acknowledge questions it can answer only partly or with insufficient confidence.

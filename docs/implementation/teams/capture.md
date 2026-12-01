@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026; newer changes have since made it out of date. It is a stream report from the first increment, before Phase 0, the Groq gateway, the removal of offline mode and the entry graph. For the current state, see [the build plan](../../../QWIKLOG_BUILD_PLAN.md).
+
 # Capture implementation log · 27 November 2026
 
 Capture turns typed or transcribed shopkeeper input into an editable sale or purchase draft. The first increment covers catalogue base units, invoice discounts, one cash payment and any remaining credit. Ledger owns revision checks and posting on explicit confirmation. [Implementation contract](../PLAN.md) · [Language design and acceptance fixtures](../../../refinement/language.md)

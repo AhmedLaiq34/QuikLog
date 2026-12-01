@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 1 December 2026; newer changes have since made it out of date. It describes `main` at `835cdb4`, before the entry graph and the draft card were merged on 2 December 2026. Its description of the entry pipeline, its list of gaps and its next steps have changed. For the current state, see [the build plan, section 1](../../QWIKLOG_BUILD_PLAN.md) and [ADR 004](../decisions/004-entry-graph.md).
+
 # Phase 0 handoff
 
 **For:** the project lead orchestrator agent.

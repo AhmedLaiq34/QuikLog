@@ -1,3 +1,5 @@
+> **Partly stale, marked 2 December 2026.** Written 1 December 2026; newer changes have since made parts of it out of date. It holds the interfaces agreed before the build. Some changed during it (for example the review's money fields are in rupees and the spoken-value fields). The code is right where they differ. For the current state, see [ADR 004](../../decisions/004-entry-graph.md).
+
 # Interfaces for the entry graph build
 
 Companion to [entry-graph-and-fix-pass.md](entry-graph-and-fix-pass.md). Parallel agents build against these. Change them only through the lead.

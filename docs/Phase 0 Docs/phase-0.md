@@ -1,3 +1,5 @@
+> **Partly stale, marked 2 December 2026.** Written 1 December 2026; newer changes have since made parts of it out of date. It is the Phase 0 log as closed. Its results stand, but its pointers to the entry pipeline and the next steps predate the entry graph (merged 2 December 2026). For the current state, see [the build plan, section 19](../../QWIKLOG_BUILD_PLAN.md).
+
 # Phase 0: Foundations and safety net
 
 Working plan and log for Phase 0 of `QWIKLOG_BUILD_PLAN.md` (section 7). Status: **complete, 1 December 2026.** All ten tasks are merged to `main` through pull requests 1 to 11 with green CI, and every exit check in section 6 was run. What is left for people to do is in section 10. Choices made without the owner are in [phase-0-decisions.md](phase-0-decisions.md).

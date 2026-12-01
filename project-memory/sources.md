@@ -1,3 +1,5 @@
+> **Stale, marked 2 December 2026.** Written 27 November 2026, last updated 28 November 2026; newer changes have since made it out of date. It summarises the initial proposal. The design has since changed: the refined proposal, no offline mode, and a LangGraph entry pipeline with a review step. For the current state, see [the refined proposal](../docs/proposals/Qwiklog_Refined_Proposal.md) and [the build plan](../QWIKLOG_BUILD_PLAN.md).
+
 # Source guide and open decisions
 
 The primary source is the eight-page FAST-NUCES approval request, *A Voice-First Roman Urdu Generative-AI Agent for Small-Retail Bookkeeping with Graph-Guided, Reliable Question Answering over Business Data*. The project name in the document is **Qwiklog**. These notes capture the copy reviewed on 2026-11-25. Its SHA-256 digest is `df1addb442d831b2bb56dfdb5fb24522deb0b4d20af7c7cd184b4dee1e931376`. [Original PDF](../docs/proposals/Qwiklog_Initial_Proposal.pdf)

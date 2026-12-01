@@ -1,3 +1,5 @@
+> **Partly stale, marked 2 December 2026.** Written 1 December 2026; newer changes have since made parts of it out of date. Decisions about the single-call entry pipeline, name matching and the number reader (roughly 40 to 53) were replaced by the entry graph on 2 December 2026. The rest of the list still stands. For the current state, see [ADR 004](../decisions/004-entry-graph.md) and [the build plan, section 17](../../QWIKLOG_BUILD_PLAN.md).
+
 # Phase 0 decisions taken without the owner
 
 Choices made without the owner while building Phase 0 on 1 December 2026 (1 to 41), and later that day while building the number reader after the phase closed (42 to 53), with what was confusing along the way. Each decision can be changed: read the reason, then say what you want. Decisions the owner made are in the build plan, section 17.

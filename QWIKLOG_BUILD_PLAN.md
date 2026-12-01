@@ -111,6 +111,7 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 - **Product code must not change research results.** After Phase 0 the experiment code is frozen separately. Re-run the pilot whenever shared code changes.
 - **Frontend:** read the relevant guide under `apps/web/node_modules/next/dist/docs/` before writing Next.js code (`apps/web/AGENTS.md`).
 - **Repository:** no loose files in the root apart from this plan, the README and standard configuration. Decisions go in `docs/decisions/`, and phase logs in `docs/implementation/phases/`. Phase 0's documents, including ADR 001, are together in `docs/Phase 0 Docs/` (owner's request, 1 December 2026).
+- **Stale documents** (owner, 2 December 2026): when newer work makes a document out of date, its first line says when it was written, that it is stale (or partly stale) and where the current information is. PDFs get a notice page in front. Do not delete them. Marked on 2 December: the first-increment plan, log and team reports, `project-memory/`, the Phase 0 reports, the entry graph plan and contracts, the entry pipeline report, ADR 001's token figures, the number-word experiment's first section, and four PDFs (three guides and the initial proposal).
 - **Git:** commit and push only when the owner asks. Commits are authored by `i230657@isb.nu.edu.pk`, the account signed in to the GitHub CLI. **Every commit has a single author: never add a `Co-authored-by` trailer**, even if a tool suggests one (`CLAUDE.md`). Check outgoing commits before pushing. Never commit `.env`, keys, `.local/`, `course-lectures/` or `PHASE_PROMPTS/`.
 
 ### Fallback register
@@ -621,6 +622,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | 2 Dec 2026 | Owner: the agent should know the shop's catalogue and, when a word like "chai" matches nothing clearly, ask what is meant and offer the shop's own records or a new item. Built as code-made questions and options plus one model call for a typed reply (task 3.3). The model still does not call tools |
 | 1 Dec 2026 | The fix pass merges after CI. The graph and the draft card stay open for the owner's review. The comparison includes today's single call as a baseline |
 | 2 Dec 2026 | Owner: entries of more than 4 items being refused is a problem to solve, not accept (task 3.2). The phased plan is rebuilt from what Phase 0 and the entry graph achieved |
+| 2 Dec 2026 | Owner: documents made out of date by newer work are marked stale in their first lines with the date they were written (section 3) |
 | 2 Dec 2026 | Owner approved: PRs 17 and 18 merged into `main`; the cost package's order (task 3.1) including steps on `gpt-oss` models; code may choose which number-word list to send by script; shops may remember number phrases the owner confirmed (2.3) |
 | 2 Dec 2026 | Owner: cut the graph's cost without losing accuracy, or improve it. The lead's study recommends spreading the steps across the free models and tightening prompts before dropping any check ([cost options](docs/research/entry-cost-options.md); task 3.1) |
 
