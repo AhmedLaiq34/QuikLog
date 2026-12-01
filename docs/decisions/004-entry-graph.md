@@ -1,6 +1,6 @@
 # ADR 004: The entry graph (part 1)
 
-Status: built and smoke-tested on 2 December 2026. Awaiting the owner's review of the pull request.
+Status: built and smoke-tested on 2 December 2026. Merged into main on 2 December 2026 (PRs 17 and 18) with the owner's approval.
 Part 2 (recognising every transaction kind, Phase 3) is not written yet.
 
 ## Decision
