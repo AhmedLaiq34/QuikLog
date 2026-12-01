@@ -39,6 +39,8 @@ The review step fixed two values the reading got wrong (a spelled "pachees" and 
 
 ## Costs and limits the owner should know
 
+How to cut the cost without dropping a check, with a measured probe: [entry cost options](../research/entry-cost-options.md) (Phase 3 task 3.1).
+
 - **Quota.** About 2,500 tokens an entry means about 80 entries a day on one account's Qwen allowance (200,000 tokens a day), against about 210 for the single call. The plan's estimate of 1,250 tokens was too low. Production would need a paid plan or more accounts; that remains out of scope.
 - **At most 4 items per entry on Qwen.** The review's reply must fit Groq's output limit of 1,000 tokens a minute. A longer entry is refused with "Split it into entries of up to 4 items." The single-call pipeline accepted up to 4,000 characters. This is a regression and a fallback of a kind: it fails clearly rather than truncating. It is recorded in the build plan's fallback register.
 - **Urdu script and fuzzy matching.** `pg_trgm` ignores Urdu script on a database with the C locale (the local cluster). Exact matches still work. CI and any UTF-8 database match fuzzily.
