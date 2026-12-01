@@ -8,6 +8,7 @@ import psycopg
 import pytest
 from psycopg.rows import dict_row
 
+from qwiklog.ai import audit
 from qwiklog.platform import manage
 from qwiklog.platform.db import session
 from tests.groq_stub import stub_groq
@@ -121,6 +122,79 @@ async def test_records_are_private_to_the_shop_and_written_once(client, groq):
             conn.execute(change)
     with pytest.raises(psycopg.errors.InsufficientPrivilege), session(token_of(client), readonly=True) as (conn, _, _):
         conn.execute("SELECT * FROM interpretations")
+
+
+STEPS = [
+    {"node": "read", "input": WORDS, "model": "qwen/qwen3.8-27b", "prompt_hash": "a" * 64, "schema_hash": "b" * 64,
+     "raw_output": '{"kind": "sale"}', "parsed": {"kind": "sale"}, "tokens": 900, "latency_ms": 640,
+     "status": "ok", "error": None},
+    {"node": "lookup", "input": None, "model": None, "prompt_hash": None, "schema_hash": None, "raw_output": None,
+     "parsed": [[{"name": "دودھ", "exact": True}]], "tokens": None, "latency_ms": 3, "status": "ok", "error": None},
+]
+
+
+def steps_of(token):
+    with session(token, capability="audit.write") as (conn, _, _):
+        return conn.execute(
+            "SELECT s.* FROM interpretations i JOIN interpretation_steps s"
+            " ON (s.shop_id, s.interpretation_id) = (i.shop_id, i.id) ORDER BY i.created_at, s.step_no").fetchall()
+
+
+async def test_every_step_of_an_entry_is_reconstructed(client):
+    with audit.interpretation(token_of(client), "entry", WORDS) as outcome:
+        outcome["steps"] = STEPS
+    stored = steps_of(token_of(client))
+    assert [row["step_no"] for row in stored] == [1, 2]
+    assert [{key: row[key] for key in STEPS[0]} for row in stored] == STEPS
+
+
+async def test_the_steps_of_a_failed_entry_are_kept(client):
+    with pytest.raises(RuntimeError), audit.interpretation(token_of(client), "entry", WORDS) as outcome:
+        steps = outcome["steps"] = []
+        steps.append({"node": "read", "status": "ok"})
+        steps.append({"node": "review", "status": "failed", "input": "a\x00b", "raw_output": "c\x00d",
+                      "parsed": {"e\x00": "f\x00"}, "error": "g\x00h"})
+        raise RuntimeError("review failed")
+    record, = rows(client, "SELECT * FROM interpretations")
+    assert record["status"] == "failed"
+    read, review = steps_of(token_of(client))
+    assert (read["node"], read["status"]) == ("read", "ok")
+    assert all(read[key] is None for key in STEPS[0] if key not in ("node", "status"))
+    assert (review["status"], review["input"], review["raw_output"], review["parsed"], review["error"]) == (
+        "failed", "ab", "cd", {"e": "f"}, "gh")
+
+
+async def test_steps_are_private_to_the_shop_written_once_and_purged(client):
+    token = token_of(client)
+    for _ in range(2):
+        with audit.interpretation(token, "entry", WORDS) as outcome:
+            outcome["steps"] = STEPS[:1]
+    old, new = [row["interpretation_id"] for row in steps_of(token)]
+    with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
+        _, other = manage.create_shop(conn, "Other")
+    assert steps_of(other) == []
+    with session(other, capability="audit.write") as (conn, _, _):
+        assert conn.execute("SELECT * FROM interpretation_steps").fetchall() == []
+    # Another shop cannot add a step to this shop's entry, under either shop's ID.
+    shop = rows(client, "SELECT shop_id FROM interpretations LIMIT 1")[0]["shop_id"]
+    insert = ("INSERT INTO interpretation_steps (shop_id, interpretation_id, step_no, node, status)"
+              " VALUES (%s, %s, 9, 'guard', 'ok')")
+    with pytest.raises(psycopg.errors.ForeignKeyViolation), session(other, capability="audit.write") as (conn, own, _):
+        conn.execute(insert, (own, old))
+    with pytest.raises(psycopg.errors.InsufficientPrivilege), session(other, capability="audit.write") as (conn, _, _):
+        conn.execute(insert, (shop, old))
+    for change in ("UPDATE interpretation_steps SET status = 'failed'", "DELETE FROM interpretation_steps"):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege), session(token, capability="audit.write") as (conn, _, _):
+            conn.execute(change)
+    with pytest.raises(psycopg.errors.InsufficientPrivilege), session(token, readonly=True) as (conn, _, _):
+        conn.execute("SELECT * FROM interpretation_steps")
+    with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
+        conn.execute("UPDATE interpretation_steps SET created_at = now() - interval '181 days'"
+                     " WHERE interpretation_id = %s", (old,))
+        manage.purge_audit(conn, 180)
+    after = {row["interpretation_id"]: row for row in steps_of(token)}
+    assert (after[old]["raw_output"], after[old]["input"], after[old]["parsed"]) == (None, None, {"kind": "sale"})
+    assert after[new]["raw_output"] and after[new]["input"] == WORDS
 
 
 async def test_the_gateway_log_holds_no_shop_words(client, groq):

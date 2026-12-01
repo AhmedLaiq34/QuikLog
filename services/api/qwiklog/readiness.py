@@ -13,7 +13,7 @@ from .errors import Problem
 
 def _database():
     # The writer reads the newest table, so a database that was not migrated is not ready.
-    for name, query in (("QWIKLOG_WRITER_DSN", "SELECT 1 FROM public.interpretations LIMIT 0"),
+    for name, query in (("QWIKLOG_WRITER_DSN", "SELECT 1 FROM public.interpretation_steps LIMIT 0"),
                         ("QWIKLOG_READER_DSN", "SELECT 1")):
         with psycopg.connect(os.environ[name], connect_timeout=3) as conn:
             conn.execute(query)

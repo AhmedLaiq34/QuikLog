@@ -31,6 +31,17 @@ On an existing installation, run `python -m qwiklog.platform.manage migrate` wit
 
 Migration 006 adds the `interpretations` and `questions` tables. Run `migrate` before starting the updated API. `purge-audit --days 180` clears model replies older than the retention period.
 
+## Upgrade for the entry graph
+
+Run `migrate` before starting the updated API.
+
+- Migration 007 adds `interpretation_steps`: one row for each step of an entry's reading, private to the shop and written once. `purge-audit` also clears each old step's input and raw reply.
+- Migration 008 adds the `pg_trgm` extension, which ships with PostgreSQL's contrib modules. Record lookup (`qwiklog/vocabulary/lookup.py`) uses it to offer products and parties whose name or alias resembles the search words. It needs no new grants.
+
+**Urdu and the database locale.** `pg_trgm` takes its idea of a letter from the database's `LC_CTYPE`. In a `C` database (the local cluster made with `initdb --no-locale`) it ignores Urdu letters, so Urdu words find a record only when they equal its name or an alias. In a UTF-8 locale such as `en_US.UTF-8` or `C.UTF-8`, similar Urdu spellings are also found. Check with `SELECT similarity('دودھ', 'دودھ');`, which gives 0 in a `C` database and 1 otherwise.
+
+**Limits on search words.** A lookup uses the first 12 search words of each request, each cut to 100 characters.
+
 ## Demo records
 
 The default shop ID is `10000000-0000-0000-0000-000000000001` and its actor ID is `20000000-0000-0000-0000-000000000001`. The shop opens with 100,000 paisa (PKR 1,000) and no stock. Its catalogue contains Full Cream Milk 1 L at 15,000 paisa per bottle, customer Aslam and supplier Noor. Fresh catalogue rows include the Urdu aliases دودھ, اسلم and نور respectively. Seed uses stable identifiers and preserves existing catalogue rows, opening cash and transactions on repeat runs. Credentials are stored as SHA-256 hex digests. Seeding with a new token adds a credential and keeps the previous token active.

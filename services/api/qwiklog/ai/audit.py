@@ -1,4 +1,4 @@
-"""The record of each entry and question, kept in PostgreSQL (migration 006).
+"""The record of each entry and question, kept in PostgreSQL (migrations 006 and 007).
 
 The words are committed before the model is called, so a failed call still leaves them behind. If
 they cannot be stored, the model is not called. The gateway's own SQLite log keeps metadata only.
@@ -51,7 +51,7 @@ def _failure(exc):
 
 @contextmanager
 def interpretation(token, workflow, text, *, question_id=None):
-    """Record one reading of the person's words. The caller fills parsed, issues and draft_id."""
+    """Record one reading of the person's words. The caller fills parsed, issues, draft_id and steps."""
     row = uuid4()
     with session(token, capability="audit.write") as (conn, shop, actor):
         conn.execute(
@@ -75,6 +75,15 @@ def interpretation(token, workflow, text, *, question_id=None):
                      exchange.get("schema_hash"), _clean(exchange.get("raw_output")), _json(outcome.get("parsed")),
                      _json(outcome.get("issues")), "failed" if "error" in outcome else "ok",
                      outcome.get("error"), shop, row))
+                for number, step in enumerate(outcome.get("steps", []), 1):
+                    conn.execute(
+                        "INSERT INTO public.interpretation_steps (shop_id, interpretation_id, step_no, node,"
+                        " input, model, prompt_hash, schema_hash, raw_output, parsed, tokens, latency_ms,"
+                        " status, error) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                        (shop, row, number, step["node"], _clean(step.get("input")), step.get("model"),
+                         step.get("prompt_hash"), step.get("schema_hash"), _clean(step.get("raw_output")),
+                         _json(step.get("parsed")), step.get("tokens"), step.get("latency_ms"),
+                         step["status"], _clean(step.get("error"))))
 
 
 @contextmanager
