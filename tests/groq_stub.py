@@ -34,6 +34,7 @@ def stub_groq(monkeypatch, reply=None, *, status=200, expected_text=None):
 
     def post(url, **kwargs):
         assert url == URL
+        assert kwargs["headers"] == {"Authorization": "Bearer test-only"}  # the configured key, unchanged
         calls.append(kwargs["json"])
         if expected_text is not None:
             assert kwargs["json"]["messages"][-1] == {"role": "user", "content": expected_text}

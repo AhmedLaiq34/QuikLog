@@ -300,8 +300,8 @@ def completion(role, instruction, text, response_format, output_tokens):
     exchange = _exchange.get()
     if exchange is None:
         exchange = {}
-    for key in ("tokens", "latency_ms"):
-        exchange.pop(key, None)  # never an earlier call's figures
+    for field in ("tokens", "latency_ms"):  # not "key": that is the API key
+        exchange.pop(field, None)  # never an earlier call's figures
     exchange.update(model=model, prompt_hash=hashlib.sha256(instruction.encode()).hexdigest(),
                     schema_hash=hashlib.sha256(json.dumps(response_format, sort_keys=True).encode()).hexdigest())
     limits = _limits(model)

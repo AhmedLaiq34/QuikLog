@@ -40,6 +40,7 @@ def send(role, words):
 
 def successful(url, *, headers, json, timeout):
     assert url == gateway.ENDPOINT
+    assert headers == {"Authorization": "Bearer fixture-secret"}
     assert json["response_format"]["json_schema"]["strict"]
     return httpx.Response(200, json={"usage": {"total_tokens": 80}, "choices": [
         {"message": {"content": '{"kind":"sale"}'}, "finish_reason": "stop"}
