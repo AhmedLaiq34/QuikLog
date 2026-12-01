@@ -20,11 +20,23 @@ export interface Catalog {
 export interface Spoken {
   words: string;
   paisa: number | null;
+  other_paisa?: number; // the review's value, only when it differs
+  reason?: string;
+}
+// The same for a quantity said in words, as decimal strings.
+export interface SpokenQuantity {
+  words: string;
+  value: string | null;
+  other?: string;
+  reason?: string;
 }
 export interface Line {
   quoted_unit?: string;
   price_source?: "catalogue";
   spoken_price?: Spoken;
+  spoken_quantity?: SpokenQuantity;
+  choices?: string[]; // product IDs offered when the model could not choose
+  role_note?: string;
   product_id: string | null;
   quantity: string | null;
   unit_price_paisa: number | null;
@@ -33,6 +45,7 @@ export interface Payload {
   kind: "sale" | "purchase" | null;
   lines: Line[];
   party_id: string | null;
+  party_choices?: string[];
   paid_paisa: number | null;
   discount_paisa: number | null;
   issues: string[];

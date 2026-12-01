@@ -420,11 +420,15 @@ svg {
   gap: 16px;
 }
 .toolbar,
-.question-examples {
+.question-examples,
+.offered {
   display: flex;
   gap: 9px;
   align-items: center;
   flex-wrap: wrap;
+}
+.offered {
+  margin-top: 6px;
 }
 .btn,
 .text-btn {
@@ -686,6 +690,10 @@ tbody tr:last-child > * {
   padding: 13px 17px;
   display: grid;
   gap: 12px;
+}
+.capture-line small,
+.reason {
+  display: block;
 }
 .capture-line legend {
   padding: 0 6px;

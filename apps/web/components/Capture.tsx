@@ -25,6 +25,7 @@ import {
   type Payload,
   type Receipt,
   type Spoken,
+  type SpokenQuantity,
 } from "../lib/api";
 import AudioCapture from "./AudioCapture";
 
@@ -42,10 +43,14 @@ type EditableLine = {
   quotedUnit?: string;
   priceSource?: "catalogue";
   spokenPrice?: Spoken;
+  spokenQuantity?: SpokenQuantity;
+  choices?: string[];
+  roleNote?: string;
 };
 type EditableFields = {
   kind: Payload["kind"];
   party: string;
+  partyChoices?: string[];
   cash: string;
   discount: string;
   lines: EditableLine[];
@@ -54,22 +59,88 @@ type EditableFields = {
   spokenDiscount?: Spoken;
 };
 
-// An amount said in words is never filled in by itself: the number reader's reading is offered.
-function SaidInWords({ said, value, onUse }: { said: Spoken; value: string; onUse: (pkr: string) => void }) {
-  const reading = said.paisa === null ? null : toPkr(said.paisa);
+// A number said in words is never filled in by itself: what was read from it is offered.
+// Two offers mean the number reader and the review differ.
+function SaidInWords({
+  said,
+  readings,
+  money,
+  value,
+  disabled,
+  onUse,
+}: {
+  said: { words: string; reason?: string };
+  readings: string[];
+  money?: boolean;
+  value: string;
+  disabled?: boolean;
+  onUse: (reading: string) => void;
+}) {
+  const offers = Array.from(new Set(readings.filter(Boolean)));
+  const unit = money ? "PKR " : "";
   return (
     <small>
       You said “{said.words}”.{" "}
-      {reading === null ? (
-        "Type the amount."
-      ) : value === reading ? (
-        `Read as PKR ${reading}.`
+      {offers.length === 0 ? (
+        `Type the ${money ? "amount" : "quantity"}.`
+      ) : offers.length === 1 && value === offers[0] ? (
+        `Read as ${unit}${value}.`
       ) : (
-        <button type="button" className="btn quiet" onClick={() => onUse(reading)}>
-          Use PKR {reading}
-        </button>
+        offers.map((offer, i) => (
+          <button
+            key={offer}
+            type="button"
+            className={`btn ${value === offer ? "primary" : "quiet"}`}
+            aria-pressed={offers.length > 1 ? value === offer : undefined}
+            disabled={disabled}
+            onClick={() => onUse(offer)}
+          >
+            {i ? "or" : "Use"} {unit}{offer}
+          </button>
+        ))
       )}
+      {said.reason && <span className="reason" dir="auto">{said.reason}</span>}
     </small>
+  );
+}
+
+const amounts = (said: Spoken) => [toPkr(said.paisa), toPkr(said.other_paisa ?? null)];
+
+// The records offered when the model could not choose. The dropdown still lists every record.
+function Offered({
+  label,
+  ids,
+  records,
+  selected,
+  disabled,
+  onChoose,
+}: {
+  label: string;
+  ids?: string[];
+  records: { id: string; name: string }[];
+  selected: string;
+  disabled?: boolean;
+  onChoose: (id: string) => void;
+}) {
+  const offered = records.filter((record) => ids?.includes(record.id));
+  if (!offered.length) return null;
+  return (
+    <div className="offered" role="group" aria-label={label}>
+      <small>Which one?</small>
+      {offered.map((record) => (
+        <button
+          key={record.id}
+          type="button"
+          className={`btn ${selected === record.id ? "primary" : "secondary"}`}
+          aria-pressed={selected === record.id}
+          disabled={disabled}
+          // Choosing the chosen record again must not clear its price, as the dropdown would not.
+          onClick={() => selected === record.id || onChoose(record.id)}
+        >
+          {record.name}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -77,6 +148,7 @@ function toFields(payload: Payload): EditableFields {
   return {
     kind: payload.kind,
     party: payload.party_id ?? "",
+    partyChoices: payload.party_choices,
     cash: toPkr(payload.paid_paisa),
     discount: toPkr(payload.discount_paisa),
     lines: payload.lines.map((line) => ({
@@ -86,6 +158,9 @@ function toFields(payload: Payload): EditableFields {
       quotedUnit: line.quoted_unit,
       priceSource: line.price_source,
       spokenPrice: line.spoken_price,
+      spokenQuantity: line.spoken_quantity,
+      choices: line.choices,
+      roleNote: line.role_note,
     })),
     paidSource: payload.paid_source,
     spokenPaid: payload.spoken_paid,
@@ -240,7 +315,7 @@ function Review({
     const basis = line.quotedUnit || previous?.base_unit || previous?.unit;
     const unit = next?.base_unit || next?.unit;
     if (unit && basis && unit.trim().toLowerCase() !== basis.trim().toLowerCase()) {
-      editLine(index, { product: id, quantity: "", price: "", quotedUnit: undefined, priceSource: undefined, spokenPrice: undefined });
+      editLine(index, { product: id, quantity: "", price: "", quotedUnit: undefined, priceSource: undefined, spokenPrice: undefined, spokenQuantity: undefined });
       setInfo(`This item is stocked by ${next?.unit}. Enter its quantity and price in that unit.`);
       return;
     }
@@ -266,6 +341,7 @@ function Review({
       const payload: Payload = {
         kind: fields.kind,
         party_id: fields.party || null,
+        party_choices: fields.partyChoices,
         paid_paisa: readPkr(fields.cash, "the cash amount"),
         discount_paisa: discount,
         issues: issues.filter((issue) => !resolved.includes(issue)),
@@ -276,6 +352,9 @@ function Review({
           quoted_unit: line.quotedUnit,
           price_source: line.priceSource,
           spoken_price: line.spokenPrice,
+          spoken_quantity: line.spokenQuantity,
+          choices: line.choices,
+          role_note: line.roleNote,
           product_id: line.product || null,
           quantity: line.quantity.trim() || null,
           unit_price_paisa: readPkr(
@@ -468,33 +547,43 @@ function Review({
             <option value="purchase">Purchase</option>
           </select>
         </label>
-        <label className="field">
-          {role === "customer"
-            ? "Customer"
-            : role === "supplier"
-              ? "Supplier"
-              : "Party"}
-          <select
-            aria-label={
-              role === "customer"
-                ? "Customer"
-                : role === "supplier"
-                  ? "Supplier"
-                  : "Party"
-            }
+        <div>
+          <label className="field">
+            {role === "customer"
+              ? "Customer"
+              : role === "supplier"
+                ? "Supplier"
+                : "Party"}
+            <select
+              aria-label={
+                role === "customer"
+                  ? "Customer"
+                  : role === "supplier"
+                    ? "Supplier"
+                    : "Party"
+              }
+              disabled={frozen}
+              value={fields.party}
+              onChange={(e) => edit({ party: e.target.value })}
+            >
+              <option value="">Choose an account (optional for cash)</option>
+              {eligibleParties.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {role && p.role !== role ? ` (${p.role})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Offered
+            label="Offered accounts"
+            ids={fields.partyChoices}
+            records={eligibleParties}
+            selected={fields.party}
             disabled={frozen}
-            value={fields.party}
-            onChange={(e) => edit({ party: e.target.value })}
-          >
-            <option value="">Choose an account (optional for cash)</option>
-            {eligibleParties.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-                {role && p.role !== role ? ` (${p.role})` : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChoose={(party) => edit({ party })}
+          />
+        </div>
       </div>
       <div className="capture-lines stack">
         {fields.lines.map((line, i) => {
@@ -503,30 +592,49 @@ function Review({
           return (
             <fieldset className="capture-line" key={i} disabled={frozen}>
               <legend>Item {i + 1}</legend>
-              <label className="field">
-                Product
-                <select
-                  aria-label="Product"
-                  value={line.product}
-                  onChange={(e) => chooseProduct(i, e.target.value)}
-                >
-                  <option value="">Choose a product</option>
-                  {catalog.products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.unit})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="fields">
+              <div>
                 <label className="field">
-                  Quantity{unit && ` (${unit})`}
-                  <input
-                    inputMode="decimal"
-                    value={line.quantity}
-                    onChange={(e) => editLine(i, { quantity: e.target.value })}
-                  />
+                  Product
+                  <select
+                    aria-label="Product"
+                    value={line.product}
+                    onChange={(e) => chooseProduct(i, e.target.value)}
+                  >
+                    <option value="">Choose a product</option>
+                    {catalog.products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.unit})
+                      </option>
+                    ))}
+                  </select>
                 </label>
+                <Offered
+                  label="Offered products"
+                  ids={line.choices}
+                  records={catalog.products}
+                  selected={line.product}
+                  onChoose={(id) => chooseProduct(i, id)}
+                />
+              </div>
+              <div className="fields">
+                <div>
+                  <label className="field">
+                    Quantity{unit && ` (${unit})`}
+                    <input
+                      inputMode="decimal"
+                      value={line.quantity}
+                      onChange={(e) => editLine(i, { quantity: e.target.value })}
+                    />
+                  </label>
+                  {line.spokenQuantity && (
+                    <SaidInWords
+                      said={line.spokenQuantity}
+                      readings={[line.spokenQuantity.value ?? "", line.spokenQuantity.other ?? ""]}
+                      value={line.quantity}
+                      onUse={(quantity) => editLine(i, { quantity })}
+                    />
+                  )}
+                </div>
                 <div>
                   <label className="field">
                     Unit price (PKR){unit && ` per ${unit}`}
@@ -539,11 +647,14 @@ function Review({
                   {line.priceSource && <small>Catalogue price. The words gave none.</small>}
                   {line.spokenPrice && (
                     <SaidInWords
+                      money
                       said={line.spokenPrice}
+                      readings={amounts(line.spokenPrice)}
                       value={line.price}
                       onUse={(price) => editLine(i, { price, priceSource: undefined })}
                     />
                   )}
+                  {line.roleNote && <small dir="auto">{line.roleNote}</small>}
                 </div>
               </div>
               <div className="toolbar">
@@ -599,8 +710,11 @@ function Review({
         </label>
         {fields.spokenDiscount && (
           <SaidInWords
+            money
             said={fields.spokenDiscount}
+            readings={amounts(fields.spokenDiscount)}
             value={fields.discount}
+            disabled={frozen}
             onUse={(discount) => edit({ discount })}
           />
         )}
@@ -617,7 +731,14 @@ function Review({
           </label>
           {fields.paidSource && <small>The invoice total, filled in because your words say cash.</small>}
           {fields.spokenPaid && (
-            <SaidInWords said={fields.spokenPaid} value={fields.cash} onUse={(cash) => edit({ cash })} />
+            <SaidInWords
+              money
+              said={fields.spokenPaid}
+              readings={amounts(fields.spokenPaid)}
+              value={fields.cash}
+              disabled={frozen}
+              onUse={(cash) => edit({ cash })}
+            />
           )}
         </div>
       </div>
