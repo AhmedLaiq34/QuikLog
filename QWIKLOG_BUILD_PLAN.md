@@ -16,12 +16,12 @@ Written on 2 December 2026. Where this and the code differ, check the code.
 | --- | --- | --- |
 | **Phase 0:** foundations and safety net (CI, audit store, gateway allowances, no offline mode, kept partial entries, lost-approval recovery) | Merged into `main`, every exit check run | [Phase 0 docs](docs/Phase%200%20Docs/), starting with the handoff |
 | **Fix pass F1 to F3:** a number checked against every number in its quote, reply limits per model, an API-key bug found by the live check | Merged into `main` (`4ac8c88`) | [Plan](docs/implementation/phases/entry-graph-and-fix-pass.md) |
-| **Phase 3's core, built early: the entry graph.** read (model) → lookup (code) → numbers (model, when a number is said in words) → review (model) → guard (code), with every step recorded (migration 007) and similar-name search (migration 008) | Built and smoke-tested live. **PR 17** (graph) and **PR 18** (draft card) are open for the owner's review, CI green | [ADR 004 part 1](docs/decisions/004-entry-graph.md) |
+| **Phase 3's core, built early: the entry graph.** read (model) → lookup (code) → numbers (model, when a number is said in words) → review (model) → guard (code), with every step recorded (migration 007) and similar-name search (migration 008) | Built, smoke-tested live and **merged into `main` on 2 December 2026** (PR 17, the graph, and PR 18, the draft card), after CI and the owner's go-ahead | [ADR 004 part 1](docs/decisions/004-entry-graph.md) |
 | **Cost study:** where the graph's tokens go and how to cut them | Measured probe, options ranked | [Entry cost options](docs/research/entry-cost-options.md) |
 
 No person other than the lead has reviewed any of it.
 
-### What works on the branch (PR 17 and 18)
+### What works on `main` now
 
 - Typed sale and purchase drafts with review and approval, moving-average stock and cost, cash and credit, customer receipts and supplier payments, party statements and tenant isolation.
 - Nothing said in words is filled in as money: the card offers the value ("Use PKR 55") and the owner taps it. A quantity in words is filled only when two readings agree and the review does not differ.
@@ -29,7 +29,7 @@ No person other than the lead has reviewed any of it.
 - Every step of every entry can be reconstructed from PostgreSQL.
 - Ask answers four measures: stock, quantity sold, net sales and customer receivable.
 - `qwen/qwen3.8-27b` (a Groq preview model) reads through a quota gateway with per-shop, per-person and research allowances. There is no offline mode.
-- 510 backend tests pass. The new card's 20 browser tests pass against a mocked API only.
+- 510 backend tests pass. The new card's 20 browser tests pass against a mocked API only; it has not yet been run against the real backend (task 3.4).
 
 ### Measured (15 live sentences, 2 December 2026; a smoke test, not an accuracy figure)
 
@@ -101,7 +101,7 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 **Engineering rules**
 
 - **The principle stays:** the model interprets words, Python validates, PostgreSQL computes every amount, and the human approves every posting.
-- **No code interprets the user's language** (owner, 1 December 2026). Reading the words, matching them to records and understanding numbers, spellings and wording belong to model steps only. Code may check the shape of a model reply, check that a quoted phrase appears in the words, check that a chosen ID was among those offered, compare two model readings, run fixed database lookups on search words the model wrote, and compute amounts. Number-word tables, spelling keys, word lists and code-based name matching are out. The Phase 0 checks in `capture/words.py`, `capture/vocab.py` and the question qualifiers break this rule; they stay until the Phase 3 pipeline matches or beats them on the evaluation sets, then they are removed. A list of number words **inside a model's instructions** is allowed (the number reader has one): the model reads, code does not. Proposed on 2 December 2026, for the owner to confirm: code may choose which list to send by the characters' script (Roman or Urdu letters), as the digit check reads characters, never words.
+- **No code interprets the user's language** (owner, 1 December 2026). Reading the words, matching them to records and understanding numbers, spellings and wording belong to model steps only. Code may check the shape of a model reply, check that a quoted phrase appears in the words, check that a chosen ID was among those offered, compare two model readings, run fixed database lookups on search words the model wrote, and compute amounts. Number-word tables, spelling keys, word lists and code-based name matching are out. The Phase 0 checks in `capture/words.py`, `capture/vocab.py` and the question qualifiers break this rule; they stay until the Phase 3 pipeline matches or beats them on the evaluation sets, then they are removed. A list of number words **inside a model's instructions** is allowed (the number reader has one): the model reads, code does not. **Allowed by the owner on 2 December 2026:** code may choose which list to send by the characters' script (Roman or Urdu letters), as the digit check reads characters, never words.
 - **No fallbacks unless they make sense.** The product is built around LLMs and is not expected to work without them. Every fallback that is added, kept or found is reported to the owner and listed in the register below.
 - **No offline interpretation mode** (after task 0.10). Deterministic Python stays for validation and every calculation.
 - **Tests and CI never call Groq.** They use recorded or stubbed model replies. Each developer uses their own free-plan key, kept in `.env`.
@@ -158,13 +158,13 @@ Three people. The phases are ordered so that three streams can work at once with
 | **B. Language and AI** | Gateway, entry graph, vocabulary, Ask interpretation, voice, Telegram | 3, 4 (interpretation), 5, 6 (Telegram) |
 | **C. Web, evaluation and research** | Dashboard, evaluation data, research harness and paper | Track E, R0 to R3, web work for every phase |
 
-**Next work, once PR 17 is merged** (all three can start the same day):
+**Next work** (PR 17 is merged, so all three can start the same day):
 
 | Stream | Work | Why now |
 | --- | --- | --- |
 | A | Phase 1 (ledger), starting with ADR 002 and migration 009 | Wrong postings cannot be corrected, and Phase 3's other transaction kinds need its schema |
 | B | Phase 3A: the cost package, long entries and the question in words (tasks 3.1 to 3.3) | Problems 1 to 4 in section 1. Code and prompts only, no migration, so it does not collide with Phase 1 |
-| C | Track E's entry development set (the decisions in 3A need it), PR 18 against the real backend, then R0 | Every choice in 3A is decided on this data |
+| C | Track E's entry development set (the decisions in 3A need it), the card against the real backend (3.4), then R0 | Every choice in 3A is decided on this data |
 
 The research study needs three distinct roles, which map onto the three people: **author** (writes question families and gold data), **independent reviewer** (checks meaning and gold results without seeing the author's interpretation) and **adjudicator** (settles disputes). Rotate the roles across question families so nobody reviews their own work.
 
@@ -194,9 +194,9 @@ Voice testing needs three consenting speakers. One speaker's recordings are rese
 | Phase | Name | Depends on | Size | State |
 | --- | --- | --- | --- | --- |
 | **0** | Foundations and safety net | none | L | **Done** |
-| **3, core** | The entry graph | 0 | M | **Built**, PRs 17 and 18 in review |
-| **1** | Ledger completion | 0, PR 17 merged (migration order) | L | Next (Stream A) |
-| **3A** | Entry graph: cost, long entries, questions in words | PR 17 merged, Track E dev set | M | Next (Stream B) |
+| **3, core** | The entry graph | 0 | M | **Done and merged** (PRs 17, 18) |
+| **1** | Ledger completion | 0, entry graph (migration order, met) | L | Next (Stream A) |
+| **3A** | Entry graph: cost, long entries, questions in words | entry graph (met), Track E dev set | M | Next (Stream B) |
 | **R0** | Research harness repair and headroom check | 0 | M | Next (Stream C), alongside Phase 1 |
 | **2** | Accounts, catalogue and vocabulary | 0, ledger schema from 1.1 | L | |
 | **3B** | Language entry for every transaction kind | 1, 3A | L | |
@@ -209,7 +209,7 @@ Voice testing needs three consenting speakers. One speaker's recordings are rese
 Sizes are relative: S is a few sessions, M about a week of focused work, and L several weeks.
 
 ```
-Phase 0 (done) ── entry graph (built; PRs 17, 18)
+Phase 0 (done) ── entry graph (done; PRs 17, 18)
                     │
    ┌────────────────┼──────────────────┬──────────────┐
 Phase 1 (ledger)   3A (cost, long,     R0 (research)  Track E (data,
@@ -224,7 +224,7 @@ Phase 2 (accounts) │                   │
           Phase 6 (Telegram, release)
 ```
 
-Migrations are applied strictly in number order: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. **PR 17 must be merged before 009 is applied anywhere.** Phases 1 and 2 can overlap once 009 is in.
+Migrations are applied strictly in number order: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. The entry graph's 007 and 008 are on `main`, so 009 can follow. Phases 1 and 2 can overlap once 009 is in.
 
 ---
 
@@ -242,7 +242,7 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 **Goal.** Every bookkeeping operation in `refinement/bookkeeping.md` posts correctly and reconciles, and a wrong entry can be corrected with history kept. This comes before the language work: wrong entries are permanent today, a real shop cannot open with the stock it already holds, and the language layer needs settled transaction types to extract.
 
-**Entry conditions.** Phase 0 merged (done) and PR 17 merged, so that migrations 007 and 008 precede 009. Read `refinement/bookkeeping.md` in full.
+**Entry conditions.** Phase 0 and the entry graph merged (done), so migrations 007 and 008 precede 009. Read `refinement/bookkeeping.md` in full.
 
 ### Design decisions to settle first (ADR 002)
 
@@ -315,7 +315,7 @@ Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, e
 - Collisions between entities of the same role are stored and disable automatic selection. The same word for different roles (customer Malik and supplier Malik) is told apart by the field being filled.
 - Correcting an alias retires the old revision. Posted lines keep their original IDs. The app lists affected receipts and points to the correction flow.
 - **A vocabulary snapshot ID:** entry and questions resolve against the same versioned snapshot, so research can freeze one.
-- **Number phrases the owner confirmed** (cost study, option 6; owner to decide): when the owner taps an offered value for a phrase said in words, the shop may keep that exact phrase and value, and later offer it without a model call. Same rules as aliases: an explicit action, revisions, retirement.
+- **Number phrases the owner confirmed** (cost study, option 6; **approved by the owner on 2 December 2026**): when the owner taps an offered value for a phrase said in words, the shop may keep that exact phrase and value, and later offer it without a model call. Same rules as aliases: an explicit action, revisions, retirement.
 - **One shared lookup** in `qwiklog/vocabulary/` (**built early** with the entry graph, migration 008: `vocabulary.lookup.find`, `pg_trgm` over names and aliases, up to 8 records, never chooses). Still to do here: replace `intent._rank` in Ask with it, measure its recall on Track E, and the rest of this list. Originally specified as replacing both `capture/vocab.py` matching and `intent._rank` (changed 1 December 2026 under the rule in section 3). `search_products(shop, terms)` and `search_parties(shop, role, terms)` take search words written by the model (for example `milk`, `doodh`, `dudh`, `دودھ`), search names and active aliases (PostgreSQL `pg_trgm`), and return a short list of about 5 to 8 records with pack size and unit in the label. The lookup never chooses: the model picks from the list or asks, and code accepts only an offered ID. Aliases are stored in every script the shop uses. Measure the short list's recall on Track E (research report, experiment 4).
 
 **2.4 Pack conversions**
@@ -343,9 +343,9 @@ Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, e
 
 The phase is now in three parts: the **core** (the entry graph, built), **3A** (make the graph affordable and complete for sales and purchases, now, alongside Phase 1) and **3B** (every transaction kind, after Phase 1).
 
-### Built: the entry graph (1 to 2 December 2026, in review)
+### Built and merged: the entry graph (1 to 2 December 2026)
 
-[Plan](docs/implementation/phases/entry-graph-and-fix-pass.md) · [ADR 004 part 1](docs/decisions/004-entry-graph.md) · PR 17 (graph) · PR 18 (card)
+[Plan](docs/implementation/phases/entry-graph-and-fix-pass.md) · [ADR 004 part 1](docs/decisions/004-entry-graph.md) · PR 17 (graph) and PR 18 (card), merged 2 December 2026
 
 - A LangGraph pipeline for sale and purchase entries whose edges are set by code: **read** (model), **lookup** (code), **numbers** (model, only when a number is said in words), **review** (model, a different prompt, always runs), **guard** (code), then the draft card.
 - The model never calls tools. Code runs the lookup on search words the model wrote and offers the results under labels (p1, c1). Code accepts only an offered label.
@@ -355,9 +355,9 @@ The phase is now in three parts: the **core** (the entry graph, built), **3A** (
 
 ### 3A: Affordable and complete for sales and purchases (now; Stream B)
 
-**Entry conditions.** PR 17 merged. Track E's entry development set runs through the graph's scorer (`evals.run --suite graph`); converting its 30 cases is the first task.
+**Entry conditions.** The entry graph is merged. Track E's entry development set runs through the graph's scorer (`evals.run --suite graph`); converting its 30 cases is the first task.
 
-**3.1 Cost package.** Target: **at least 200 entries a day on one account with no loss**, against about 80 today. Design and evidence: [entry cost options](docs/research/entry-cost-options.md). In order, each measured before the next:
+**3.1 Cost package** (order **approved by the owner, 2 December 2026**, including steps on `gpt-oss` models). Target: **at least 200 entries a day on one account with no loss**, against about 80 today. Design and evidence: [entry cost options](docs/research/entry-cost-options.md). In order, each measured before the next:
 
 1. **Labels limited to those offered.** The review's schema lists, per request, the labels offered for that entry plus "ask" and "none". This removes the entry failure seen in the replay (problem 3). On every model.
 2. **Number reader: send only the number words for the scripts in the phrases** (the Roman list for Roman phrases, the Urdu list for Urdu ones). Code chooses by character range, as the digit check does; it does not read the words. About 700 fewer tokens a call. Adopt if the number-reader set scores the same.
@@ -378,7 +378,7 @@ Not adopted unless 1 to 5 fall short: running the review only when a code check 
 - Every other field of the draft is kept, and a new revision is made.
 - Acceptance: "1 chai udhaar di" in a shop with three teas, with one tea, and with none gives the right question each time, and the rest of the draft is unchanged.
 
-**3.4 Finish the card and its safety cases.** Run PR 18's offers against the real backend in the browser. Add the injection cases: instructions inside an entry and inside a product or party name, with only offered labels accepted back.
+**3.4 Finish the card and its safety cases.** Run the merged card's offers against the real backend in the browser. Add the injection cases: instructions inside an entry and inside a product or party name, with only offered labels accepted back.
 
 **3A exit checks**
 - [ ] On the entry development set: wrong values shown without a warning no higher than the graph today, records and kinds at least as good, with tokens and calls per entry recorded.
@@ -621,15 +621,15 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | 2 Dec 2026 | Owner: the agent should know the shop's catalogue and, when a word like "chai" matches nothing clearly, ask what is meant and offer the shop's own records or a new item. Built as code-made questions and options plus one model call for a typed reply (task 3.3). The model still does not call tools |
 | 1 Dec 2026 | The fix pass merges after CI. The graph and the draft card stay open for the owner's review. The comparison includes today's single call as a baseline |
 | 2 Dec 2026 | Owner: entries of more than 4 items being refused is a problem to solve, not accept (task 3.2). The phased plan is rebuilt from what Phase 0 and the entry graph achieved |
+| 2 Dec 2026 | Owner approved: PRs 17 and 18 merged into `main`; the cost package's order (task 3.1) including steps on `gpt-oss` models; code may choose which number-word list to send by script; shops may remember number phrases the owner confirmed (2.3) |
 | 2 Dec 2026 | Owner: cut the graph's cost without losing accuracy, or improve it. The lead's study recommends spreading the steps across the free models and tightening prompts before dropping any check ([cost options](docs/research/entry-cost-options.md); task 3.1) |
 
 ## 18. Open items
 
-- **Owner decisions for 3A** ([cost options](docs/research/entry-cost-options.md)): (1) approve the cost package's order in task 3.1, including steps on `gpt-oss` models; (2) whether the shop may remember number phrases the owner confirmed (option 6, Phase 2.3); (3) the remaining measurements need about 40,000 tokens, under 15,000 of them Qwen, on the second account. The gateway's research allowance (150,000 a day) was used up on 2 December, so they run on a later day unless the owner raises it.
-- **Whether PRs 17 and 18 merge:** the owner's review. Phase 1 and 3A wait for 17.
+- **Measurements still to run for 3.1** (next working day, owner's go-ahead): the number-reader set with one list and with `gpt-oss-20b`, the review prompt with the "sau" and "mein" examples on `gpt-oss-120b`, then the Track E development set through the whole package. About 40,000 tokens in all, under 15,000 of them Qwen, on the second account. The gateway's research allowance (150,000 a day) was used up on 2 December and resets with the day.
 - **Groq terms of use:** not reviewed. Read them before real shop data. Teammates need their own keys.
 - **Research venue and the supervisor's agreement** to any change of question: settle during R0.
-- **Spoken amounts (defect found and fixed, 1 December 2026):** a price said in words could reach the card wrong with no warning. Such amounts are now offered, not filled ([results](docs/research/number-words-experiment.md)). History: [Phase 0 pipeline issues](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md). The entry graph (PR 17) closes most of it: quantities in words are filled only when two readings agree, and "5 sau" is offered. It still relies on the models flagging that a number was said in words.
+- **Spoken amounts (defect found and fixed, 1 December 2026):** a price said in words could reach the card wrong with no warning. Such amounts are now offered, not filled ([results](docs/research/number-words-experiment.md)). History: [Phase 0 pipeline issues](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md). The entry graph closes most of it: quantities in words are filled only when two readings agree, and "5 sau" is offered. It still relies on the models flagging that a number was said in words.
 - **Backup models:** reply limits are set per model (F3). On 2 December 2026 `gpt-oss-120b` and `gpt-oss-20b` answered the review on all 15 smoke inputs, and a live `gpt-oss-20b` entry worked (one HTTP 400, passed on retry, cause not captured). Their accuracy as the read is unmeasured. Qwen is a preview model; if it is withdrawn, the read moves to the best measured backup.
 - **Party merging** (2.2): support it, or retire one record and redirect.
 - **A free demo host** (6): decide only if one fits the terms.
@@ -642,7 +642,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | R0 | | | | |
 | 1 | | | | |
 | 2 | | | | |
-| 3 | 1 Dec 2026 | | [entry graph plan](docs/implementation/phases/entry-graph-and-fix-pass.md) | Core built early, before Phase 1, at the owner's request: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md), the entry graph with migrations 007 and 008, and [ADR 004 part 1](docs/decisions/004-entry-graph.md). Smoke-tested live on 2 Dec 2026 (15 sentences: no unwarned wrong value, about 2,500 tokens an entry). PR 17 (graph) and PR 18 (card) await the owner's review. 2 Dec 2026: [cost study](docs/research/entry-cost-options.md) and plan rebuilt into 3A and 3B. Next: 3A |
+| 3 | 1 Dec 2026 | | [entry graph plan](docs/implementation/phases/entry-graph-and-fix-pass.md) | Core built early, before Phase 1, at the owner's request: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md), the entry graph with migrations 007 and 008, and [ADR 004 part 1](docs/decisions/004-entry-graph.md). Smoke-tested live on 2 Dec 2026 (15 sentences: no unwarned wrong value, about 2,500 tokens an entry). PR 17 (graph) and PR 18 (card) merged on 2 Dec 2026. [Cost study](docs/research/entry-cost-options.md) approved and plan rebuilt into 3A and 3B. Next: 3A |
 | 4 | | | | |
 | 5 | | | | |
 | 6 | | | | |
