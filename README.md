@@ -71,14 +71,24 @@ The fallbacks and silent defaults in the code are listed in the [build plan](QWI
 
 ## How entries and questions are read
 
-The entry model extracts facts from the supplied words. Python resolves catalogue records and preserves partial lines for human review.
+An entry passes through five steps (a LangGraph pipeline, `capture/graph.py`):
+
+1. **Read** (model): the transaction, each quoted name and number, and search words in Roman and Urdu script.
+2. **Lookup** (code): up to eight of the shop's products and parties like those words.
+3. **Numbers** (model, only when a number is said in words): a second reading of just those numbers.
+4. **Review** (model, a different prompt): checks the draft against the words and points at records by label.
+5. **Guard** (code): quotes, digits, offered labels, agreement between the readings and arithmetic. It makes the draft card.
+
+An entry makes two model calls, or three with a spelled number. If any step fails, the entry fails with an error and the words are kept; nothing substitutes for a step. Each step is recorded. When more than one record could be meant, the card offers them instead of choosing.
 
 Code also checks what the words say, and the card shows what it filled in:
 
 - **Credit.** "udhaar", "ادھار" or "on credit" with no amount read raises a warning. Zero cash is accepted only with credit or no-cash words.
 - **Cash.** The model never adds up. For "cash" or "paid in full" with no amount, Python fills in the invoice total and the card says so.
-- **Amounts said in words.** A price, payment or discount without digits ("pachpan", "dhai sau", "ڈیڑھ سو") is never filled in. A second model call reads the number and the card offers it ("Use PKR 55.00") for the owner to tap. Such an entry uses two calls and about three times the tokens of one in digits.
-- **Price.** A sale with no stated price takes the catalogue price, marked as such. If the words may hold a figure the draft does not use (a number, a spelled amount or a currency word), the price is left blank instead.
+- **Amounts said in words.** A price, payment or discount with any part spelled ("pachpan", "5 sau", "ڈیڑھ سو") is never filled in. The number reader reads it and the card offers it ("Use PKR 55.00") for the owner to tap, with the review's value too when it differs.
+- **Quantities said in words** ("do", "pachees kilo") are filled in only when the number reader agrees with the first reading and the review does not differ.
+- **Review disagreements.** A different digit amount, a total used as a price, a different transaction type or an amount the draft lacks is named in a warning. The review never fills a field.
+- **Price.** A sale with no stated price takes the catalogue price, marked as such. If the words may hold a figure the draft does not use (a number, a spelled amount or a currency word), or the review heard a price, the price is left blank instead.
 - **Digital payments.** Easypaisa, JazzCash, bank, card and cheque money is not cash. When the words name one, only an amount the words call cash is recorded, nothing is filled in, and a warning asks for the cash amount.
 - **Discount.** A mentioned discount with no amount read is left blank, never zero.
 
@@ -111,7 +121,8 @@ Every entry and question is recorded in PostgreSQL, including failures, so a wro
 
 | Table | Holds |
 | --- | --- |
-| `interpretations` | The words, mode, model, prompt and schema hashes, code version, the model's raw reply, what the code read from it, the draft's warnings, status and error |
+| `interpretations` | The words, mode, model, prompt and schema hashes, code version, the first reading's raw reply, the draft the code made, the draft's warnings, status and error |
+| `interpretation_steps` | One row per step of an entry: its input, model, hashes, raw reply, parsed result, tokens, latency, status and error |
 | `questions` | The question, any reply or chosen record, the interpreted plan, disposition, answer, SQL, parameters, evidence IDs and the earlier turn it continues |
 
 Only the shop's own credential can read its rows, and a completed record cannot be changed by the application. With the migrator DSN:
@@ -121,7 +132,7 @@ SELECT created_at, status, model, input_text, raw_output, parsed, issues, error
 FROM interpretations WHERE draft_id = 'the draft id';
 ```
 
-**Retention.** The model's raw reply is kept for 180 days. The words and results stay. Clear older raw replies with `.venv/bin/python -m qwiklog.platform.manage purge-audit` (with the migrator DSN). Nothing runs it automatically yet; packaging in Phase 6 will schedule it. The gateway's SQLite log holds call metadata only, never shop words.
+**Retention.** Raw model replies, and the inputs of each step, are kept for 180 days. The words and results stay. Clear older raw replies with `.venv/bin/python -m qwiklog.platform.manage purge-audit` (with the migrator DSN). Nothing runs it automatically yet; packaging in Phase 6 will schedule it. The gateway's SQLite log holds call metadata only, never shop words.
 
 ## Verification and research
 

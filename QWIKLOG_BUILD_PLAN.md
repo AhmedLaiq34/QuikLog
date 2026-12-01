@@ -1,52 +1,68 @@
 # Qwiklog build plan
 
-The working agenda for building Qwiklog into a complete product and writing its research paper, phase by phase. Agreed with the repository owner on 30 November 2026, starting from commit `2b47224`.
+The working agenda for building Qwiklog into a complete product and writing its research paper, phase by phase. Agreed with the repository owner on 30 November 2026. Rebuilt on 2 December 2026 from what Phase 0 and the entry graph achieved.
 
-Each phase is built in its own working sessions. Start a phase by reading this file's overview sections (1 to 6) and that phase's section. Then agree the detailed task list for the phase before writing code. When a phase finishes, tick its exit checks and record it in the phase log (section 19).
+**How to use it.** Read sections 1 to 6, then the section of the phase you are starting. Agree that phase's detailed task list with the owner before writing code. When it finishes, tick its exit checks and record it in the phase log (section 19). Section numbers stay fixed, because other documents point at them (section 3 holds the fallback register; section 19 the log).
 
 ---
 
-## 1. Where we are starting from
+## 1. Where we are
 
-`main` after Phase 0, as at `7ef21c2` (product code as at `835cdb4`), written on 1 December 2026 from the [Phase 0 handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md) and [completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). Where this and the code differ, check the code.
+Written on 2 December 2026. Where this and the code differ, check the code.
 
-- **Phase 0 is complete.** All ten tasks are merged and every exit check was run. One change was merged after it closed (pull request 15, spoken amounts). No person has reviewed any of it.
-- **Baseline at `835cdb4`:** 387 backend, 3 web and 18 browser tests, lint, types, build and the research pilot pass, and CI is green.
-- **Working today:**
-  - Typed sale and purchase drafts with review and approval, moving-average stock and cost, cash and credit, customer receipts and supplier payments, party statements and tenant isolation.
-  - A phrase or number that fails its check blanks only its own field. A lost approval reply is recovered and posted once.
-  - `qwen/qwen3.8-27b` (a preview model) reads entries and questions through a quota gateway with per-shop, per-person and research allowances. Only the owner uses the model. There is no offline mode.
-  - A price, payment or discount said without digits is not filled in: a second call reads it and the owner taps to use it.
-  - Every entry and question is recorded in PostgreSQL (migration 006, the latest). `create-shop` makes an empty shop.
-  - Ask answers four measures: stock, quantity sold, net sales and customer receivable.
-- **Cost on one account:** about 830 tokens an entry (about 240 a day) and about 8 one-line entries a minute. With an amount in words, about 2,640 tokens (about 75 a day).
-- **Evaluation:** saved replies give 25 of 30 entries and 22 of 22 questions exactly right, with no field filled wrongly. These are 52 development sentences by one author, not an accuracy figure.
+### Done
 
-The lead's review of Phase 0 ran the code with a stubbed model and found these gaps. They show what the code lets through, not how often the model does it. Plan: [entry graph and fix pass](docs/implementation/phases/entry-graph-and-fix-pass.md).
-
-| Gap | Shop example | State |
+| Work | State | Where it is recorded |
 | --- | --- | --- |
-| 1. Digits with a number word | "1 doodh 5 sau ka": if the model drops "sau", PKR 5 reaches the card with no warning. Read correctly as 500, it is left blank with no suggestion | **Open.** Entry graph |
-| 2. Digits the check did not see | "rs150", "150rs", "1,500" or "2 doodh 150 each" with a wrong model value reached the card unwarned | Closed by the fix pass (F2). The value must be one of the quote's numbers. Which one is right, when the quote holds several, is not checked beyond the quantity |
-| 3. Backup models cut off | Reply limits were sized for Qwen, so `gpt-oss` replies would be refused as too long | Limits are now set per model (F3). **Not yet checked live** |
-| 4. This section described the past | It listed defects Phase 0 had fixed | Closed by the fix pass (F1) |
-| 5. Names match only as saved | "dudh" does not find Milk. "chai" in a shop with three teas, or "Aslam" with Aslam Khan and Aslam Baig, offers no choice unless it is a saved name or alias | **Open.** Entry graph |
+| **Phase 0:** foundations and safety net (CI, audit store, gateway allowances, no offline mode, kept partial entries, lost-approval recovery) | Merged into `main`, every exit check run | [Phase 0 docs](docs/Phase%200%20Docs/), starting with the handoff |
+| **Fix pass F1 to F3:** a number checked against every number in its quote, reply limits per model, an API-key bug found by the live check | Merged into `main` (`4ac8c88`) | [Plan](docs/implementation/phases/entry-graph-and-fix-pass.md) |
+| **Phase 3's core, built early: the entry graph.** read (model) → lookup (code) → numbers (model, when a number is said in words) → review (model) → guard (code), with every step recorded (migration 007) and similar-name search (migration 008) | Built and smoke-tested live. **PR 17** (graph) and **PR 18** (draft card) are open for the owner's review, CI green | [ADR 004 part 1](docs/decisions/004-entry-graph.md) |
+| **Cost study:** where the graph's tokens go and how to cut them | Measured probe, options ranked | [Entry cost options](docs/research/entry-cost-options.md) |
 
-Also still open:
+No person other than the lead has reviewed any of it.
 
-- Quantities said in words ("pachees kilo") are filled unchecked.
-- A price the model drops completely gets the marked list price.
-- A wrong posting cannot be corrected until Phase 1 adds reversals.
-- Word lists in code break the language rule (section 3) until Phase 3 replaces them.
-- The research experiment cannot measure a model yet (Phase R0).
-- Speech is untested live, Groq's terms of use are unread, a lost owner token cannot be reissued, and two PDFs are out of date.
+### What works on the branch (PR 17 and 18)
 
-Supporting documents:
+- Typed sale and purchase drafts with review and approval, moving-average stock and cost, cash and credit, customer receipts and supplier payments, party statements and tenant isolation.
+- Nothing said in words is filled in as money: the card offers the value ("Use PKR 55") and the owner taps it. A quantity in words is filled only when two readings agree and the review does not differ.
+- When more than one record could be meant, the card offers them. "dudh" finds Milk and "chai" offers both teas. The whole catalogue is in a list, with a link to add a missing product.
+- Every step of every entry can be reconstructed from PostgreSQL.
+- Ask answers four measures: stock, quantity sold, net sales and customer receivable.
+- `qwen/qwen3.8-27b` (a Groq preview model) reads through a quota gateway with per-shop, per-person and research allowances. There is no offline mode.
+- 510 backend tests pass. The new card's 20 browser tests pass against a mocked API only.
+
+### Measured (15 live sentences, 2 December 2026; a smoke test, not an accuracy figure)
+
+| | Single call (`main`) | Entry graph |
+| --- | ---: | ---: |
+| Wrong value filled without a warning | 1 | 0 |
+| Wrong record chosen | 0 | 0 |
+| Left blank or not offered when it should be | 8 | 2 |
+| Tokens per entry | 950 | 2,500 |
+| Entries a day on one account | about 210 | about 80 |
+| Model time per entry | 0.5 s | 1.5 s |
+
+### Problems to solve next
+
+| # | Problem | Example | Plan |
+| --- | --- | --- | --- |
+| 1 | **Cost.** About 2,500 tokens an entry: the number reader alone is 1,900, almost all of it its lists of number words, and every step runs in Qwen's daily allowance while the other models' allowances sit unused | A busy shop would run out by mid-afternoon | Task 3.1. The [cost study](docs/research/entry-cost-options.md) shows a way to about 200 entries a day without dropping a check |
+| 2 | **Long entries are refused.** More than 4 items is refused with "split it", because Qwen may write only 1,000 tokens a minute and the read and the review both write | A supplier delivery of 6 items | Task 3.2: about 8 items once the review moves; chunks above that |
+| 3 | **An entry can fail on a record label.** The review sometimes writes a record's name ("Milk") instead of its label ("p1"), and the guard then fails the whole entry | Seen in a replay of smoke-08 on Qwen | Task 3.1: the schema lists the allowed labels |
+| 4 | **No question in words.** When nothing matches ("chai" in a shop that sells "Lipton Yellow Label"), the owner gets a list, not a question | | Task 3.3 |
+| 5 | **Spoken numbers still rely on the models** flagging that a number was said in words. Nothing in code backs that up, by design (section 3) | "1 doodh 5 sau ka" quoted as just "5", read as 5, and the review agreeing: PKR 5 would be filled | Track E measures how often; option 6 of the cost study would make repeated phrases owner-confirmed |
+| 6 | **Urdu-script fuzzy matching** works only on a UTF-8 database. The local cluster is C locale | | Packaging (Phase 6) and the README set UTF-8 |
+
+Also open: a price the model drops completely gets the marked list price; a wrong posting cannot be corrected until Phase 1; word lists in code (`capture/words.py`, `capture/vocab.py`, question qualifiers) remain until Phase 3 removes them; the research experiment cannot measure a model yet (R0); speech is untested live; Groq's terms of use are unread; a lost owner token cannot be reissued; the two proposal PDFs are out of date.
+
+### Supporting documents
 
 | Document | Use |
 | --- | --- |
-| `docs/implementation/phases/entry-graph-and-fix-pass.md` | The approved fix pass (F1 to F3) and entry graph (G0 to G10) |
+| [ADR 004 part 1](docs/decisions/004-entry-graph.md), [entry graph plan](docs/implementation/phases/entry-graph-and-fix-pass.md), [contracts](docs/implementation/phases/entry-graph-contracts.md) | The entry graph: design, measured results, interfaces |
+| [Entry cost options](docs/research/entry-cost-options.md) | Where the tokens go, the probe, and the ranked options (task 3.1) |
 | `docs/Phase 0 Docs/` | Where Phase 0 left things. Start with the handoff |
+| `docs/research/` | The entry pipeline research report and the number-word experiment |
 | `genai-practice-notes/genai-lessons-for-qwiklog.md` | Course lecture lessons applied to Qwiklog, with a practice checklist |
 | `refinement/bookkeeping.md` | Posting rules and the sugar reconciliation fixture. Read before any ledger work |
 | `refinement/language.md` | Entry flow, alias rules and language acceptance fixtures |
@@ -76,7 +92,7 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 **Hard constraints**
 
 - **Zero spend.** No paid APIs, hosting, storage or logging services.
-- **All model inference goes through the Groq free tier**, rate-limited per model by the gateway.
+- **All model inference goes through the Groq free tier**, rate-limited per model by the gateway. Each model has its own daily allowance, so a step may run on whichever free model measures best for it (section 10, 3.1).
 - **Least privilege.** The model sees only what the authenticated shop and role allow. Posting, catalogue changes and alias learning need an explicit user action.
 - **Auditable.** It must be possible to reconstruct what happened, which evidence was used and where something failed.
 - **No trained prompt-injection classifier** in this plan. Input and tool-boundary controls stay.
@@ -85,7 +101,7 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 **Engineering rules**
 
 - **The principle stays:** the model interprets words, Python validates, PostgreSQL computes every amount, and the human approves every posting.
-- **No code interprets the user's language** (owner, 1 December 2026). Reading the words, matching them to records and understanding numbers, spellings and wording belong to model steps only. Code may check the shape of a model reply, check that a quoted phrase appears in the words, check that a chosen ID was among those offered, compare two model readings, run fixed database lookups on search words the model wrote, and compute amounts. Number-word tables, spelling keys, word lists and code-based name matching are out. The Phase 0 checks in `capture/words.py`, `capture/vocab.py` and the question qualifiers break this rule; they stay until the Phase 3 pipeline matches or beats them on the evaluation sets, then they are removed. Whether a number-word table may be used **only to flag** a mismatch (never to fill a field) is the owner's decision after the number-word experiment (section 10, 3.0).
+- **No code interprets the user's language** (owner, 1 December 2026). Reading the words, matching them to records and understanding numbers, spellings and wording belong to model steps only. Code may check the shape of a model reply, check that a quoted phrase appears in the words, check that a chosen ID was among those offered, compare two model readings, run fixed database lookups on search words the model wrote, and compute amounts. Number-word tables, spelling keys, word lists and code-based name matching are out. The Phase 0 checks in `capture/words.py`, `capture/vocab.py` and the question qualifiers break this rule; they stay until the Phase 3 pipeline matches or beats them on the evaluation sets, then they are removed. A list of number words **inside a model's instructions** is allowed (the number reader has one): the model reads, code does not. Proposed on 2 December 2026, for the owner to confirm: code may choose which list to send by the characters' script (Roman or Urdu letters), as the digit check reads characters, never words.
 - **No fallbacks unless they make sense.** The product is built around LLMs and is not expected to work without them. Every fallback that is added, kept or found is reported to the owner and listed in the register below.
 - **No offline interpretation mode** (after task 0.10). Deterministic Python stays for validation and every calculation.
 - **Tests and CI never call Groq.** They use recorded or stubbed model replies. Each developer uses their own free-plan key, kept in `.env`.
@@ -101,24 +117,32 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 
 Every fallback or silent default that changes what the product does. Update it whenever one is added, changed or removed. Ordinary settings with defaults (quota ceilings, file paths, ports, local API address) are not listed.
 
+The entry graph (1 to 2 December 2026) adds no substitute path: a step that fails (a model call, an invalid reply, a record that was not offered, an item the review left out) fails the entry with a clear error, and there is no fallback to the earlier single call.
+
 Removed in Phase 0: the offline rule parser and question interpreter and their unset-mode default; the error messages suggesting manual entry; `QWIKLOG_QUERY_MODE=model` silently meaning `groq`; an offline-only rule answering the balance question without a model; the unmarked catalogue price of the offline parser; the guessable seed token; the `gpt-oss-20b` model default; and model calls running without naming a shop.
 
 | Fallback | Where | Decision |
 | --- | --- | --- |
 | A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
 | A wrong transcript can be re-recorded, edited or typed instead | Voice review (Phase 5) | Keep: typing is a normal input and still uses the model |
-| A sale with no stated price takes the catalogue price, marked as such. Not applied when the words hold an unexplained figure, or when a price was said in words | `capture/__init__.py`, draft card | Keep: shown before approval. Known gap: if the entry reading drops a price completely (no price and no stray unit), the catalogue price still fills |
-| Cash words with no amount ("cash", "paisay de diye", "paid in full"): the invoice total is filled in as cash, marked as such | `capture/__init__.py`, `capture/words.py`, draft card | Keep: shown before approval. Added in 0.9 |
-| An amount of money said without digits is not filled in. A second model call (the number reader) suggests it and the owner taps to use it. If the reader gives no amount, the card asks the owner to type it. If the reader call itself fails, the whole entry fails with an error | `capture/numbers.py`, `capture/provider.py`, draft card | Keep: nothing said in words reaches the books unconfirmed. Added 1 Dec 2026 |
-| A cash phrase without digits in which the number reader finds no amount ("paisay de diye") is ignored, and the cash-words rule above then applies | `capture/provider.py` | Keep: no amount was said. Added 1 Dec 2026, replacing a word-list check |
-| A word the entry reading gave as the unit, which is not a known unit and came with no price and a quantity of 1, is taken as the price suggestion if the number reader reads an amount from it | `capture/provider.py` | Keep: seen live ("painsath" returned as the unit). Added 1 Dec 2026 |
+| A sale with no stated price takes the catalogue price, marked as such. Not applied when the words hold an unexplained figure, when a price was said in words, when the review heard a price the draft lacks, or when the product is only offered | `capture/guard.py`, draft card | Keep: shown before approval. Known gap: if the reading and the review both drop a price completely (no price and no stray unit), the catalogue price still fills |
+| Cash words with no amount ("cash", "paisay de diye", "paid in full"): the invoice total is filled in as cash, marked as such. Not applied when any amount is spoken, disputed by the review or heard only by the review | `capture/guard.py`, `capture/words.py`, draft card | Keep: shown before approval. Added in 0.9, tightened by the entry graph |
+| An amount of money with any part said in words ("pachpan", "5 sau") is not filled in. The number reader suggests it and the owner taps to use it; the review's value is offered beside it only when it differs. If the reader gives no amount, the card asks the owner to type it. If the reader call fails, the whole entry fails with an error | `capture/numbers.py`, `capture/guard.py`, draft card | Keep: nothing said in words reaches the books as money unconfirmed. Added 1 Dec 2026, widened by the entry graph |
+| A quantity said in words **is filled in** when the number reader and the entry reading give the same value and the review gives no different one. Otherwise it is blank and the readings are offered | `capture/guard.py`, draft card | Keep: two readings agree and the owner approves the card. Two calls to the same model can make the same mistake, and spelled quantities are not yet measured. Added 1 Dec 2026 (entry graph) |
+| The review gives no value (null, or one that cannot be a number) for a field: it counts as no objection and the reading's value stands. A review that differs from a digit amount also leaves the reading's value, with a warning naming both | `capture/guard.py` | Keep: the review only questions the reading, it never fills. Added 1 Dec 2026 (entry graph) |
+| The record the review points at **is chosen** even when the said words are not exactly its name or alias ("dudh" for Milk); a warning names both. With two or more exact records, or "ask", nothing is chosen | `capture/guard.py`, draft card | Keep: shown before approval. Added 1 Dec 2026 (entry graph) |
+| A number is treated as spelled when the entry reading marks it "words" **or** its quote has no digits, whatever the reading marked | `capture/guard.py` | Keep: the safer of the two. Added 1 Dec 2026 (entry graph) |
+| A cash phrase in which the number reader finds no amount ("paisay de diye") is ignored, and the cash-words rule above then applies, unless the review heard an amount | `capture/guard.py` | Keep: no amount was said. Added 1 Dec 2026, replacing a word-list check |
+| A word the entry reading gave as the unit, which is not a known unit and came with no price and a quantity of 1, is taken as the price suggestion if the number reader reads an amount from it | `capture/guard.py` | Kept (G10, 2 Dec 2026): seen live ("painsath" returned as the unit). The 15-sentence smoke test has no such sentence, so it did not show whether the rule is still needed. Added 1 Dec 2026 |
 | A question whose period the model left out takes it from the words (aaj, abhi, now, kal) | `ask/questions.py` | Keep: the words state it. Added in 0.9 |
-| A unit equal to the product's own name ("3 jam") is read as no unit | `capture/__init__.py` | Keep: the quantity is shown in the product's unit. Added in 0.9 |
+| A unit equal to the product's own name ("3 jam") is read as no unit | `capture/guard.py` | Keep: the quantity is shown in the product's unit. Added in 0.9 |
 | A currency word the model gives as the unit of a money question ("rupay") is ignored | `ask/questions.py` | Keep: the word names money, not a product unit. Added in 0.9, registered 1 Dec 2026 |
-| No unit said: quantity and price are read in the product's base unit | `capture/__init__.py` | Keep: the unit is shown on the card |
-| With a quantity of exactly 1, a stated amount is accepted as the unit price without "each" or "fi" | `capture/provider.py` | Keep: for one unit the total and the price are the same |
-| A quote the model shortened with "..." counts as the words if its parts appear in order | `capture/provider.py` | Keep: the field is shown for review. Added in 0.9 |
-| No stated discount means zero | `capture/provider.py` | Keep: shown before approval |
+| No unit said: quantity and price are read in the product's base unit | `capture/guard.py` | Keep: the unit is shown on the card |
+| With a quantity of exactly 1, a stated amount is accepted as the unit price without "each" or "fi" | `capture/guard.py` | Keep: for one unit the total and the price are the same |
+| A quote the model shortened with "..." counts as the words if its parts appear in order | `capture/guard.py` | Keep: the field is shown for review. Added in 0.9 |
+| An amount said in words may be offered on the check step's say-so: if it says an amount was spoken, or that it is per unit when the quote does not say, the value is offered for a tap | `capture/guard.py` | Keep: nothing is filled. Added 1 Dec 2026 after the first live run |
+| An entry of more than 4 items is refused with "split it" on the default model | `capture/graph.py` | Replace in task 3.2 with a measured limit (target 8 items) and chunking above it. A limit, not a substitute path. Added 1 Dec 2026 |
+| No stated discount means zero. Not when the review heard a discount, or the words mention one: then it is blank | `capture/guard.py` | Keep: shown before approval |
 | An unreadable `Retry-After` from Groq means waiting 60 seconds | `gateway.py` | Keep |
 | If browser storage is blocked, the sign-in is silently not remembered after a reload | `apps/web/app/page.tsx` | Keep until 2.1 replaces sign-in |
 | If browser storage is blocked, an unresolved approval cannot be recovered after a reload. The card says to keep the tab open | `apps/web/components/Capture.tsx`, `PaymentReview.tsx` | Keep: the person is told. Added for entries in 0.3 |
@@ -130,9 +154,17 @@ Three people. The phases are ordered so that three streams can work at once with
 
 | Stream | Main ownership | Phases |
 | --- | --- | --- |
-| **A. Ledger and platform** | Migrations, posting, reports, accounts, catalogue | 0 (provisioning), 1, 2, 6 (packaging) |
-| **B. Language and AI** | Gateway, extraction, vocabulary, Ask interpretation, voice, Telegram | 0 (gateway and audit), 3, 4 (interpretation), 5, 6 (Telegram) |
-| **C. Web, evaluation and research** | Dashboard, evaluation data, research harness and paper | 0 (CI and web fixes), Track E, R0 to R3, web work for every phase |
+| **A. Ledger and platform** | Migrations, posting, reports, accounts, catalogue | 1, 2, 6 (packaging) |
+| **B. Language and AI** | Gateway, entry graph, vocabulary, Ask interpretation, voice, Telegram | 3, 4 (interpretation), 5, 6 (Telegram) |
+| **C. Web, evaluation and research** | Dashboard, evaluation data, research harness and paper | Track E, R0 to R3, web work for every phase |
+
+**Next work, once PR 17 is merged** (all three can start the same day):
+
+| Stream | Work | Why now |
+| --- | --- | --- |
+| A | Phase 1 (ledger), starting with ADR 002 and migration 009 | Wrong postings cannot be corrected, and Phase 3's other transaction kinds need its schema |
+| B | Phase 3A: the cost package, long entries and the question in words (tasks 3.1 to 3.3) | Problems 1 to 4 in section 1. Code and prompts only, no migration, so it does not collide with Phase 1 |
+| C | Track E's entry development set (the decisions in 3A need it), PR 18 against the real backend, then R0 | Every choice in 3A is decided on this data |
 
 The research study needs three distinct roles, which map onto the three people: **author** (writes question families and gold data), **independent reviewer** (checks meaning and gold results without seeing the author's interpretation) and **adjudicator** (settles disputes). Rotate the roles across question families so nobody reviews their own work.
 
@@ -143,132 +175,66 @@ Voice testing needs three consenting speakers. One speaker's recordings are rese
 1. **Open.** Read sections 1 to 6 and the phase section. Check the phase's entry conditions.
 2. **Plan.** Agree a task list for the phase with the owner. Record any design decision as an ADR in `docs/decisions/NNN-title.md`: context, options, decision, consequences.
 3. **Build** in small, reviewable steps. Each step comes with tests. Database changes are new migrations, and their constraints get their own tests.
-4. **Evaluate.** Run the backend tests, web tests, build, offline pilot and, for language or AI changes, the relevant evaluation set (Track E). Record scores in the phase log.
-5. **Review.** Run a code review of the phase diff and fix real findings. Try the main workflows in the browser.
+4. **Evaluate.** Run the backend tests, web tests, build, offline pilot and, for language or AI changes, the relevant evaluation set (Track E). Record scores, tokens and entries a day in the phase log.
+5. **Review.** Run a code review of the phase diff and fix real findings. Try the main workflows in the browser against the real backend.
 6. **Close.** Tick the exit checks, update the README and the phase log, and commit when the owner asks.
+
+**Live model use.** Tests and CI never call Groq. Live runs are small and stated in advance: the smallest set that answers the question, run on the second account's research allowance, saved, and re-scored from the saved replies (owner, 1 December 2026: no exhaustive live testing).
 
 **Definition of done for every phase**
 
 - All exit checks are met and verified by running them, not assumed.
 - Tests, build and pilot pass in CI.
 - No regression on the frozen evaluation sets, or a regression explained and accepted by the owner.
-- Every new model call goes through the gateway, has a versioned prompt and schema, and is covered by the audit store.
+- Every new model call goes through the gateway, has a versioned prompt and schema, is covered by the audit store, and has its tokens per entry recorded against the budget (section 10, 3.1).
 - The README and phase log describe the change and how to use it.
 
 ## 6. Phase map
 
-| Phase | Name | Depends on | Size |
-| --- | --- | --- | --- |
-| **0** | Foundations and safety net | none | L |
-| **R0** | Research harness repair and headroom check | 0.5 | M |
-| **1** | Ledger completion | 0 | L |
-| **2** | Accounts, catalogue and vocabulary | 0, ledger schema from 1.1 | L |
-| **3** | Language entry | 0, 1, 2.3, Track E dev set | L |
-| **4** | Ask and reports | 1, 2.3, 3.0 decision | L |
-| **5** | Voice | 3 | M |
-| **6** | Telegram, packaging and release | 3, 4 (5 for voice notes) | L |
-| **R1 to R3** | Benchmark, frozen study, paper | R0 decision, 4 | L |
-| **Track E** | Evaluation data | starts in Phase 0, runs throughout | ongoing |
+| Phase | Name | Depends on | Size | State |
+| --- | --- | --- | --- | --- |
+| **0** | Foundations and safety net | none | L | **Done** |
+| **3, core** | The entry graph | 0 | M | **Built**, PRs 17 and 18 in review |
+| **1** | Ledger completion | 0, PR 17 merged (migration order) | L | Next (Stream A) |
+| **3A** | Entry graph: cost, long entries, questions in words | PR 17 merged, Track E dev set | M | Next (Stream B) |
+| **R0** | Research harness repair and headroom check | 0 | M | Next (Stream C), alongside Phase 1 |
+| **2** | Accounts, catalogue and vocabulary | 0, ledger schema from 1.1 | L | |
+| **3B** | Language entry for every transaction kind | 1, 3A | L | |
+| **4** | Ask and reports | 1, 2.3, 3A's design for questions | L | |
+| **5** | Voice | 3B | M | |
+| **6** | Telegram, packaging and release | 3B, 4 (5 for voice notes) | L | |
+| **R1 to R3** | Benchmark, frozen study, paper | R0 decision, 4 | L | |
+| **Track E** | Evaluation data | runs throughout | ongoing | Entry: 30 development cases; needs a second reviewer and splits |
 
 Sizes are relative: S is a few sessions, M about a week of focused work, and L several weeks.
 
 ```
-Phase 0 ──┬── Phase 1 (ledger) ──┬── Phase 2 (accounts, catalogue) ──┐
-          │                      │                                   ├── Phase 3 (entry) ── Phase 5 (voice) ──┐
-          ├── R0 (research check)│                                   └── Phase 4 (Ask, reports) ──────────────┼── Phase 6 (Telegram, release)
-          └── Track E (evaluation data, all phases) ─────────────────────────────────────────── R1 ── R2 ── R3 (paper)
+Phase 0 (done) ── entry graph (built; PRs 17, 18)
+                    │
+   ┌────────────────┼──────────────────┬──────────────┐
+Phase 1 (ledger)   3A (cost, long,     R0 (research)  Track E (data,
+   │               questions)          │              every phase)
+Phase 2 (accounts) │                   │
+   └───────┬───────┘                   │
+     ┌─────┴──────────┐                │
+  3B (every kind)  Phase 4 (Ask) ── R1 ── R2 ── R3 (paper)
+     │                │
+  Phase 5 (voice)     │
+     └────────┬───────┘
+          Phase 6 (Telegram, release)
 ```
 
-Phases 1 and 2 can overlap once migration 009 (the ledger schema) is in. Migration 006 is the Phase 0 audit store. Migrations 007 and 008 belong to the entry graph, a part of Phase 3 built early (section 10). They must be on `main` before 009 is applied anywhere, because migrations are applied strictly in number order. R0 runs alongside Phase 1. Phase 3's architecture research (3.0) can start as soon as the development evaluation set exists.
+Migrations are applied strictly in number order: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. **PR 17 must be merged before 009 is applied anywhere.** Phases 1 and 2 can overlap once 009 is in.
 
 ---
 
-## 7. Phase 0: Foundations and safety net
+## 7. Phase 0: Foundations and safety net (done)
 
-**Goal.** Make every later change safe, traceable and measurable, fix the defects that lose shop data or fail on the headline sentences, and remove offline mode.
+**Done on 1 December 2026,** with every exit check run. The task list, decisions and evidence are in [`docs/Phase 0 Docs/`](docs/Phase%200%20Docs/): the [log](docs/Phase%200%20Docs/phase-0.md), the [decisions](docs/Phase%200%20Docs/phase-0-decisions.md), [ADR 001](docs/Phase%200%20Docs/001-groq-free-tier-measurements.md) (Groq limits and the model choice), the [completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md) and the [handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md).
 
-**Entry conditions.** None. A Groq free-plan key is in place.
+What it built, in brief: CI (tests, build, pilot, lint, dependency scan); partial entries kept field by field; recovery of a lost approval; the audit store (migration 006); product Ask separated from the frozen research arms; per-shop, per-person and research allowances and a readiness check; Groq measured and Qwen chosen (provisionally); `create-shop` without demo data; the live Groq path fixed (udhaar, cash, shopkeeper's point of view, periods); offline mode removed. The fix pass F1 to F3 followed on the same day.
 
-### Tasks
-
-**0.1 Repository hygiene and CI** (Stream C)
-- `.gitignore` already ignores `course-lectures/` and other local files (done 30 November 2026).
-- Add `.env.example` listing every variable, with model settings commented out.
-- Add GitHub Actions: backend tests with a PostgreSQL service, web tests, production build, offline pilot and a dependency vulnerability scan (`pip-audit`, `npm audit`). Check the free minutes for a private repository. CI never calls Groq. The "offline pilot" is the research harness's deterministic regression check, not a product mode; it stays until R0 replaces it with recorded replies.
-- Add `ruff` and TypeScript `--noEmit` checks.
-
-**0.2 Keep partial entries** (Stream B)
-- In `capture/provider.py`, a phrase or number that fails its check blanks that field and adds an issue naming it. The rest of the entry is kept. Only an invalid schema rejects the reply.
-- Compare source phrases after normalising case, Unicode and whitespace (`vocab.normalize`), not byte for byte.
-- In `capture/__init__.py`, a missing unit is not a unit mismatch. Keep the quantity and price, read them in the product's base unit, and show that unit on the card. Block them only when a different unit was actually said.
-- Test with recorded replies: "Noor se 10 bottles khareedi 100 rupay each ki" (keep purchase, Noor, 10 bottles and PKR 100 each, then ask which product and how much was paid), "noor" and "bottles" variants, and "Aslam ko 2 doodh becha 150 ka" (keep Aslam, milk and 2, then ask whether 150 is per bottle or the total).
-
-**0.3 Lost approval recovery** (Streams A and C)
-- No new read endpoint (decided 30 November 2026): retrying the confirm with the saved key returns the same event.
-- Store a checkpoint in `sessionStorage` before confirming a merchandise draft, as `PaymentReview.tsx` already does. On reload, offer "check this approval" instead of losing the draft.
-- Browser smoke test: drop the confirm response, reload, and confirm that retrying returns the same event.
-
-**0.4 Audit store for interpretations** (Stream B)
-- Migration 006: tenant-scoped, row-level-secured tables:
-  - `interpretations`: workflow (entry, question, reply), draft or question ID, mode, model, prompt hash, schema hash, code version, raw model output, parsed result, issues, status and timestamps.
-  - `questions`: question text, the interpreted plan, disposition, the SQL and parameters used, evidence IDs and the continuation chain.
-- Store the input text even when extraction fails, so a failed entry is not lost.
-- The SQLite gateway log keeps metadata only, never text.
-- Set a retention period, for example 180 days for raw model output, and document it.
-
-**0.5 Separate product Ask from the experiment** (Streams B and C)
-- Create `qwiklog/reporting/` (metric registry, SQL builder and validator, answer renderer, period parser) and `qwiklog/ask/` (product questions).
-- `qwiklog/research/` keeps only the experiment arms and a **frozen copy** of anything they need, so product changes cannot alter research results.
-- `/api/ask` stops accepting `arm`. The experiment runs only from the pilot command or an owner-only, configuration-gated route.
-- Exit: the pilot output is identical before and after the move, and all tests pass.
-
-**0.6 Gateway hardening** (Stream B)
-- Per-shop daily token allowance and per-actor request rate limit, alongside the per-model ceilings.
-- A separate research budget, so an experiment run cannot use up product quota.
-- Add `GET /api/ready`, which checks the database, the gateway store and the continuation key. `/api/health` stays liveness only.
-- A refused call returns a clear error.
-
-**0.7 Groq onboarding and measurement** (Stream B)
-- The key goes in `.env` only, never in a commit, log or test.
-- Done on 30 November 2026: the four models in use are listed on the account; the limits match `gateway.py` (text models 30 requests and 8,000 tokens a minute, 1,000 requests and 200,000 tokens a day; speech 20 and 2,000 requests, 7,200 and 28,800 audio seconds an hour and a day); strict `json_schema` works for the entry and question schemas.
-- Still to check: whether usage is counted per model, the data-use terms and Data Controls page, and whether the account has separate input and output token limits (hover over tokens per minute on the Limits page).
-- Run about 30 real sentences through entry and questions. Record actual tokens against the byte-based reservation, latency, truncations and schema failures. First readings: an entry reserved about 5,830 and used 690 on Qwen (1,270 on `gpt-oss-20b`); a question reserved about 2,970 and used 265 (515).
-- Calibrate the reservation (actual tokens with a safety margin), so eight entries in a minute are accepted and entries up to the API's 4,000-character limit are accepted. Longer Urdu-script entries need their own measurement.
-- **Model (provisional, ADR 001):** `qwen/qwen3.8-27b`, chosen after comparing it with `gpt-oss-20b`, `gpt-oss-120b` and `allam-2-7b`. It uses about 690 tokens an entry and 265 a question, so roughly 290 entries a day on one account. It is a Groq preview model that may be withdrawn. Make it the code default, and re-test the choice on the Track E validation set.
-- Keep evaluation runs off the product's allowance.
-- Complete `docs/Phase 0 Docs/001-groq-free-tier-measurements.md`, which is provisional. Its numbers set how many model calls per turn are affordable, which decides part of Phase 3.
-
-**0.8 Shop provisioning without demo data** (Stream A)
-- Split `manage.py seed` into `create-shop` (a shop and an owner credential, with no products, parties or opening cash) and `seed-demo` (the current fixture).
-- This lasts until Phase 2 adds self-service accounts.
-
-**0.9 Fix the live Groq path** (Stream B)
-- "udhaar", "ادھار" and "on credit" mean zero cash paid. Strengthen the prompt, and add a Python check that flags a draft whose words state credit but whose payment is blank.
-- A sale with no stated price shows the catalogue price, marked as coming from the catalogue.
-- The prompt takes the shopkeeper's point of view. "Aslam ne 3 packet chai liye" is a sale, although all three tested models read it as a purchase.
-- A quantity returned as a number word ("دس", "do", "آدھا") is converted, not rejected.
-- For a cash sale with no amount, Python fills in the total. The model never calculates it.
-- Questions: "abhi", "aaj" and "now" in the words must not be lost when the model returns no period. Code reads the period from the original question and asks only when the two truly conflict.
-- Add each failing sentence and its recorded reply as a regression test, and to the Track E development set.
-
-**0.10 Retire offline mode** (Stream B)
-- Replace offline-mode tests with recorded or stubbed model replies. Remove `capture/offline.py`, the product's rule-based question interpreter, and the capture and question mode settings.
-- The research harness keeps its own frozen copy of the rules (0.5) until R0 removes its dependence on them.
-- A missing or unusable key makes entry and questions fail with a clear error. Remove error messages that suggest manual entry.
-- Update the README, `.env.example` and the fallback register (section 3).
-
-### Exit checks
-
-- [x] CI is green on a pull request: tests, build, pilot, lint and dependency scan.
-- [x] The partial-entry sentences above keep every recognised field, with recorded replies.
-- [x] Live and in tests: the udhaar sale records zero cash paid, and "Aslam se abhi kitne paise lene hain?" answers without asking for the period.
-- [x] No product code path uses the offline rule parser, and tests pass with outbound access to Groq blocked.
-- [x] With the key removed, entry and questions fail with a clear error and nothing substitutes for the model.
-- [x] The lost-approval smoke test passes, with one event.
-- [x] Every entry and question, including failures, can be reconstructed from PostgreSQL: words, mode, model, prompt hash, raw output, result and evidence.
-- [x] A viewer cannot spend model quota or run the experiment. A shop over its allowance gets a clear refusal.
-- [x] The pilot output is unchanged after the package split.
-- [x] ADR 001 is final, and eight entries in one minute are accepted.
+Left from Phase 0 for people: a second reviewer and splits for Track E, and a human review of the decisions taken.
 
 ---
 
@@ -276,7 +242,7 @@ Phases 1 and 2 can overlap once migration 009 (the ledger schema) is in. Migrati
 
 **Goal.** Every bookkeeping operation in `refinement/bookkeeping.md` posts correctly and reconciles, and a wrong entry can be corrected with history kept. This comes before the language work: wrong entries are permanent today, a real shop cannot open with the stock it already holds, and the language layer needs settled transaction types to extract.
 
-**Entry conditions.** Phase 0 merged. Read `refinement/bookkeeping.md` in full.
+**Entry conditions.** Phase 0 merged (done) and PR 17 merged, so that migrations 007 and 008 precede 009. Read `refinement/bookkeeping.md` in full.
 
 ### Design decisions to settle first (ADR 002)
 
@@ -349,7 +315,8 @@ Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, e
 - Collisions between entities of the same role are stored and disable automatic selection. The same word for different roles (customer Malik and supplier Malik) is told apart by the field being filled.
 - Correcting an alias retires the old revision. Posted lines keep their original IDs. The app lists affected receipts and points to the correction flow.
 - **A vocabulary snapshot ID:** entry and questions resolve against the same versioned snapshot, so research can freeze one.
-- **One shared lookup** in `qwiklog/vocabulary/`, replacing both `capture/vocab.py` matching and `intent._rank` (changed 1 December 2026 under the rule in section 3). `search_products(shop, terms)` and `search_parties(shop, role, terms)` take search words written by the model (for example `milk`, `doodh`, `dudh`, `دودھ`), search names and active aliases (PostgreSQL `pg_trgm`), and return a short list of about 5 to 8 records with pack size and unit in the label. The lookup never chooses: the model picks from the list or asks, and code accepts only an offered ID. Aliases are stored in every script the shop uses. Measure the short list's recall on Track E (research report, experiment 4).
+- **Number phrases the owner confirmed** (cost study, option 6; owner to decide): when the owner taps an offered value for a phrase said in words, the shop may keep that exact phrase and value, and later offer it without a model call. Same rules as aliases: an explicit action, revisions, retirement.
+- **One shared lookup** in `qwiklog/vocabulary/` (**built early** with the entry graph, migration 008: `vocabulary.lookup.find`, `pg_trgm` over names and aliases, up to 8 records, never chooses). Still to do here: replace `intent._rank` in Ask with it, measure its recall on Track E, and the rest of this list. Originally specified as replacing both `capture/vocab.py` matching and `intent._rank` (changed 1 December 2026 under the rule in section 3). `search_products(shop, terms)` and `search_parties(shop, role, terms)` take search words written by the model (for example `milk`, `doodh`, `dudh`, `دودھ`), search names and active aliases (PostgreSQL `pg_trgm`), and return a short list of about 5 to 8 records with pack size and unit in the label. The lookup never chooses: the model picks from the list or asks, and code accepts only an offered ID. Aliases are stored in every script the shop uses. Measure the short list's recall on Track E (research report, experiment 4).
 
 **2.4 Pack conversions**
 - Per-product, versioned conversions (for example 1 carton = 12 bottles, 1 pao = 250 g).
@@ -372,66 +339,72 @@ Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, e
 
 ## 10. Phase 3: Language entry
 
-**Goal.** Typed entries in all four language forms become correct drafts for every transaction kind, with clarification that keeps everything already understood.
+**Goal.** Typed entries in all four language forms become correct drafts for every transaction kind, with clarification that keeps everything already understood, at a cost one free account can carry through a shop's day.
 
-**Entry conditions.** Phases 0 and 1 merged, task 2.3 (shared resolver) merged, the Track E development set for entry exists, and ADR 001 records Groq measurements.
+The phase is now in three parts: the **core** (the entry graph, built), **3A** (make the graph affordable and complete for sales and purchases, now, alongside Phase 1) and **3B** (every transaction kind, after Phase 1).
 
-### Built early: the entry graph (approved 1 December 2026)
+### Built: the entry graph (1 to 2 December 2026, in review)
 
-The core of this phase is being built before Phase 1, at the owner's request and ahead of this phase's entry conditions: [entry graph and fix pass](docs/implementation/phases/entry-graph-and-fix-pass.md). Rework is expected when Phase 1 adds transaction types.
+[Plan](docs/implementation/phases/entry-graph-and-fix-pass.md) · [ADR 004 part 1](docs/decisions/004-entry-graph.md) · PR 17 (graph) · PR 18 (card)
 
-- A LangGraph pipeline for sale and purchase entries: **read** (model), **lookup** (code), **numbers** (model, only for spelled numbers), **review** (model, a different prompt), **guard** (code), then the draft card.
-- It brings forward task 2.3's lookup (`qwiklog/vocabulary/`), as **migration 008**. Step records are **migration 007**.
-- It differs from the 3.0 recommendation below: the review step sees the draft, which the research report had rejected as a model judge. The comparison in the plan's step G9 decides whether it stays.
-- **ADR 004 is in progress.** Part 1 (the graph) is approved with that plan; the results of G9 are still to be recorded.
-- Still Phase 3's own work afterwards: the other transaction kinds, settlement details, the clarification conversation, payments, the prompt registry and the acceptance runs below.
+- A LangGraph pipeline for sale and purchase entries whose edges are set by code: **read** (model), **lookup** (code), **numbers** (model, only when a number is said in words), **review** (model, a different prompt, always runs), **guard** (code), then the draft card.
+- The model never calls tools. Code runs the lookup on search words the model wrote and offers the results under labels (p1, c1). Code accepts only an offered label.
+- Task 2.3's lookup (`qwiklog/vocabulary/`) was brought forward as migration 008. Step records are migration 007.
+- The architecture research (former 3.0) is finished: [report](docs/research/entry-pipeline-report.md), [notes](docs/research/entry-pipeline-notes/), [number-word experiment](docs/research/number-words-experiment.md). The model misreads most Roman Urdu number words above 20, and a second reading often repeats the mistake, so spoken amounts are offered and never filled. Rejected, with reasons in the report: a translate-first call, model-written SQL, a tool-calling agent loop, the whole catalogue in the prompt, voting across samples.
+- The review step goes beyond the research's recommendation (it sees the draft). The 15-sentence comparison kept it: it fixed two values the reading got wrong, and led the guard to blank one entry kind that was right (safe, but a loss).
 
-### 3.0 Architecture research (a dedicated session, before building)
+### 3A: Affordable and complete for sales and purchases (now; Stream B)
 
-The owner's earlier design (rewriter, tool-using agent with read-only database tools, clarification, reviewer model, shared logger) is one proposal among several, not the decision. A dedicated Claude Code session researches the question in depth and proposes an architecture for the owner to approve.
+**Entry conditions.** PR 17 merged. Track E's entry development set runs through the graph's scorer (`evals.run --suite graph`); converting its 30 cases is the first task.
 
-**Brief for that session**
-- **Inputs:** this plan, `genai-practice-notes/genai-lessons-for-qwiklog.md` (section 6 in particular), ADR 001's measured token budget, the Track E development set, `refinement/language.md` and the current capture code.
-- **Research:** current practice for structured extraction and for agent and tool-calling designs in low-resource and code-mixed languages, entity resolution against a catalogue, clarification dialogue, and small-model reviewers. Use primary sources and say which claims are measured and which are opinion.
-- **Candidates to compare,** at minimum:
-  1. a single structured call per turn, with Python doing resolution and clarification (today's design, improved);
-  2. a single call plus one conditional second call that sees a shortlist of candidates and returns one offered ID or "ask";
-  3. a tool-calling agent with read-only lookup tools and a step limit;
-  4. any of these with a query rewriter or a reviewer model added.
-- **Not a candidate:** an offline rule parser as a first step or fallback (owner's decision, 30 November 2026), or any code that interprets the words (section 3, 1 December 2026). Checks on the model's reply that read no language are in scope: shape, quotes present in the words, offered IDs, agreement between two readings.
+**3.1 Cost package.** Target: **at least 200 entries a day on one account with no loss**, against about 80 today. Design and evidence: [entry cost options](docs/research/entry-cost-options.md). In order, each measured before the next:
 
-**Research done, 1 December 2026** ([report](docs/research/entry-pipeline-report.md), [notes](docs/research/entry-pipeline-notes/)). It recommended the design below. The owner then approved the entry graph above, and ADR 004 is in progress:
-1. **Call A, read:** every field with the exact words it came from; each number field has a quote or says "not said"; search words for each product and party; a one-line English gloss in the same reply (no separate translation call).
-2. **Fixed lookups:** 2.3's search returns short lists, labelled `p1`, `c1`, and so on.
-3. **Call B, choose and count, without seeing Call A's numbers:** an offered ID or "ask" per mention, and every number the sentence expresses with its value and role.
-4. **Code compares:** each ID was offered; both readings agree on every number; every number Call B heard is used in the draft. A number heard but unused turns the field red, and approval waits for one tap.
-5. **Card:** each value shows its source ("55 heard: 'pachpan'", "50 from your list, not heard").
+1. **Labels limited to those offered.** The review's schema lists, per request, the labels offered for that entry plus "ask" and "none". This removes the entry failure seen in the replay (problem 3). On every model.
+2. **Number reader: send only the number words for the scripts in the phrases** (the Roman list for Roman phrases, the Urdu list for Urdu ones). Code chooses by character range, as the digit check does; it does not read the words. About 700 fewer tokens a call. Adopt if the number-reader set scores the same.
+3. **Prompt trims:** no schema titles on the read, shorter examples, and each reply limit set to its measured need plus a margin.
+4. **Review on `gpt-oss-120b`,** with "sau" and "mein" examples added to its prompt. It moves the review out of Qwen's daily and per-minute allowances. Adopt if, on the development set, records and kinds score at least as well as Qwen's review and wrong values shown without a warning do not rise.
+5. **Number reader on `gpt-oss-20b`,** whose long fixed instructions Groq can cache (cached tokens do not count). Adopt only at Qwen's number-reader score or better.
+6. **Model per step** becomes a setting (`QWIKLOG_GROQ_MODEL_<STEP>`), each step's prompt and model are versioned together, and a missing setting uses the measured default. This is the only code change the routing needs; the gateway already counts each model separately.
 
-Estimated 1,250 tokens and 2 calls per entry (about 160 entries a day for the account, against about 240 today). Rejected, with measured reasons in the report: a separate translate-first call, model-written SQL, a tool-calling agent loop, the whole catalogue in the prompt, sampling three times and voting, and a model judge that reviews the draft. Groq does not combine strict structured output with tool calls, so code runs the steps. Check whether Groq enforces strict schemas on `qwen/qwen3.8-27b` (the sources disagree). Experiment 1 (number words) was run on 1 December 2026 ([results](docs/research/number-words-experiment.md)): the model misreads most Roman Urdu number words above 20, and a second reading often repeats the same wrong number (both readings gave the identical wrong value in 30 of 79 sentences). Steps 3 and 4 therefore catch a dropped number but **not a misread one**. ADR 004 must say how spoken amounts are handled before this design is approved.
-- **For each candidate:** expected accuracy, Groq calls and tokens per turn under the free-tier limits, latency, how often quota would refuse it, failure modes, what shop data the model sees, and how it is audited.
-- **Prototype and measure** the two or three strongest candidates on the development set only. Report field accuracy, the rate of wrong values shown without a warning, calls and tokens per successful draft, and latency.
-- **Deliver** ADR 004 with the recommendation, the evidence and the rejected options, and apply the same decision to questions (Phase 4).
-- **The owner approves ADR 004 before 3.1 starts.**
+Not adopted unless 1 to 5 fall short: running the review only when a code check asks for it. It saves about 700 tokens on plain entries but loses their second look.
 
-### Tasks after the decision
+**3.2 Long entries.** Target: 8 items in one entry on the default setup, measured. With the review off Qwen and the read's reply limit sized to its measured 80 to 90 tokens an item, 8 items fit in Qwen's 1,000 output tokens a minute. Above 8, read and review in chunks of up to 8 items, each a call, or ask the owner to split, whichever the development set shows is more accurate. The current refusal at 4 items (fallback register) is replaced by the measured limit.
 
-1. **Transaction kinds.** Extract every kind from Phase 1, each with its own typed schema and validator: sale, purchase, customer receipt, supplier payment, expense, sales return, supplier return. Recognise the kind first (per ADR 004), then extract with that kind's schema, so each request stays small.
-2. **Multi-item entries**, with item order preserved.
-3. **Settlement details:** split tenders, credit, discount scope (whole bill or per item, asking when unclear), the stated price basis (each, per weight or line total), and a stated bill total that differs from the computed total blocks approval.
-4. **Number handling:** every extracted number carries its source words, and the second reading (Call B) lists every number independently. A disagreement, or a number heard but not used, is highlighted on the card and blocks approval until the owner chooses. No code table of number words (section 3) unless the owner allows a flag-only table after experiment 1.
-5. **Clarification as a short conversation on the draft.** Code decides which field is unresolved and asks about it, offering catalogue choices where possible. Each reply makes a new revision, and the earlier approval is invalidated. Any field that is still uncertain stays blank with its issue, and never erases the others.
-6. **Payments by voice or text:** "Aslam ne 500 diye" becomes a receipt preview with allocations. "Ali ke khate mein paanch sau" asks whether it is a payment or a credit sale.
-7. **Confirmation card:** show the business date, stock change, payments and amount due, and highlight any field the model filled that the user has not checked.
-8. **Injection cases** in tests: instructions inside an entry and inside a product or customer name. Catalogue text sent to the model is length-capped and treated as data, and only offered IDs are accepted back.
-9. **Prompt and schema registry:** prompts live in versioned files with a hash, and the release manifest records them.
+**3.3 A question in words, with the shop's catalogue.** When a mention matches nothing, or the right record is unclear, the card asks, for example: "What do you mean by 'chai'? Red Tea 95 g, Red Tea 190 g, Kashmiri Tea, or a new item?"
 
-### Acceptance
+- Code builds the question and the options from the lookup: the shop's own records for that role, nearest first, taken from the session's shop. The model never supplies record names.
+- When the lookup finds nothing, the options are the shop's records of that kind (paged), plus **"a new item"**, which opens the add-product form with the said name filled in and, once saved, fills the line.
+- The owner taps an option or types a short reply ("Kashmiri wali"). A typed reply goes to one model call that sees only the options and the reply, and returns an offered label, "new" or "ask". This is the same pattern as Ask's clarification reply. Code accepts only an offered label.
+- Every other field of the draft is kept, and a new revision is made.
+- Acceptance: "1 chai udhaar di" in a shop with three teas, with one tea, and with none gives the right question each time, and the rest of the draft is unchanged.
+
+**3.4 Finish the card and its safety cases.** Run PR 18's offers against the real backend in the browser. Add the injection cases: instructions inside an entry and inside a product or party name, with only offered labels accepted back.
+
+**3A exit checks**
+- [ ] On the entry development set: wrong values shown without a warning no higher than the graph today, records and kinds at least as good, with tokens and calls per entry recorded.
+- [ ] At least 200 entries a day on one account by the measured tokens per entry, or the owner accepts a lower figure.
+- [ ] An 8-item entry is read correctly, or refused by a documented, measured rule.
+- [ ] The chai cases of 3.3 pass, live and with recorded replies.
+- [ ] ADR 004 part 2 records the decisions, the measurements and the model for each step. The fallback register is updated.
+
+### 3B: Every transaction kind (after Phase 1; Stream B)
+
+**Entry conditions.** Phase 1 merged, 3A done.
+
+1. **Transaction kinds.** Extract every kind from Phase 1, each with its own typed schema and validator: sale, purchase, customer receipt, supplier payment, expense, sales return, supplier return. The read recognises the kind first, then the matching schema is used, so each request stays small. Each new kind gets its own graph branch, not a bigger prompt.
+2. **Settlement details:** split tenders, credit, discount scope (whole bill or per item, asking when unclear), the stated price basis (each, per weight or line total), and a stated bill total that differs from the computed total blocks approval.
+3. **Payments by voice or text:** "Aslam ne 500 diye" becomes a receipt preview with allocations. "Ali ke khate mein paanch sau" asks whether it is a payment or a credit sale.
+4. **Confirmation card:** show the business date, stock change, payments and amount due, and highlight any field the model filled that the user has not checked.
+5. **Prompt and schema registry:** prompts live in versioned files with a hash, and the release manifest records them with each step's model.
+6. **Remove the word lists in code** (`capture/words.py`, `capture/vocab.py`, the question qualifiers) once the graph matches or beats them on the evaluation sets (section 3).
+
+### Acceptance (whole phase)
 
 - Every `refinement/language.md` acceptance fixture behaves as specified with the live model.
 - The Phase 0 sentences (acceptance purchase, udhaar sale, quantity without a unit) still behave as specified.
 - On the Track E **validation** set, then once on the frozen **test** set (typed): at least 14 of 16 complete inputs give the exact draft before editing, all 8 ambiguous inputs are held for clarification, and no wrong quantity, amount, party or payment direction is shown without a warning. These are the spec's targets. If one is missed, publish the scores, fix on development cases and label any rerun.
 - No unconfirmed or duplicate postings in the approval, cancellation, stale-card and retry checks.
-- Measured calls, tokens and latency per successful draft are recorded against ADR 001's budget.
+- Calls, tokens, latency and entries a day per successful draft are recorded, and stay within 3A's budget.
 
 ---
 
@@ -439,7 +412,7 @@ Estimated 1,250 tokens and 2 calls per entry (about 160 entries a day for the ac
 
 **Goal.** The shopkeeper can ask everything the refined proposal promises and gets a correct figure with its records, or a clear clarification or refusal.
 
-**Entry conditions.** Phases 1 and 2.3 merged, and ADR 004 approved.
+**Entry conditions.** Phases 1 and 2.3 merged, and ADR 004 part 2 approved (questions use the same pattern: model reads, code looks up and validates, per-step models).
 
 ### Tasks
 
@@ -464,7 +437,7 @@ Estimated 1,250 tokens and 2 calls per entry (about 160 entries a day for the ac
 
 **Goal.** Spoken entries and questions reach the same drafts and answers as typed ones, and transcription errors are measured, not guessed.
 
-**Entry conditions.** Phase 3 merged. FFmpeg installed (`sudo apt install ffmpeg`), and the speakers' consent recorded.
+**Entry conditions.** Phase 3B merged. FFmpeg installed (`sudo apt install ffmpeg`), and the speakers' consent recorded.
 
 ### Tasks
 
@@ -486,7 +459,7 @@ Estimated 1,250 tokens and 2 calls per entry (about 160 entries a day for the ac
 
 **Goal.** A linked Telegram account uses the same shop, drafts and approval as the web, and the whole system runs from one Compose file with a rehearsed restore.
 
-**Entry conditions.** Phases 3 and 4 merged. Phase 5 merged for voice notes.
+**Entry conditions.** Phases 3B and 4 merged. Phase 5 merged for voice notes.
 
 ### Telegram tasks (Stream B)
 
@@ -580,7 +553,7 @@ Prompt, model and architecture choices cannot be made without data. This track s
 
 **Sources:** the team writes sentences in the way shopkeepers talk. Each sentence is reviewed by a second person for natural wording and correct expected output. **Start collecting real shopkeeper sentences now** (with consent, names changed): every published system in the research report tested on real user wording, and Phase 3's choice depends on it. Include several spellings per item (dudh, doodh, دودھ), number words from 1 to 99, sau and hazaar compounds, sawa, dedh, dhai and paune, prices per unit and as a total, sentences with no price, two-item sentences, non-transactions ("aaj kuch nahi bika") and a product named like an instruction. Score whole entries as well as fields.
 
-**Scorer:** `python -m evals.run --suite entry --split validation`, run by hand against Groq. It reports:
+**Scorer:** `python -m evals.run --suite graph` for the entry graph (`--suite entry` scores the old single call), run by hand against Groq. It reports:
 - schema validity;
 - correctness per field;
 - exact draft match;
@@ -588,7 +561,7 @@ Prompt, model and architecture choices cannot be made without data. This track s
 - **wrong values shown without a warning**, the main harm measure;
 - tokens, calls, latency and quota refusals.
 
-Results are saved with the release manifest. CI scores recorded replies only. A full pass over 140 entry cases costs roughly 100,000 tokens on the chosen model, half a day's allowance, so pace runs, save every reply and re-score from the saved replies.
+Results are saved with the release manifest. CI scores recorded replies only. A full pass over 140 entry cases costs about 350,000 tokens on today's graph (2,500 an entry) and about 140,000 after the 3.1 package, spread across the models' allowances. So pace runs over days, save every reply and re-score from the saved replies.
 
 **Product signal:** a report of how often each field is corrected between a draft's first revision and the posted revision, by model and prompt version.
 
@@ -603,7 +576,7 @@ services/api/qwiklog/
   main.py, api_models.py, errors.py
   platform/      db sessions, accounts, shops, catalogue, provisioning
   vocabulary/    shared normaliser and resolver, aliases, snapshots
-  capture/       entry interpretation (per ADR 004), transcription
+  capture/       the entry graph (graph, read, numbers, review, guard; ADR 004), transcription
   ledger/        drafts, posting/ (one handler per event kind), settlements, reports
   reporting/     metric registry, SQL builder and validator, answer renderer
   ask/           product question workflow and continuations
@@ -615,7 +588,7 @@ db/migrations/   001 onwards, append-only
 evals/           entry/, ask/, voice/ cases and the scorer
 research/        benchmark, fixtures, pilot and study runner, results
 docs/Phase 0 Docs/  Phase 0 log, decisions, ADR 001 and completion report
-docs/decisions/  ADRs from Phase 1 on
+docs/decisions/  ADRs from 004 on (001 is in Phase 0 Docs)
 docs/research/   design research reports and their source notes
 docs/implementation/phases/  one log per phase
 ops/             Makefile, compose, Dockerfiles, backup scripts
@@ -629,7 +602,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | --- | --- |
 | 30 Nov 2026 | Build a complete product that stops short of paid infrastructure, plus a research paper. Three people |
 | 30 Nov 2026 | Ledger before language. Phase order as in section 6 |
-| 30 Nov 2026 | Agent architecture is not fixed. A dedicated research session proposes it (3.0), and the owner approves it |
+| 30 Nov 2026 | Agent architecture is not fixed. A dedicated research session proposes it (3.0, done 1 December), and the owner approves it |
 | 30 Nov 2026 | Research may switch from the graph question to "what helps Roman Urdu" if R0 shows no room for a graph |
 | 30 Nov 2026 | Groq free tier for development. Sending shop sentences to Groq is acceptable before production |
 | 30 Nov 2026 | Commits use the `i230657@isb.nu.edu.pk` account and carry a single author |
@@ -645,14 +618,19 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | 1 Dec 2026 | No MCP server, and the model does not call tools: graph edges call Python functions, the model writes search words, and the shop comes from the session |
 | 1 Dec 2026 | Choosing records and reviewing amounts are one model call, which always runs. Every node goes through the gateway. No LangGraph save-points in the database |
 | 1 Dec 2026 | Spelled quantities, as well as amounts, go to the number reader. Spoken amounts are offered, never filled |
+| 2 Dec 2026 | Owner: the agent should know the shop's catalogue and, when a word like "chai" matches nothing clearly, ask what is meant and offer the shop's own records or a new item. Built as code-made questions and options plus one model call for a typed reply (task 3.3). The model still does not call tools |
 | 1 Dec 2026 | The fix pass merges after CI. The graph and the draft card stay open for the owner's review. The comparison includes today's single call as a baseline |
+| 2 Dec 2026 | Owner: entries of more than 4 items being refused is a problem to solve, not accept (task 3.2). The phased plan is rebuilt from what Phase 0 and the entry graph achieved |
+| 2 Dec 2026 | Owner: cut the graph's cost without losing accuracy, or improve it. The lead's study recommends spreading the steps across the free models and tightening prompts before dropping any check ([cost options](docs/research/entry-cost-options.md); task 3.1) |
 
 ## 18. Open items
 
+- **Owner decisions for 3A** ([cost options](docs/research/entry-cost-options.md)): (1) approve the cost package's order in task 3.1, including steps on `gpt-oss` models; (2) whether the shop may remember number phrases the owner confirmed (option 6, Phase 2.3); (3) the remaining measurements need about 40,000 tokens, under 15,000 of them Qwen, on the second account. The gateway's research allowance (150,000 a day) was used up on 2 December, so they run on a later day unless the owner raises it.
+- **Whether PRs 17 and 18 merge:** the owner's review. Phase 1 and 3A wait for 17.
 - **Groq terms of use:** not reviewed. Read them before real shop data. Teammates need their own keys.
 - **Research venue and the supervisor's agreement** to any change of question: settle during R0.
-- **Spoken amounts (defect found and fixed, 1 December 2026):** a price said in words could reach the card wrong with no warning. Such amounts are now offered, not filled ([results](docs/research/number-words-experiment.md)). History: [Phase 0 pipeline issues](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md). Still open until the entry graph: quantities said in words are filled unchecked, and amounts mixing digits and words ("5 sau") are left blank without a suggestion, or filled as the bare digit if the model drops the word.
-- **Backup model reply limits** (fix pass F3): set per model but not yet checked with a live `gpt-oss-20b` run. The second account's limits are also still to be read.
+- **Spoken amounts (defect found and fixed, 1 December 2026):** a price said in words could reach the card wrong with no warning. Such amounts are now offered, not filled ([results](docs/research/number-words-experiment.md)). History: [Phase 0 pipeline issues](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md). The entry graph (PR 17) closes most of it: quantities in words are filled only when two readings agree, and "5 sau" is offered. It still relies on the models flagging that a number was said in words.
+- **Backup models:** reply limits are set per model (F3). On 2 December 2026 `gpt-oss-120b` and `gpt-oss-20b` answered the review on all 15 smoke inputs, and a live `gpt-oss-20b` entry worked (one HTTP 400, passed on retry, cause not captured). Their accuracy as the read is unmeasured. Qwen is a preview model; if it is withdrawn, the read moves to the best measured backup.
 - **Party merging** (2.2): support it, or retire one record and redirect.
 - **A free demo host** (6): decide only if one fits the terms.
 
@@ -660,11 +638,11 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 
 | Phase | Started | Finished | Log | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/Phase%200%20Docs/phase-0.md) | All tasks and exit checks done. [Completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). [Handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md). Review the [decisions taken](docs/Phase%200%20Docs/phase-0-decisions.md). Open: Track E review and splits. After close, 1 Dec 2026: fix pass F1 to F3 ([plan](docs/implementation/phases/entry-graph-and-fix-pass.md)): digit check, reply limits per model, section 1 rewritten. F3's live check is still to run |
+| 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/Phase%200%20Docs/phase-0.md) | All tasks and exit checks done. [Completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). [Handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md). Review the [decisions taken](docs/Phase%200%20Docs/phase-0-decisions.md). Open: Track E review and splits. After close, 1 Dec 2026: fix pass F1 to F3 ([plan](docs/implementation/phases/entry-graph-and-fix-pass.md)): digit check, reply limits per model, section 1 rewritten. All merged. F3's live check ran on 2 Dec 2026 (it found and fixed a bug that sent the wrong API key) |
 | R0 | | | | |
 | 1 | | | | |
 | 2 | | | | |
-| 3 | | | | Early work, 1 Dec 2026: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md) and a number-reader step for spoken amounts, built early at the owner's request, before this phase's entry conditions and ADR 004 ([history](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md)). The [entry graph](docs/implementation/phases/entry-graph-and-fix-pass.md) (G0 to G10) was approved on 1 Dec 2026 as an early part of this phase, with migrations 007 and 008; ADR 004 is in progress. The rest is not started |
+| 3 | 1 Dec 2026 | | [entry graph plan](docs/implementation/phases/entry-graph-and-fix-pass.md) | Core built early, before Phase 1, at the owner's request: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md), the entry graph with migrations 007 and 008, and [ADR 004 part 1](docs/decisions/004-entry-graph.md). Smoke-tested live on 2 Dec 2026 (15 sentences: no unwarned wrong value, about 2,500 tokens an entry). PR 17 (graph) and PR 18 (card) await the owner's review. 2 Dec 2026: [cost study](docs/research/entry-cost-options.md) and plan rebuilt into 3A and 3B. Next: 3A |
 | 4 | | | | |
 | 5 | | | | |
 | 6 | | | | |

@@ -67,7 +67,7 @@ def main():
             continue
         text = (f"اسلم کو ایک دودھ {word} میں بیچا" if word == "پچپن" else f"Aslam ko ek doodh {word} mein becha")
         raw, tokens = ask(provider._PROMPT + LIST, text, provider._Extraction.model_json_schema(), 300)
-        draft = run.replay(json.dumps(raw), lambda: capture.extract(text, catalog))  # no model call
+        draft = run.replay(json.dumps(raw), lambda: capture.extract(text, catalog, search=run.exact_search(catalog)))  # no model call
         price = draft["lines"][0]["unit_price_paisa"]
         keep({"key": f"product {word}", "text": text, "said": gold, "card_price": price and price / 100,
               "result": raw, "tokens": tokens})

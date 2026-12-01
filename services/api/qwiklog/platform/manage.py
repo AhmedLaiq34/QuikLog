@@ -164,9 +164,15 @@ def seed(conn: psycopg.Connection, shop_id: UUID, actor_id: UUID, shop_name: str
 
 
 def purge_audit(conn: psycopg.Connection, days: int) -> int:
-    """Clear the model's raw reply from records older than the retention period."""
+    """Clear raw replies, and the steps' inputs, older than the retention period. Counts the records."""
     if days < 0:
         raise ValueError("Keep raw replies for zero or more days")
+    conn.execute(
+        "UPDATE public.interpretation_steps SET raw_output = NULL, input = NULL "
+        "WHERE (raw_output IS NOT NULL OR input IS NOT NULL) "
+        "AND created_at < statement_timestamp() - make_interval(days => %s)",
+        (days,),
+    )
     return conn.execute(
         "UPDATE public.interpretations SET raw_output = NULL "
         "WHERE raw_output IS NOT NULL AND created_at < statement_timestamp() - make_interval(days => %s)",
@@ -185,7 +191,7 @@ def main() -> int:
     demo.add_argument("--shop-id", type=UUID, default=DEMO_SHOP_ID)
     demo.add_argument("--actor-id", type=UUID, default=DEMO_ACTOR_ID)
     demo.add_argument("--shop-name", default="Qwiklog Demo")
-    purge = commands.add_parser("purge-audit", help="Clear raw model replies older than the retention period")
+    purge = commands.add_parser("purge-audit", help="Clear raw model replies and step inputs older than the retention period")
     purge.add_argument("--days", type=int, default=180)
     args = parser.parse_args()
     try:

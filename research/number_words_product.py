@@ -26,7 +26,7 @@ for word, gold in cases:
                 raise
             time.sleep(getattr(p, "retry_after", 30) + 1)
     # The product's own checks on that reply, with no further model call.
-    draft = run.replay(json.dumps(raw), lambda: capture.extract(text, catalog))
+    draft = run.replay(json.dumps(raw), lambda: capture.extract(text, catalog, search=run.exact_search(catalog)))
     line = draft["lines"][0]
     price = line["unit_price_paisa"]
     print(json.dumps({"text": text, "said": gold, "model": raw["lines"][0]["unit_price_paisa"],

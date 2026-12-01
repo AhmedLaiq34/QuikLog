@@ -39,7 +39,7 @@ def main():
             while True:
                 try:
                     with gateway.trace(shop_id=shop):
-                        draft = capture.extract(text, catalog)
+                        draft = capture.extract(text, catalog, search=run.exact_search(catalog))
                     break
                 except Problem as problem:
                     wait = getattr(problem, "retry_after", None)

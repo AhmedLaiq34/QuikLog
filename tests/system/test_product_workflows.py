@@ -22,11 +22,11 @@ def purchase_interpretation():
     return {
         "kind": {"value": "purchase", "source": "khareedi"},
         "lines": [{
-            "product": None, "unit": "bottles",
-            "quantity": {"value": "10", "source": "10"},
-            "unit_price_paisa": {"value": 10000, "source": "100 rupay each"},
+            "product": None, "terms": [], "unit": "bottles",
+            "quantity": {"value": "10", "source": "10", "written": "digits"},
+            "unit_price_paisa": {"value": 10000, "source": "100 rupay each", "written": "digits"},
         }],
-        "party": "Noor", "paid_paisa": None, "discount_paisa": None, "issues": [],
+        "party": "Noor", "party_terms": ["Noor"], "paid_paisa": None, "discount_paisa": None, "issues": [],
     }
 
 
@@ -75,7 +75,7 @@ async def test_noor_draft_preserves_facts_until_product_and_tender_are_supplied(
     posted = await confirm(client, reviewed)
     receipt = (await client.get("/api/events/" + posted)).json()
     assert receipt["text"] == PURCHASE and receipt["lines"][0]["name"] == "Rose water 250 ml"
-    assert schemas(calls) == ["entry"]
+    assert schemas(calls) == ["entry", "review"]
 
 
 async def test_aslam_clarification_uses_posted_receipts(client, monkeypatch, recorded):

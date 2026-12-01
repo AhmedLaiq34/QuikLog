@@ -11,8 +11,9 @@ from qwiklog.errors import Problem
 MAX_PAISA = 2**63 - 1
 QUANTITY = re.compile(r"(?:[0-9]{1,12}(?:\.[0-9]{1,6})?|\.[0-9]{1,6})")
 FIELDS = {"kind", "lines", "party_id", "paid_paisa", "discount_paisa", "issues", "paid_source", "spoken_paid",
-          "spoken_discount"}
-LINE_FIELDS = {"product_id", "quantity", "unit_price_paisa", "quoted_unit", "price_source", "spoken_price"}
+          "spoken_discount", "party_choices"}
+LINE_FIELDS = {"product_id", "quantity", "unit_price_paisa", "quoted_unit", "price_source", "spoken_price",
+               "spoken_quantity", "choices", "role_note"}
 
 
 def valid_id(value):
@@ -30,14 +31,45 @@ def _paisa(value):
     return type(value) is int and 0 <= value <= MAX_PAISA
 
 
+def _text(value, limit):
+    return isinstance(value, str) and bool(value.strip()) and len(value) <= limit
+
+
+def _positive_quantity(value):
+    return isinstance(value, str) and bool(QUANTITY.fullmatch(value)) and Decimal(value) > 0
+
+
 def _check_spoken(value, where):
-    """An amount said in words, with the number reader's suggestion. Shown on the card, never posted."""
+    """An amount said in words, with the number reader's suggestion and the review's if it differs.
+    Shown on the card, never posted."""
     if value is None:
         return
-    if (not isinstance(value, dict) or value.keys() != {"words", "paisa"} or not isinstance(value["words"], str)
-            or not value["words"].strip() or len(value["words"]) > 4000
-            or not (value["paisa"] is None or (_paisa(value["paisa"]) and value["paisa"] > 0))):
+    if (not isinstance(value, dict) or not {"words", "paisa"} <= value.keys() <= {"words", "paisa", "other_paisa",
+                                                                                  "reason"}
+            or not _text(value["words"], 4000)
+            or not (value["paisa"] is None or (_paisa(value["paisa"]) and value["paisa"] > 0))
+            or ("other_paisa" in value and not (_paisa(value["other_paisa"]) and value["other_paisa"] > 0))
+            or ("reason" in value and not _text(value["reason"], 300))):
         raise Problem(422, f"{where}: the amount said in words is not recognised.")
+
+
+def _check_spoken_quantity(value, where):
+    """A quantity said in words on which the readings did not agree. Shown on the card, never posted."""
+    if value is None:
+        return
+    if (not isinstance(value, dict) or not {"words", "value"} <= value.keys() <= {"words", "value", "other", "reason"}
+            or not _text(value["words"], 4000)
+            or not (value["value"] is None or _positive_quantity(value["value"]))
+            or ("other" in value and not _positive_quantity(value["other"]))
+            or ("reason" in value and not _text(value["reason"], 300))):
+        raise Problem(422, f"{where}: the quantity said in words is not recognised.")
+
+
+def _check_choices(value, where):
+    """Records offered where the model could not choose. Shown on the card, never posted."""
+    if value is not None and (not isinstance(value, list) or len(value) > 8
+                              or any(not isinstance(item, str) or not valid_id(item) for item in value)):
+        raise Problem(422, f"{where}: the offered records are not recognised.")
 
 
 def round_paisa(exact: Fraction) -> int:
@@ -68,6 +100,7 @@ def inspect_payload(conn, shop_id, payload):
         raise Problem(422, "The cash source is not recognised.")
     _check_spoken(payload.get("spoken_paid"), "Cash")
     _check_spoken(payload.get("spoken_discount"), "Discount")
+    _check_choices(payload.get("party_choices"), "Customer or supplier")
     supplied = payload.get("issues", [])
     if not isinstance(supplied, list) or any(not isinstance(x, str) or not x.strip() for x in supplied):
         raise Problem(422, "Draft issues must be a list of messages.")
@@ -97,6 +130,10 @@ def inspect_payload(conn, shop_id, payload):
             raise Problem(422, f"Line {n} must contain product, quantity and unit price fields.")
         product = valid_id(line.get("product_id"))
         _check_spoken(line.get("spoken_price"), f"Line {n}")
+        _check_spoken_quantity(line.get("spoken_quantity"), f"Line {n}")
+        _check_choices(line.get("choices"), f"Line {n}")
+        if line.get("role_note") is not None and not _text(line["role_note"], 300):
+            raise Problem(422, f"Line {n}: the note about the amount is not recognised.")
         if line.get("price_source") not in (None, "catalogue"):
             raise Problem(422, f"Line {n}: the price source is not recognised.")
         if line.get("price_source") and kind == "purchase":

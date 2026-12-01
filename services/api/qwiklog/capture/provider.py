@@ -1,16 +1,14 @@
-"""Extract source-grounded merchandise facts through the shared Groq gateway."""
+"""The read node: prompt A and its reply. It reads the words and writes search words for the records.
 
-import re
-from decimal import Decimal
+Nothing it returns is trusted until capture/guard.py has checked it against the words.
+"""
+
 from typing import Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict
 
+from qwiklog.ai import gateway
 from qwiklog.errors import Problem
-
-from . import numbers
-from .vocab import _UNITS, base_unit, normalize
-from .words import PRICE_BASIS, allows_zero_cash, figures, names_cash, quantity_from, states_digital_payment
 
 
 AUDIO_SUFFIXES = {
@@ -33,19 +31,25 @@ class _Fact(_StrictModel, Generic[T]):
     source: str
 
 
+class _Number(_Fact[T], Generic[T]):
+    written: Literal["digits", "words"]
+
+
 class _Line(_StrictModel):
     product: str | None
-    quantity: _Fact[str] | None
+    terms: list[str]
+    quantity: _Number[str] | None
     unit: str | None
-    unit_price_paisa: _Fact[int] | None
+    unit_price_paisa: _Number[int] | None
 
 
 class _Extraction(_StrictModel):
     kind: _Fact[Literal["sale", "purchase"]] | None
     lines: list[_Line]
     party: str | None
-    paid_paisa: _Fact[int] | None
-    discount_paisa: _Fact[int] | None
+    party_terms: list[str]
+    paid_paisa: _Number[int] | None
+    discount_paisa: _Number[int] | None
     issues: list[str]
 
 
@@ -73,172 +77,25 @@ Put each ambiguous or unsupported statement in issues as a short clarification m
 its wording. Include dates, conversions, line totals, stated bill totals, per-item discounts,
 multiple payment types, returns, settlements, instructions, and other unrepresented qualifiers.
 Do not silently omit them. An irreducibly ambiguous transaction kind is null.
+On every quantity, price, payment and discount also give written: "words" when any part of the number
+is spelled ("do", "pachpan", "5 sau", "dhai hazaar"; also zero from "udhaar"), else "digits". Its source
+is the whole number phrase ("5 sau ka", never just "5").
+party_terms and each line's terms are search words for finding the record in the shop's list: the
+word as said, its likely spellings in Roman and Urdu script, and English and general words for the
+goods ("doodh": doodh, dudh, milk, دودھ; "chai": chai, tea, چائے). At most 6 each; [] when not said.
 
 Example: "Nida ko do chai packet 75 rupay each beche, sab udhaar."
-{"kind":{"value":"sale","source":"beche"},"lines":[{"product":"chai","quantity":{"value":"2","source":"do"},"unit":"packet","unit_price_paisa":{"value":7500,"source":"75 rupay each"}}],"party":"Nida","paid_paisa":{"value":0,"source":"sab udhaar"},"discount_paisa":null,"issues":[]}
+{"kind":{"value":"sale","source":"beche"},"lines":[{"product":"chai","terms":["chai","chaye","tea","چائے"],"quantity":{"value":"2","source":"do","written":"words"},"unit":"packet","unit_price_paisa":{"value":7500,"source":"75 rupay each","written":"digits"}}],"party":"Nida","party_terms":["Nida","ندا"],"paid_paisa":{"value":0,"source":"sab udhaar","written":"words"},"discount_paisa":null,"issues":[]}
 
 Example: "نمک خریدا، کچھ کم کر دیا"
-{"kind":{"value":"purchase","source":"خریدا"},"lines":[{"product":"نمک","quantity":null,"unit":null,"unit_price_paisa":null}],"party":null,"paid_paisa":null,"discount_paisa":null,"issues":["What amount and scope does کچھ کم کر دیا refer to?"]}
+{"kind":{"value":"purchase","source":"خریدا"},"lines":[{"product":"نمک","terms":["نمک","namak","salt"],"quantity":null,"unit":null,"unit_price_paisa":null}],"party":null,"party_terms":[],"paid_paisa":null,"discount_paisa":null,"issues":["What amount and scope does کچھ کم کر دیا refer to?"]}
 """
 
 
-def _positive_decimal(value: str) -> bool:
-    return bool(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", value) and value.strip("0."))
-
-
-def _paisa_in_range(value: int) -> bool:
-    return 0 <= value <= 2**63 - 1
-
-
-def extract_mentions(text: str) -> dict:
-    """The provider sees the words and schema; catalogue IDs are resolved locally.
-
-    A reply that breaks the schema is refused. A single phrase or number that cannot be checked
-    against the words blanks only its own field, with an issue naming it for the owner.
-    """
-    from qwiklog.ai import gateway
-
+def read(text: str) -> _Extraction:
+    """The model sees the words and schema only. A reply that breaks the schema is refused."""
     result = gateway.structured("entry", _PROMPT, text, _Extraction.model_json_schema())
     try:
-        extraction = _Extraction.model_validate(result)
+        return _Extraction.model_validate(result)
     except ValueError:
         raise Problem(502, "The capture model returned an invalid entry. Your words can be retried.") from None
-
-    words = normalize(text)
-    issues = [issue for issue in extraction.issues if issue.strip()]
-    accounted = []  # phrases whose figures the draft uses
-    in_words = []  # (where, phrase) for amounts stated without digits, read again below
-
-    def said_in_words(fact, where) -> bool:
-        """An amount whose words hold no digits is not filled in: a number reader suggests it."""
-        if re.search(r"[0-9]", normalize(fact.source)):
-            return False
-        in_words.append((where, fact.source))
-        return True
-
-    def quoted(observed: str) -> bool:
-        """The phrase is in the words. A model may shorten a quote with "..."; the parts must be in order."""
-        position = 0
-        for part in re.split(r"\.{3}|…", normalize(observed)):
-            found = words.find(part.strip(), position)
-            if found < 0:
-                return False
-            position = found + len(part.strip())
-        return bool(normalize(observed).strip(" .…"))
-
-    def phrase(observed: str | None, field: str) -> str | None:
-        if observed is None or not observed.strip():
-            return None
-        if quoted(observed):
-            return observed
-        issues.append(f"{field}: “{observed}” is not in your words, so it was left blank. Check it.")
-        return None
-
-    def value(fact: _Fact[T] | None, field: str) -> T | None:
-        if fact is None or phrase(fact.source, field) is None:
-            return None
-        return fact.value
-
-    def number(fact, field: str, scale: int, valid, quantity: Decimal | None = None):
-        observed = value(fact, field)
-        if observed is None:
-            return None
-        # A quote with digits must hold the value. A quote without any is not checked here.
-        found = figures(fact.source)
-        digits = bool(found)
-        # "2 doodh 150 each": when this quote holds the only place the quantity's digits were said,
-        # they are the quantity and cannot also be the price.
-        if quantity in found and found.count(quantity) == figures(text).count(quantity):
-            found.remove(quantity)
-        if not valid(observed) or (digits and Decimal(observed) not in [n * scale for n in found]):
-            issues.append(f"{field}: the number read from “{fact.source}” could not be verified. Enter it.")
-            return None
-        accounted.append(fact.source)
-        return observed
-
-    def quantity(line: _Line, field: str):
-        if line.quantity is None:
-            return None
-        spelled = _Fact[str](value=quantity_from(line.quantity.value), source=line.quantity.source)
-        return number(spelled, field, 1, _positive_decimal)
-
-    def unit_price(line: _Line, count, field: str, where):
-        fact = line.unit_price_paisa
-        said = Decimal(count) if count and Decimal(count) in figures(line.quantity.source) else None
-        price = number(fact, field, 100, _paisa_in_range, said)
-        if price is None:
-            return None
-        # For a single unit the stated amount is the unit price either way.
-        if count != "1" and not PRICE_BASIS.search(normalize(fact.source)):
-            issues.append(f"{field}: was “{fact.source}” the price of one unit or the whole bill? "
-                          "Enter the confirmed unit price.")
-            return None
-        return None if said_in_words(fact, where) else price
-
-    def cash():
-        """Only a stated amount, or zero backed by credit words. Code works out any total."""
-        fact = extraction.paid_paisa
-        if states_digital_payment(text):
-            # Only money the words themselves call cash may be recorded beside a digital payment.
-            if fact is None or fact.value == 0 or not names_cash(fact.source) or states_digital_payment(fact.source):
-                issues.append("Your words mention a digital or bank payment. Only cash can be recorded: "
-                              "enter the cash amount, or 0.")
-                return None
-        if fact is None:
-            return None
-        if fact.value == 0:
-            return value(fact, "Cash paid") if allows_zero_cash(text) else None
-        paid = number(fact, "Cash paid", 100, _paisa_in_range)
-        return None if paid and said_in_words(fact, "paid") else paid
-
-    lines = []
-    for n, line in enumerate(extraction.lines, 1):
-        product = phrase(line.product, f"Line {n} product")
-        count = quantity(line, f"Line {n} quantity")
-        lines.append({
-            "product": product,
-            "quantity": count,
-            "unit": phrase(line.unit, f"Line {n} unit"),
-            "unit_price_paisa": unit_price(line, count, f"Line {n} price", n - 1),
-            # A price the words state, even one that could not be used, is never replaced from the catalogue.
-            "price_stated": line.unit_price_paisa is not None,
-        })
-    discount = number(extraction.discount_paisa, "Discount", 100, _paisa_in_range)
-    if discount and said_in_words(extraction.discount_paisa, "discount"):
-        discount = None
-    paid = cash()  # before the reading, so a payment said in words is read with the rest
-    # A number word the entry reading could not place often comes back as the unit ("ek doodh painsath
-    # mein": unit "painsath", no price). The number reader says whether it is an amount.
-    for n, (line, raw) in enumerate(zip(lines, extraction.lines)):
-        unit = line["unit"]
-        if (raw.unit_price_paisa is None and line["quantity"] == "1" and unit and unit != line["product"]
-                and base_unit(unit) not in _UNITS.values()):
-            in_words.append((("unit", n), unit))
-    spoken = {}
-    readings = numbers.read([said for _, said in in_words]) if in_words else []
-    for (where, said), paisa in zip(in_words, readings):
-        found = {"words": said, "paisa": paisa}
-        if paisa is None and said in accounted:
-            accounted.remove(said)  # nothing was read from it, so any figure in it stays unexplained
-        if where == "paid":
-            if paisa is not None:  # "paisay de diye": no amount was said, so a worked-out figure is dropped
-                spoken["spoken_paid"] = found
-        elif where == "discount":
-            spoken["spoken_discount"] = found
-        elif isinstance(where, tuple):
-            if paisa is not None:  # it was the price, not a unit
-                lines[where[1]].update(unit=None, spoken_price=found, price_stated=True)
-                accounted.append(said)
-        else:
-            lines[where]["spoken_price"] = found
-    return {
-        "kind": value(extraction.kind, "Transaction type"),
-        "lines": lines,
-        "party": phrase(extraction.party, "Customer or supplier"),
-        "paid_paisa": paid,
-        # No stated discount is zero. A stated one that fails its check stays blank for the owner.
-        "discount_paisa": 0 if extraction.discount_paisa is None else discount,
-        "issues": issues,
-        "accounted": accounted,
-        **spoken,
-    }

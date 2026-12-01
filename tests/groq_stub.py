@@ -4,6 +4,8 @@ from pathlib import Path
 
 import httpx
 
+from evals.run import agree
+
 URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
@@ -21,11 +23,19 @@ def recorded_replies():
     return json.loads(Path(__file__).with_name("replies.json").read_text(encoding="utf-8"))
 
 
-def stub_groq(monkeypatch, reply=None, *, status=200, expected_text=None):
+def role_of(request):
+    """Which call this is, by the name of its reply schema: entry, amounts, review or question."""
+    return request["response_format"]["json_schema"]["name"]
+
+
+def stub_groq(monkeypatch, reply=None, *, status=200, expected_text=None, review=agree):
     """Answer model calls. `reply` is one reply, or a function of the words; the default is the
-    recorded reply for the words, and a sentence with none fails. Returns the request bodies."""
+    recorded reply for the words, and a sentence with none fails. The number reader always answers
+    with its recorded reply, and the review with `review` (a reply, or a function of what it was
+    sent; by default it agrees). Returns the request bodies."""
+    recorded = recorded_replies()
     if reply is None:
-        reply = recorded_replies().__getitem__
+        reply = recorded.__getitem__
     from qwiklog.ai import gateway
 
     calls = []
@@ -36,10 +46,13 @@ def stub_groq(monkeypatch, reply=None, *, status=200, expected_text=None):
         assert url == URL
         assert kwargs["headers"] == {"Authorization": "Bearer test-only"}  # the configured key, unchanged
         calls.append(kwargs["json"])
-        if expected_text is not None:
+        content, role = kwargs["json"]["messages"][-1]["content"], role_of(kwargs["json"])
+        source = review if role == "review" else recorded.__getitem__ if role == "amounts" else reply
+        if expected_text is not None and role in ("entry", "question"):
             assert kwargs["json"]["messages"][-1] == {"role": "user", "content": expected_text}
-        answer = reply(kwargs["json"]["messages"][-1]["content"]) if callable(reply) else reply
-        return chat_response(answer, status=status)
+        if status != 200:
+            return chat_response(None, status=status)
+        return chat_response(source(content) if callable(source) else source, status=status)
 
     monkeypatch.setattr(gateway.httpx, "post", post)
     return calls
