@@ -1,4 +1,4 @@
-"""What Phase 0 must do (docs/implementation/phases/phase-0.md).
+"""What Phase 0 must do (docs/Phase 0 Docs/phase-0.md).
 
 These were written before the code, as strict expected failures. Model replies here are
 hand-written, to force exact situations. Recorded live replies are in tests/evals.

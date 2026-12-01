@@ -75,7 +75,7 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 - **Prompts, schemas and model settings are versioned.** Any change to them is re-evaluated against the evaluation sets before it is merged (Track E).
 - **Product code must not change research results.** After Phase 0 the experiment code is frozen separately. Re-run the pilot whenever shared code changes.
 - **Frontend:** read the relevant guide under `apps/web/node_modules/next/dist/docs/` before writing Next.js code (`apps/web/AGENTS.md`).
-- **Repository:** no loose files in the root apart from this plan, the README and standard configuration. Decisions go in `docs/decisions/`, and phase logs in `docs/implementation/phases/`.
+- **Repository:** no loose files in the root apart from this plan, the README and standard configuration. Decisions go in `docs/decisions/`, and phase logs in `docs/implementation/phases/`. Phase 0's documents, including ADR 001, are together in `docs/Phase 0 Docs/` (owner's request, 1 December 2026).
 - **Git:** commit and push only when the owner asks. Commits are authored by `i230657@isb.nu.edu.pk`, the account signed in to the GitHub CLI. **Every commit has a single author: never add a `Co-authored-by` trailer**, even if a tool suggests one (`CLAUDE.md`). Check outgoing commits before pushing. Never commit `.env`, keys, `.local/`, `course-lectures/` or `PHASE_PROMPTS/`.
 
 ### Fallback register
@@ -92,6 +92,7 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 | Cash words with no amount ("cash", "paisay de diye", "paid in full"): the invoice total is filled in as cash, marked as such | `capture/__init__.py`, `capture/words.py`, draft card | Keep: shown before approval. Added in 0.9 |
 | A question whose period the model left out takes it from the words (aaj, abhi, now, kal) | `ask/questions.py` | Keep: the words state it. Added in 0.9 |
 | A unit equal to the product's own name ("3 jam") is read as no unit | `capture/__init__.py` | Keep: the quantity is shown in the product's unit. Added in 0.9 |
+| A currency word the model gives as the unit of a money question ("rupay") is ignored | `ask/questions.py` | Keep: the word names money, not a product unit. Added in 0.9, registered 1 Dec 2026 |
 | No unit said: quantity and price are read in the product's base unit | `capture/__init__.py` | Keep: the unit is shown on the card |
 | With a quantity of exactly 1, a stated amount is accepted as the unit price without "each" or "fi" | `capture/provider.py` | Keep: for one unit the total and the price are the same |
 | A quote the model shortened with "..." counts as the words if its parts appear in order | `capture/provider.py` | Keep: the field is shown for review. Added in 0.9 |
@@ -213,7 +214,7 @@ Phases 1 and 2 can overlap once migration 007 (the ledger schema) is in. Migrati
 - Calibrate the reservation (actual tokens with a safety margin), so eight entries in a minute are accepted and entries up to the API's 4,000-character limit are accepted. Longer Urdu-script entries need their own measurement.
 - **Model (provisional, ADR 001):** `qwen/qwen3.8-27b`, chosen after comparing it with `gpt-oss-20b`, `gpt-oss-120b` and `allam-2-7b`. It uses about 690 tokens an entry and 265 a question, so roughly 290 entries a day on one account. It is a Groq preview model that may be withdrawn. Make it the code default, and re-test the choice on the Track E validation set.
 - Keep evaluation runs off the product's allowance.
-- Complete `docs/decisions/001-groq-free-tier-measurements.md`, which is provisional. Its numbers set how many model calls per turn are affordable, which decides part of Phase 3.
+- Complete `docs/Phase 0 Docs/001-groq-free-tier-measurements.md`, which is provisional. Its numbers set how many model calls per turn are affordable, which decides part of Phase 3.
 
 **0.8 Shop provisioning without demo data** (Stream A)
 - Split `manage.py seed` into `create-shop` (a shop and an owner credential, with no products, parties or opening cash) and `seed-demo` (the current fixture).
@@ -572,7 +573,8 @@ apps/web/        dashboard (one component per view)
 db/migrations/   001 onwards, append-only
 evals/           entry/, ask/, voice/ cases and the scorer
 research/        benchmark, fixtures, pilot and study runner, results
-docs/decisions/  ADRs
+docs/Phase 0 Docs/  Phase 0 log, decisions, ADR 001 and completion report
+docs/decisions/  ADRs from Phase 1 on
 docs/implementation/phases/  one log per phase
 ops/             Makefile, compose, Dockerfiles, backup scripts
 ```
@@ -606,7 +608,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 
 | Phase | Started | Finished | Log | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/implementation/phases/phase-0.md) | All tasks and exit checks done. Review the [decisions taken](docs/decisions/phase-0-decisions.md). Open: Track E review and splits |
+| 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/Phase%200%20Docs/phase-0.md) | All tasks and exit checks done. [Completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). Review the [decisions taken](docs/Phase%200%20Docs/phase-0-decisions.md). Open: Track E review and splits |
 | R0 | | | | |
 | 1 | | | | |
 | 2 | | | | |

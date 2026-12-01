@@ -1,6 +1,6 @@
 # Phase 0: Foundations and safety net
 
-Working plan and log for Phase 0 of `QWIKLOG_BUILD_PLAN.md` (section 7). Status: **complete, 1 December 2026.** All ten tasks are merged to `main` through pull requests 1 to 11 with green CI, and every exit check in section 6 was run. What is left for people to do is in section 10. Choices made without the owner are in [phase-0-decisions.md](../../decisions/phase-0-decisions.md).
+Working plan and log for Phase 0 of `QWIKLOG_BUILD_PLAN.md` (section 7). Status: **complete, 1 December 2026.** All ten tasks are merged to `main` through pull requests 1 to 11 with green CI, and every exit check in section 6 was run. What is left for people to do is in section 10. Choices made without the owner are in [phase-0-decisions.md](phase-0-decisions.md).
 
 Sections 1 to 4 describe the starting point and the plan as agreed; sections 5a, 6, 9 and 10 describe the result.
 
@@ -233,7 +233,6 @@ CI blocks on any `pip-audit` finding and on `npm audit` findings of high severit
 | 30 Nov 2026 | Planning | Owner | Baseline run, plan checked against the code, task list proposed | Baseline in section 1 |
 | 30 Nov 2026 | Planning | Owner | Decisions recorded (section 8). Order changed to one sequence | none |
 | 30 Nov 2026 | 0.1 and test suite | Owner | Added `.env.example`, CI workflow, guards, ruff (error rules only), `pip-audit`, Playwright 1.65.1, suite safety rules, acceptance and browser tests. The two hand-run smoke scripts became Playwright specs with the same assertions. No product code changed | 268 backend passed, 17 expected failures. 10 browser tests (7 pass, 3 expected failures), twice. Web tests, build, types, lint, pilot, `pip-audit`, `npm audit`: clean. Every CI step rehearsed on a clean copy and a new PostgreSQL cluster. Guards shown to block edited, deleted and renamed migrations and a co-author line |
-
 | 1 Dec 2026 | 0.1 | Owner | Pull request 1: CI green on GitHub (under 3 minutes) and merged. `actions/checkout`, `setup-node`, `upload-artifact` v7 and `setup-uv` v10.4.0 | 0.1 exit met |
 | 1 Dec 2026 | 0.5 | Owner | Product questions moved to `qwiklog/ask/` and `qwiklog/reporting/`, with their own copies of the registry, SQL builder, language helpers and renderer. `/api/ask` no longer accepts `arm`. A test fails if `research/` imports product code. Until 0.10 the product's offline mode still calls `research.intent.analyze` | 270 passed, 16 expected failures, pilot output byte-identical |
 | 1 Dec 2026 | 0.8 | Owner | `create-shop` and `seed-demo`. No default token anywhere. README, database guide and Makefile updated | See exit checks |
@@ -246,6 +245,7 @@ CI blocks on any `pip-audit` finding and on `npm audit` findings of high severit
 | 1 Dec 2026 | 0.10 | Owner | Offline parser, rule question interpreter and mode settings removed. Tests use recorded replies. README, `.env.example` and fallback register updated | 336 backend and 15 browser tests, no expected failures left. Pilot unchanged. Live walkthrough on a fresh database matched every README figure, and with the key removed entry and questions returned a clear error |
 | 1 Dec 2026 | Review | Owner | Code review of the phase diff (`0e1a4c3..a9b8f4b`) found 10 defects, 7 of them able to record or answer something wrong: a spelled part payment becoming the full total, digital payments booked as cash, a spoken price replaced by the catalogue price, a qualified period answered for the wrong dates, a stale cash total after edits, a sale price carried into a purchase, and follow-ups refused over capitals. All 10 fixed, each with a test | 358 backend and 17 browser tests. Saved-reply scores unchanged. Live browser pass on a throwaway database: purchase, udhaar sale, balance question and an Easypaisa sale, no page errors |
 | 1 Dec 2026 | Close | Owner | Exit checks ticked here and in the plan. Section 19 updated | `main` CI green. 22 CI runs, all passed, about 68 of the free plan's 2,000 monthly minutes. All commits single-author |
+| 1 Dec 2026 | Handover | Owner | Phase 0 documents moved to `docs/Phase 0 Docs/` and links updated. Wrote [Phase_0_Completion_Report.md](Phase_0_Completion_Report.md). Added one missed entry to the fallback register (currency word as a money question's unit) | 358 backend, 3 web and 17 browser tests, lint, types, build and pilot passed. Saved replies re-scored |
 
 ## 10. Left for the team
 

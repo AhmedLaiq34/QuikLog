@@ -28,11 +28,11 @@ These affect money, your repository or your quota. Numbers refer to the full tab
 | The plan's token target assumed total tokens per minute bind. The binding limit turned out to be output tokens | Recalibrated. Eight one-line entries a minute fits, with little room to spare: longer entries will fit fewer |
 | Several tasks had no exit check | Added, in the phase log section 6 |
 | Task 0.7 asks to re-test the model on a Track E validation set, which does not exist yet | Left open |
-| You asked for a file named "phase 0 decisions.md" | Named `phase-0-decisions.md` and kept in `docs/decisions/`, following the repository's rules |
+| You asked for a file named "phase 0 decisions.md" | Named `phase-0-decisions.md`. It was kept in `docs/decisions/`, then moved with the other Phase 0 documents to `docs/Phase 0 Docs/` at your request |
 
 ## Still yours to do
 
-See section 10 of the [phase log](../implementation/phases/phase-0.md).
+See section 10 of the [phase log](phase-0.md).
 
 ## All decisions
 
@@ -60,7 +60,7 @@ See section 10 of the [phase log](../implementation/phases/phase-0.md).
 | 20 | 0.7 | Added a small evaluation runner (`evals/run.py`) with 30 entry and 22 question cases I wrote, and saved their replies | The measurement, the 0.9 regression tests and Track E all need them. The cases are unreviewed development data | Have a second person review `evals/*/dev.jsonl` |
 | 21 | 0.7 | ADR 001 was marked final while two console checks were open. **Closed 1 December:** 7,000 input and 1,000 output tokens a minute; the owner is not concerned about data retention | Only the owner could see the console | |
 | 22 | 0.9 | Cash from the model is kept only if the words state the amount, or it is zero with credit or no-cash words. A total the model worked out is dropped, and Python fills it only for cash words | The plan says the model never calculates. Applied to purchases too, not only cash sales | Limit the fill to sales in `capture/__init__.py` |
-| 23 | 0.9 | The catalogue price is not used when the words contain a figure the draft does not account for, such as "160 mein" | Silently showing PKR 150 when 160 was said would be the worst kind of error. Spelled-out figures ("ek sau sath") are not caught | |
+| 23 | 0.9 | The catalogue price is not used when the words contain a figure the draft does not account for, such as "160 mein" | Silently showing PKR 150 when 160 was said would be the worst kind of error. Spelled-out figures ("ek sau sath") were not caught at first. The review fix (40) catches the listed amount words and currency words, but not every spoken number ("pachpan") | |
 | 24 | 0.9 | When the quantity is exactly 1, a stated amount is accepted as the unit price without "each" or "fi" | For one unit the total and the unit price are the same | |
 | 25 | 0.9 | Fixed more than the plan listed, all found by the live run: "150 rupay kilo" as a per-unit price, quotes shortened with "...", a discount silently read as zero, "3 jam" as a unit, case and script differences refusing questions, "rupees" treated as a product unit, "kab" (when) answered with a balance, and a supplier's name in a balance question | Each lost data or gave a wrong answer | |
 | 26 | 0.9 | The longer prompts raise an entry from 680 to 832 tokens (about 240 entries a day instead of 290) | They fixed the point-of-view and cash errors | Trim the prompt in Phase 3 against a validation set |

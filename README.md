@@ -57,7 +57,7 @@ GROQ_API_KEY=your-key
 QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1
 ```
 
-The model choice, its measured limits and its risks are recorded in [ADR 001](docs/decisions/001-groq-free-tier-measurements.md). `qwen/qwen3.8-27b` is the code default, so the model line is optional.
+The model choice, its measured limits and its risks are recorded in [ADR 001](docs/Phase%200%20Docs/001-groq-free-tier-measurements.md). `qwen/qwen3.8-27b` is the code default, so the model line is optional.
 
 **Why the free-plan confirmation is needed.** The project spends no money. Qwiklog refuses every Groq call unless it has both `GROQ_API_KEY` and `QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1`. The code cannot tell from a key whether the account is free or pay-as-you-go, so a person checks and records it. Without this, a key from a paid account would be billed for every typed entry and question.
 
