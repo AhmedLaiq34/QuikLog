@@ -26,7 +26,7 @@ These affect money, your repository or your quota. Numbers refer to the full tab
 
 | What | What was done |
 | --- | --- |
-| Section 6 and task 0.4 both used migration 006 | The audit store took 006. The Phase 1 ledger schema is now 007 |
+| Section 6 and task 0.4 both used migration 006 | The audit store took 006. The Phase 1 ledger schema moved up by one, and is now 009 after the entry graph took two more numbers |
 | Task 0.9 assumed a sale with no price already showed the catalogue price. Only offline mode did, silently | Built it, with a marker on the card |
 | An exit check said viewers cannot spend quota; the README said they could ask | You decided: only the owner uses the model |
 | The plan's token target assumed total tokens per minute bind. The binding limit turned out to be output tokens | Recalibrated. Eight one-line entries a minute fits, with little room to spare: longer entries will fit fewer |

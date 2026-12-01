@@ -8,27 +8,45 @@ Each phase is built in its own working sessions. Start a phase by reading this f
 
 ## 1. Where we are starting from
 
-Checked against the code and by running it on 30 November 2026:
+`main` after Phase 0, as at `7ef21c2` (product code as at `835cdb4`), written on 1 December 2026 from the [Phase 0 handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md) and [completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). Where this and the code differ, check the code.
 
-- **Baseline passes.** 267 backend tests, 3 web tests, the production build and the offline research pilot (144 of 144) all pass.
-- **Working today:** typed purchase and sale drafts with review and approval, moving-average stock and cost, cash and credit, customer receipts and supplier payments, party statements, tenant isolation, owner and viewer roles, a quota gateway for Groq, and Ask for four measures.
-- **Defects to fix first** (Phase 0):
-  - One failed check on a Groq reply rejects the whole entry. If the model writes "noor" for "Noor", nothing is kept.
-  - A product named without a unit loses its quantity and price. "Aslam ko 2 doodh becha 150 ka" loses the 2 (`capture/__init__.py` treats a missing unit as a wrong unit).
-  - "Aslam ko do botal doodh udhaar diye." is not recorded as zero cash paid, and the sale price is left blank.
-  - The worked example "Aslam se abhi kitne paise lene hain?" asks for the period instead of answering.
-  - The gateway reserves about eight times the tokens an entry uses on the chosen model, so a fifth entry within a minute is refused.
-  - "Aslam ne 3 packet chai liye" (a sale) was read as a purchase by every model tested.
-  - If an approval response is lost and the page reloads, a sale or purchase draft disappears from the screen. Re-entering it could post it twice. Payments already recover from this.
-  - Questions, their interpretation and the model's raw output are not stored, so a wrong answer cannot be traced.
-  - Model quota is shared by every shop, and a viewer can spend it, including through the research option on `/api/ask`.
-- **The research experiment cannot measure a model yet** (details in Phase R0). The rule parser decides what the model may answer, only the graph arm is told the chosen measure, joins are forbidden, and a live run has no pacing.
-- **First live Groq run (30 November 2026, five fictional sentences).** The calls and strict schemas work. An entry used about 1,270 tokens and a question about 515. The account's Free-plan limits match the numbers in `gateway.py`. Speech is untested, and FFmpeg is not installed. Five sentences are a smoke test, not a measure of accuracy. Those readings were on `gpt-oss-20b`. A comparison the same day moved the project to `qwen/qwen3.8-27b` (ADR 001).
+- **Phase 0 is complete.** All ten tasks are merged and every exit check was run. One change was merged after it closed (pull request 15, spoken amounts). No person has reviewed any of it.
+- **Baseline at `835cdb4`:** 387 backend, 3 web and 18 browser tests, lint, types, build and the research pilot pass, and CI is green.
+- **Working today:**
+  - Typed sale and purchase drafts with review and approval, moving-average stock and cost, cash and credit, customer receipts and supplier payments, party statements and tenant isolation.
+  - A phrase or number that fails its check blanks only its own field. A lost approval reply is recovered and posted once.
+  - `qwen/qwen3.8-27b` (a preview model) reads entries and questions through a quota gateway with per-shop, per-person and research allowances. Only the owner uses the model. There is no offline mode.
+  - A price, payment or discount said without digits is not filled in: a second call reads it and the owner taps to use it.
+  - Every entry and question is recorded in PostgreSQL (migration 006, the latest). `create-shop` makes an empty shop.
+  - Ask answers four measures: stock, quantity sold, net sales and customer receivable.
+- **Cost on one account:** about 830 tokens an entry (about 240 a day) and about 8 one-line entries a minute. With an amount in words, about 2,640 tokens (about 75 a day).
+- **Evaluation:** saved replies give 25 of 30 entries and 22 of 22 questions exactly right, with no field filled wrongly. These are 52 development sentences by one author, not an accuracy figure.
+
+The lead's review of Phase 0 ran the code with a stubbed model and found these gaps. They show what the code lets through, not how often the model does it. Plan: [entry graph and fix pass](docs/implementation/phases/entry-graph-and-fix-pass.md).
+
+| Gap | Shop example | State |
+| --- | --- | --- |
+| 1. Digits with a number word | "1 doodh 5 sau ka": if the model drops "sau", PKR 5 reaches the card with no warning. Read correctly as 500, it is left blank with no suggestion | **Open.** Entry graph |
+| 2. Digits the check did not see | "rs150", "150rs", "1,500" or "2 doodh 150 each" with a wrong model value reached the card unwarned | Closed by the fix pass (F2). The value must be one of the quote's numbers. Which one is right, when the quote holds several, is not checked beyond the quantity |
+| 3. Backup models cut off | Reply limits were sized for Qwen, so `gpt-oss` replies would be refused as too long | Limits are now set per model (F3). **Not yet checked live** |
+| 4. This section described the past | It listed defects Phase 0 had fixed | Closed by the fix pass (F1) |
+| 5. Names match only as saved | "dudh" does not find Milk. "chai" in a shop with three teas, or "Aslam" with Aslam Khan and Aslam Baig, offers no choice unless it is a saved name or alias | **Open.** Entry graph |
+
+Also still open:
+
+- Quantities said in words ("pachees kilo") are filled unchecked.
+- A price the model drops completely gets the marked list price.
+- A wrong posting cannot be corrected until Phase 1 adds reversals.
+- Word lists in code break the language rule (section 3) until Phase 3 replaces them.
+- The research experiment cannot measure a model yet (Phase R0).
+- Speech is untested live, Groq's terms of use are unread, a lost owner token cannot be reissued, and two PDFs are out of date.
 
 Supporting documents:
 
 | Document | Use |
 | --- | --- |
+| `docs/implementation/phases/entry-graph-and-fix-pass.md` | The approved fix pass (F1 to F3) and entry graph (G0 to G10) |
+| `docs/Phase 0 Docs/` | Where Phase 0 left things. Start with the handoff |
 | `genai-practice-notes/genai-lessons-for-qwiklog.md` | Course lecture lessons applied to Qwiklog, with a practice checklist |
 | `refinement/bookkeeping.md` | Posting rules and the sugar reconciliation fixture. Read before any ledger work |
 | `refinement/language.md` | Entry flow, alias rules and language acceptance fixtures |
@@ -71,7 +89,7 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 - **No fallbacks unless they make sense.** The product is built around LLMs and is not expected to work without them. Every fallback that is added, kept or found is reported to the owner and listed in the register below.
 - **No offline interpretation mode** (after task 0.10). Deterministic Python stays for validation and every calculation.
 - **Tests and CI never call Groq.** They use recorded or stubbed model replies. Each developer uses their own free-plan key, kept in `.env`.
-- **Never edit an applied migration.** Add `006_*.sql` onwards. A new event kind needs its own balance validator, a review of the reporting views and reader grants, and (if it moves money out) the posting-lock and cash-availability triggers.
+- **Never edit an applied migration.** Add a higher-numbered file: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. A new event kind needs its own balance validator, a review of the reporting views and reader grants, and (if it moves money out) the posting-lock and cash-availability triggers.
 - **Money is integer paisa, quantities are decimal strings,** the business calendar is Asia/Karachi and IDs are UUIDs.
 - **Prompts, schemas and model settings are versioned.** Any change to them is re-evaluated against the evaluation sets before it is merged (Track E).
 - **Product code must not change research results.** After Phase 0 the experiment code is frozen separately. Re-run the pilot whenever shared code changes.
@@ -161,7 +179,7 @@ Phase 0 ──┬── Phase 1 (ledger) ──┬── Phase 2 (accounts, cata
           └── Track E (evaluation data, all phases) ─────────────────────────────────────────── R1 ── R2 ── R3 (paper)
 ```
 
-Phases 1 and 2 can overlap once migration 007 (the ledger schema) is in. Migration 006 is the Phase 0 audit store. R0 runs alongside Phase 1. Phase 3's architecture research (3.0) can start as soon as the development evaluation set exists.
+Phases 1 and 2 can overlap once migration 009 (the ledger schema) is in. Migration 006 is the Phase 0 audit store. Migrations 007 and 008 belong to the entry graph, a part of Phase 3 built early (section 10). They must be on `main` before 009 is applied anywhere, because migrations are applied strictly in number order. R0 runs alongside Phase 1. Phase 3's architecture research (3.0) can start as soon as the development evaluation set exists.
 
 ---
 
@@ -275,7 +293,7 @@ Phases 1 and 2 can overlap once migration 007 (the ledger schema) is in. Migrati
 
 ### Tasks
 
-1. **Schema (migration 007):** accounts, kinds, links and per-kind validators. Review reporting views and reader grants. Constraint tests for every kind, including attempts to unbalance through raw inserts.
+1. **Schema (migration 009):** accounts, kinds, links and per-kind validators. Review reporting views and reader grants. Constraint tests for every kind, including attempts to unbalance through raw inserts.
 2. **Opening balances:** counted stock at confirmed total cost, each tender balance, and opening customer and supplier documents, offset to opening equity. Product stock without a cost needs review before posting.
 3. **Tenders and split payment:** the sale or purchase draft carries `payments: [{tender, amount_paisa}]`. The payments must sum to the amount paid, and the rest is due from a named party. Receipts and supplier payments get a tender too.
 4. **Expenses:** paid operating expenses with a category and tender. Unpaid expenses stay out of scope (the spec defers them).
@@ -358,6 +376,16 @@ Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, e
 
 **Entry conditions.** Phases 0 and 1 merged, task 2.3 (shared resolver) merged, the Track E development set for entry exists, and ADR 001 records Groq measurements.
 
+### Built early: the entry graph (approved 1 December 2026)
+
+The core of this phase is being built before Phase 1, at the owner's request and ahead of this phase's entry conditions: [entry graph and fix pass](docs/implementation/phases/entry-graph-and-fix-pass.md). Rework is expected when Phase 1 adds transaction types.
+
+- A LangGraph pipeline for sale and purchase entries: **read** (model), **lookup** (code), **numbers** (model, only for spelled numbers), **review** (model, a different prompt), **guard** (code), then the draft card.
+- It brings forward task 2.3's lookup (`qwiklog/vocabulary/`), as **migration 008**. Step records are **migration 007**.
+- It differs from the 3.0 recommendation below: the review step sees the draft, which the research report had rejected as a model judge. The comparison in the plan's step G9 decides whether it stays.
+- **ADR 004 is in progress.** Part 1 (the graph) is approved with that plan; the results of G9 are still to be recorded.
+- Still Phase 3's own work afterwards: the other transaction kinds, settlement details, the clarification conversation, payments, the prompt registry and the acceptance runs below.
+
 ### 3.0 Architecture research (a dedicated session, before building)
 
 The owner's earlier design (rewriter, tool-using agent with read-only database tools, clarification, reviewer model, shared logger) is one proposal among several, not the decision. A dedicated Claude Code session researches the question in depth and proposes an architecture for the owner to approve.
@@ -372,7 +400,7 @@ The owner's earlier design (rewriter, tool-using agent with read-only database t
   4. any of these with a query rewriter or a reviewer model added.
 - **Not a candidate:** an offline rule parser as a first step or fallback (owner's decision, 30 November 2026), or any code that interprets the words (section 3, 1 December 2026). Checks on the model's reply that read no language are in scope: shape, quotes present in the words, offered IDs, agreement between two readings.
 
-**Research done, 1 December 2026** ([report](docs/research/entry-pipeline-report.md), [notes](docs/research/entry-pipeline-notes/)). Recommended, pending the owner's approval in ADR 004:
+**Research done, 1 December 2026** ([report](docs/research/entry-pipeline-report.md), [notes](docs/research/entry-pipeline-notes/)). It recommended the design below. The owner then approved the entry graph above, and ADR 004 is in progress:
 1. **Call A, read:** every field with the exact words it came from; each number field has a quote or says "not said"; search words for each product and party; a one-line English gloss in the same reply (no separate translation call).
 2. **Fixed lookups:** 2.3's search returns short lists, labelled `p1`, `c1`, and so on.
 3. **Call B, choose and count, without seeing Call A's numbers:** an offered ID or "ask" per mention, and every number the sentence expresses with its value and role.
@@ -612,12 +640,19 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | 30 Nov 2026 | The owner builds all of Phase 0. Streams are assigned afterwards |
 | 1 Dec 2026 | No code interprets the user's language: model steps read words, match records and understand numbers. Code validates, looks up and computes (section 3) |
 | 1 Dec 2026 | Not "translate to English, then text-to-SQL" as separate steps: the model writes an English gloss and search words in its reading, and fixed lookups run them (research report). Final architecture in ADR 004 |
+| 1 Dec 2026 | LangGraph runs the entry pipeline, with a step where a second prompt reviews the draft. This work comes before Phase 1 |
+| 1 Dec 2026 | The second Groq account (`GROQ_API_KEY_2`, Free plan) is for development and evaluation, with its own gateway store file |
+| 1 Dec 2026 | No MCP server, and the model does not call tools: graph edges call Python functions, the model writes search words, and the shop comes from the session |
+| 1 Dec 2026 | Choosing records and reviewing amounts are one model call, which always runs. Every node goes through the gateway. No LangGraph save-points in the database |
+| 1 Dec 2026 | Spelled quantities, as well as amounts, go to the number reader. Spoken amounts are offered, never filled |
+| 1 Dec 2026 | The fix pass merges after CI. The graph and the draft card stay open for the owner's review. The comparison includes today's single call as a baseline |
 
 ## 18. Open items
 
 - **Groq terms of use:** not reviewed. Read them before real shop data. Teammates need their own keys.
 - **Research venue and the supervisor's agreement** to any change of question: settle during R0.
-- **Spoken amounts (defect found and fixed, 1 December 2026):** a price said in words could reach the card wrong with no warning. Such amounts are now offered, not filled ([results](docs/research/number-words-experiment.md)). History: [Phase 0 pipeline issues](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md). Still open: quantities said in words are filled unchecked, and amounts mixing digits and words ("5 sau") are left blank without a suggestion.
+- **Spoken amounts (defect found and fixed, 1 December 2026):** a price said in words could reach the card wrong with no warning. Such amounts are now offered, not filled ([results](docs/research/number-words-experiment.md)). History: [Phase 0 pipeline issues](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md). Still open until the entry graph: quantities said in words are filled unchecked, and amounts mixing digits and words ("5 sau") are left blank without a suggestion, or filled as the bare digit if the model drops the word.
+- **Backup model reply limits** (fix pass F3): set per model but not yet checked with a live `gpt-oss-20b` run. The second account's limits are also still to be read.
 - **Party merging** (2.2): support it, or retire one record and redirect.
 - **A free demo host** (6): decide only if one fits the terms.
 
@@ -625,11 +660,11 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 
 | Phase | Started | Finished | Log | Notes |
 | --- | --- | --- | --- | --- |
-| 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/Phase%200%20Docs/phase-0.md) | All tasks and exit checks done. [Completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). [Handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md). Review the [decisions taken](docs/Phase%200%20Docs/phase-0-decisions.md). Open: Track E review and splits |
+| 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/Phase%200%20Docs/phase-0.md) | All tasks and exit checks done. [Completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). [Handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md). Review the [decisions taken](docs/Phase%200%20Docs/phase-0-decisions.md). Open: Track E review and splits. After close, 1 Dec 2026: fix pass F1 to F3 ([plan](docs/implementation/phases/entry-graph-and-fix-pass.md)): digit check, reply limits per model, section 1 rewritten. F3's live check is still to run |
 | R0 | | | | |
 | 1 | | | | |
 | 2 | | | | |
-| 3 | | | | Early work, 1 Dec 2026: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md) and a number-reader step for spoken amounts, built early at the owner's request, before this phase's entry conditions and ADR 004 ([history](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md)). Not started otherwise |
+| 3 | | | | Early work, 1 Dec 2026: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md) and a number-reader step for spoken amounts, built early at the owner's request, before this phase's entry conditions and ADR 004 ([history](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md)). The [entry graph](docs/implementation/phases/entry-graph-and-fix-pass.md) (G0 to G10) was approved on 1 Dec 2026 as an early part of this phase, with migrations 007 and 008; ADR 004 is in progress. The rest is not started |
 | 4 | | | | |
 | 5 | | | | |
 | 6 | | | | |

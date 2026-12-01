@@ -34,7 +34,7 @@ The pilot uses an in-memory SQLite fixture and needs no PostgreSQL, so CI can ru
 
 ### Wrong or needing a change in the plan text
 
-1. **Migration number clash.** 0.4 uses migration 006 for the audit store, but sections 6 and 8 call 006 the Phase 1 ledger schema. Proposal: 0.4 takes 006 and the Phase 1 ledger schema becomes 007.
+1. **Migration number clash.** 0.4 uses migration 006 for the audit store, but sections 6 and 8 call 006 the Phase 1 ledger schema. Proposal: 0.4 takes 006 and the Phase 1 ledger schema moves up by one (it is now 009, after the entry graph took two more numbers).
 2. **0.4 "the SQLite gateway log keeps metadata only" is already true.** `gateway.audit` only accepts a fixed list of identifier and number fields. This needs a test, not new code.
 3. **0.9 "a sale with no stated price shows the catalogue price" does not exist in the Groq path.** Only the offline parser fills the catalogue price (`capture/offline.py:189`), and it does so silently with no marker. The Groq path leaves the price blank (defect 3 in section 1). Draft lines need a new field saying where the price came from. `ledger/review.py` only accepts four line fields (`LINE_FIELDS`), so the field has to be added there and in the web types.
 4. **0.3 may not need `GET /api/drafts/{id}`.** The confirm key is `draft id : version` (`Capture.tsx:235`), and posting returns the same event for the same key. Payments recover with a checkpoint and a retried confirm, without a read endpoint. Copying that pattern is enough unless the endpoint is wanted for something else (see question 2).

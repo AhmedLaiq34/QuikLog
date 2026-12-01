@@ -76,7 +76,7 @@ Before any code:
 
 What Phase 0 and pull request 15 mean for it:
 
-- The ledger schema is **migration 007** (006 is the audit store).
+- The ledger schema is **migration 009** (006 is the audit store; on 1 December 2026, 007 and 008 were later given to the entry graph).
 - Split tenders replace the single `paid_paisa`. Revisit together: `paid_source`, **`spoken_paid`**, the digital-payment rule, the entry prompt's payment lines, the credit and cash checks in `capture/words.py`, `ledger/review.py`, the web types, the draft card and the related eval cases.
 - Any new money field that can be said in words must go through the number reader (`capture/numbers.py`).
 - A new event kind needs its own balance validator, a review of reporting views and reader grants and, if it moves money out, the posting-lock and cash-availability triggers.

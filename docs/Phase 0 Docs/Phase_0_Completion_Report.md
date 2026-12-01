@@ -119,7 +119,7 @@ Reading the code against the plan found these, all now reflected in the plan:
 
 | Finding | Resolution |
 | --- | --- |
-| Task 0.4 and Phase 1 both claimed migration 006 | Audit store is 006. **The Phase 1 ledger schema is 007** |
+| Task 0.4 and Phase 1 both claimed migration 006 | Audit store is 006. **The Phase 1 ledger schema is 009** (on 1 December 2026, 007 and 008 were later given to the entry graph) |
 | "The SQLite log keeps metadata only" was already true | Covered by a test, no new code |
 | Task 0.9 assumed an unpriced sale showed the catalogue price. Only offline mode did, silently | Built, with a marker on the card |
 | 0.3 did not need `GET /api/drafts/{id}` | Dropped by the owner; retrying the confirm with the same key is enough |
@@ -615,7 +615,7 @@ Seen by reading the code, not tested:
 
 Things Phase 0 left that Phase 1 will touch:
 
-- Its schema is **migration 007**.
+- Its schema is **migration 009** (on 1 December 2026, 007 and 008 were later given to the entry graph).
 - Split tenders replace the single `paid_paisa`. Revisit with it: `paid_source`, the digital-payment rule in `capture/provider.py`, the entry prompt line "A digital payment cannot count as cash", the credit and full-cash checks in `capture/words.py`, `ledger/review.py`, the web types and the draft card, and the related eval cases.
 - A new event kind needs its own balance validator, a review of reporting views and reader grants, and, if it moves money out, the posting-lock and cash-availability triggers.
 - `interpretations.draft_id` references `ledger_drafts`.
