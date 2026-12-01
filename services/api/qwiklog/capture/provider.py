@@ -10,7 +10,7 @@ from qwiklog.errors import Problem
 
 from . import numbers
 from .vocab import _UNITS, base_unit, normalize
-from .words import PRICE_BASIS, allows_zero_cash, names_cash, quantity_from, states_digital_payment
+from .words import PRICE_BASIS, allows_zero_cash, figures, names_cash, quantity_from, states_digital_payment
 
 
 AUDIO_SUFFIXES = {
@@ -139,14 +139,18 @@ def extract_mentions(text: str) -> dict:
             return None
         return fact.value
 
-    def number(fact, field: str, scale: int, valid):
+    def number(fact, field: str, scale: int, valid, quantity: Decimal | None = None):
         observed = value(fact, field)
         if observed is None:
             return None
-        # If the evidence contains a single literal amount, check its magnitude.
-        # Spelled amounts and multi-number phrases are reviewed on the draft.
-        literals = re.findall(r"(?<![\w.,])[0-9]+(?:\.[0-9]+)?(?![\w.,])", normalize(fact.source))
-        if not valid(observed) or (len(literals) == 1 and Decimal(literals[0]) * scale != Decimal(observed)):
+        # A quote with digits must hold the value. A quote without any is not checked here.
+        found = figures(fact.source)
+        digits = bool(found)
+        # "2 doodh 150 each": when this quote holds the only place the quantity's digits were said,
+        # they are the quantity and cannot also be the price.
+        if quantity in found and found.count(quantity) == figures(text).count(quantity):
+            found.remove(quantity)
+        if not valid(observed) or (digits and Decimal(observed) not in [n * scale for n in found]):
             issues.append(f"{field}: the number read from “{fact.source}” could not be verified. Enter it.")
             return None
         accounted.append(fact.source)
@@ -160,7 +164,8 @@ def extract_mentions(text: str) -> dict:
 
     def unit_price(line: _Line, count, field: str, where):
         fact = line.unit_price_paisa
-        price = number(fact, field, 100, _paisa_in_range)
+        said = Decimal(count) if count and Decimal(count) in figures(line.quantity.source) else None
+        price = number(fact, field, 100, _paisa_in_range, said)
         if price is None:
             return None
         # For a single unit the stated amount is the unit price either way.

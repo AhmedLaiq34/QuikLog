@@ -116,3 +116,53 @@ def test_source_amount_without_per_unit_basis_stays_unresolved(monkeypatch):
     assert result["lines"][0]["quantity"] == "2"
     assert result["lines"][0]["unit_price_paisa"] is None
     assert any("whole bill" in issue for issue in result["issues"])
+
+
+def _priced(monkeypatch, text, quote, rupees):
+    """Two units of milk whose price the model quotes as `quote` and reads as `rupees`."""
+    extraction = {**_extraction(), "kind": {"value": "sale", "source": "becha"}, "paid_paisa": None, "lines": [{
+        "product": "doodh", "quantity": {"value": "2", "source": "2"}, "unit": None,
+        "unit_price_paisa": {"value": rupees * 100, "source": quote}}]}
+    result = _extract(monkeypatch, extraction, text)
+    return result["lines"][0]["unit_price_paisa"], result["issues"]
+
+
+def _after(quote):
+    return f"Sam ko 2 doodh becha, {quote}", quote
+
+
+@pytest.mark.parametrize(("text", "quote", "rupees"), [
+    (*_after("rs150 each"), 150),
+    (*_after("150rs each"), 150),
+    (*_after("Rs.150 each"), 150),
+    (*_after("1,500 each"), 1500),
+    (*_after("1,50,000 each"), 150000),
+    (*_after("۱۵۰ روپے فی"), 150),
+    (*_after("2 rupay each"), 2),  # the quantity was said elsewhere, so this 2 is the price
+    ("Sam ko 2 doodh 150 each becha", "2 doodh 150 each", 150),
+    ("Sam ko 2 doodh 2 rupay each becha", "2 doodh 2 rupay each", 2),
+])
+def test_a_price_among_the_quotes_digits_is_kept(monkeypatch, text, quote, rupees):
+    assert _priced(monkeypatch, text, quote, rupees) == (rupees * 100, [])
+
+
+@pytest.mark.parametrize(("text", "quote", "rupees"), [
+    (*_after("rs150 each"), 999),
+    (*_after("150rs each"), 999),
+    (*_after("1,500 each"), 999),
+    (*_after("1,500 each"), 500),
+    ("Sam ko 2 doodh 150 each becha", "2 doodh 150 each", 999),
+    ("Sam ko 2 doodh 150 each becha", "2 doodh 150 each", 2),
+    ("Sam ko 2 doodh pachpan each becha", "2 doodh pachpan each", 2),
+])
+def test_a_price_the_quotes_digits_do_not_hold_is_blanked_and_the_quote_named(monkeypatch, text, quote, rupees):
+    price, issues = _priced(monkeypatch, text, quote, rupees)
+    assert price is None
+    assert issues == [f"Line 1 price: the number read from “{quote}” could not be verified. Enter it."]
+
+
+def test_cash_not_among_the_quotes_digits_is_blanked(monkeypatch):
+    extraction = {**_extraction(), "paid_paisa": {"value": 99900, "source": "rs150 diye, 100 baqi"}}
+    result = _extract(monkeypatch, extraction, _TEXT.replace("sab udhaar", "rs150 diye, 100 baqi"))
+    assert result["paid_paisa"] is None
+    assert result["issues"] == ["Cash paid: the number read from “rs150 diye, 100 baqi” could not be verified. Enter it."]

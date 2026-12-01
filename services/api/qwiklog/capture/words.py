@@ -85,14 +85,24 @@ def _tokens(text: str) -> list[str]:
     return re.findall(r"[^\W\d_]+|[؀-ۿ]+", text)
 
 
+def _joined(text: str) -> str:
+    """Thousands commas removed, so "1,000" and "1,50,000" are each one figure."""
+    return re.sub(r"(?<=[0-9]),(?=(?:[0-9]{2},)*[0-9]{3}(?![0-9]))", "", normalize(text))
+
+
+def figures(text: str) -> list[Decimal]:
+    """Every number written in digits, also when letters are attached ("rs150", "150rs")."""
+    return [Decimal(digits) for digits in re.findall(r"[0-9]+(?:\.[0-9]+)?", _joined(text))]
+
+
 def unused_figures(text: str, used, quoted=()) -> bool:
     """True when the words may hold a figure the draft does not account for.
 
     Digits are matched by value against `used`. Spelled amounts and currency words cannot be
     valued, so they count as accounted only inside a phrase in `quoted` that was accepted.
     """
-    words = re.sub(r"(?<=[0-9]),(?=[0-9]{3}(?![0-9]))", "", normalize(text))  # 1,000 is one figure
-    left = [Decimal(digits) for digits in re.findall(r"[0-9]+(?:\.[0-9]+)?", words)]
+    words = _joined(text)
+    left = figures(words)
     for value in used:
         try:
             number = Decimal(str(value))
