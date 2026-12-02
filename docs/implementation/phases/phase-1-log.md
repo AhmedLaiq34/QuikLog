@@ -55,3 +55,19 @@ Points from review of W2:
 - Stock count `value_paisa` and the offered `average_value_paisa` are the TOTAL value of the surplus quantity, not per unit (lead decision, sent to the P5 agent).
 - Opening and expense receipts show the event ID until W3 adds the receipt view for every kind (`Receipt.tsx` assumes lines).
 - `tsconfig.json` gained `allowImportingTsExtensions` so node's test runner can import `lib/entries.ts`.
+
+## 2 December 2026: wave 3 merged (P3, P5, P4, P6)
+
+- **P3 and P5** (`phase-1/p3-p5-kinds-a`): handlers for opening, expense and stock count. The test-only expense handler from P2 is gone; its tests run on the real one.
+- **P4 and P6** (`phase-1/p4-p6-kinds-b`): sales and supplier return handlers, and `ledger/reports.py` with the five report routes and Ask's "Quantity sold, less returns" label.
+- Merge: three trivial conflicts (the `posting/__init__.py` import and `HANDLERS` lines, and the two "unbuilt kinds answer 422" tests). Every kind except `reversal` now has a handler, so those tests had nothing left to test and were removed. P7 adds the reversal path and its own refusal test.
+- Gate on `phase-1/ledger`: backend 871 passed (no skips), ruff clean, pilot identical, `check_commits.sh` fine. Web is untouched by this merge (last run: 8 unit, 26 browser tests).
+
+Points from review:
+- With no `payments` and money to move, an expense or a return is an issue ("Choose how ... is paid"), not a cash default. No fallback was added.
+- A stock line with a zero cost counts as having no cost. `value_paisa` on a non-surplus count line is an issue.
+- Stock count `value_paisa` and `average_value_paisa` are totals for the surplus quantity (test pins 3 units at 1000, 5 counted: offers 667).
+- Report lines for expenses, shrinkage and count gains were tested with raw rows by the P6 agent (the handlers were not merged yet). Re-check in P8.
+- The reversed-sale and reversed-return tests write reversal rows by hand; P7's tests should replace them with the real handler.
+- Reports read through the writer role in a read-only repeatable-read session, as `receipt_detail` does, because the reader role has no column grants on the journal.
+- Incident: PostgreSQL stopped during wave 3 (probably with the rate-limit stop). The kinds A agent restarted it from the main checkout's `scripts/local_postgres.py`. It had first created and then deleted an empty cluster under its worktree's `.local/`. Start the database with `make -C ops local-db` from the main checkout only.
