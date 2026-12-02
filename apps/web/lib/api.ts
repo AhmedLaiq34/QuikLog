@@ -41,6 +41,16 @@ export interface Line {
   quantity: string | null;
   unit_price_paisa: number | null;
 }
+export type Tender = "cash" | "bank" | "wallet";
+export const tenders: readonly Tender[] = ["cash", "bank", "wallet"];
+const tenderLabels: Record<Tender, string> = { cash: "Cash", bank: "Bank", wallet: "Wallet" };
+export function tenderLabel(tender: Tender): string {
+  return tenderLabels[tender];
+}
+export interface Payment {
+  tender: Tender;
+  amount_paisa: number;
+}
 export interface Payload {
   kind: "sale" | "purchase" | null;
   lines: Line[];
@@ -50,8 +60,18 @@ export interface Payload {
   discount_paisa: number | null;
   issues: string[];
   paid_source?: "total";
+  payments?: Payment[]; // how the paid amount was paid; absent means all cash
   spoken_paid?: Spoken;
   spoken_discount?: Spoken;
+}
+export interface StockEffect {
+  product_id: string;
+  name: string;
+  unit: string;
+  before: string;
+  change: string;
+  after: string;
+  average_value_paisa?: number | null; // a count's surplus line: offered, never filled in
 }
 export interface Draft {
   id: string;
@@ -62,6 +82,7 @@ export interface Draft {
   due_paisa: number | null;
   issues: string[];
   status: string;
+  effects?: { stock: StockEffect[] };
 }
 export interface Receipt {
   event_id: string;
@@ -70,12 +91,29 @@ export interface Receipt {
   due_paisa: number;
 }
 export type PaymentKind = "customer_receipt" | "supplier_payment";
-export type EventKind = "sale" | "purchase" | PaymentKind;
+export type EntryKind =
+  | "opening"
+  | "expense"
+  | "sales_return"
+  | "purchase_return"
+  | "stock_count";
+export type EventKind =
+  | "sale"
+  | "purchase"
+  | PaymentKind
+  | EntryKind
+  | "reversal";
 const eventLabels: Record<EventKind, string> = {
   sale: "Sale",
   purchase: "Purchase",
   customer_receipt: "Customer receipt",
   supplier_payment: "Supplier payment",
+  opening: "Opening balances",
+  expense: "Expense",
+  sales_return: "Sales return",
+  purchase_return: "Supplier return",
+  stock_count: "Stock count",
+  reversal: "Reversal",
 };
 export function eventLabel(kind: EventKind): string {
   return eventLabels[kind];
@@ -94,6 +132,60 @@ export interface Statement {
     outstanding_paisa: number | null;
   }[];
 }
+export const expenseCategories = [
+  "rent",
+  "utilities",
+  "wages",
+  "transport",
+  "cleaning",
+  "packaging",
+  "repairs",
+  "fees",
+  "other",
+] as const;
+export type ExpenseCategory = (typeof expenseCategories)[number];
+export function categoryLabel(category: ExpenseCategory): string {
+  return category.charAt(0).toUpperCase() + category.slice(1);
+}
+// The bodies of POST /api/entries, as the API defines them.
+export type EntryInput =
+  | {
+      kind: "opening";
+      stock?: { product_id: string; quantity: string; cost_paisa?: number }[];
+      tenders?: Payment[];
+      party_id?: string;
+      amount_paisa?: number;
+    }
+  | {
+      kind: "expense";
+      category: ExpenseCategory;
+      amount_paisa: number;
+      payments?: Payment[];
+      note?: string;
+    }
+  | {
+      kind: "stock_count";
+      reason: string;
+      lines: { product_id: string; counted_quantity: string; value_paisa?: number }[];
+    };
+export interface EntryEffects {
+  stock: StockEffect[];
+  tenders: { tender: Tender; before: number; change: number; after: number }[];
+  party: { id: string; name: string; before: number; change: number; after: number } | null;
+  credit_paisa: number;
+  refund_paisa: number;
+  dependents: { event_id: string; kind: EventKind; business_date: string }[];
+}
+export interface EntryPreview {
+  id: string;
+  version: number;
+  kind: EntryKind | "reversal";
+  status: "draft";
+  input: Record<string, unknown>;
+  issues: string[];
+  total_paisa: number | null;
+  effects: EntryEffects;
+}
 export interface Allocation {
   invoice_id: string;
   business_date: string;
@@ -105,6 +197,7 @@ export interface SettlementPreview {
   kind: PaymentKind;
   party_id: string;
   amount_paisa: number;
+  tender?: Tender; // absent in a preview saved before tenders existed: cash
   invoice_id: string | null;
   balance_before_paisa: number;
   balance_after_paisa: number;
@@ -114,6 +207,8 @@ export interface SettlementPreview {
 }
 export interface Summary {
   cash_paisa: number;
+  bank_paisa: number;
+  wallet_paisa: number;
   net_sales_paisa: number;
   cogs_paisa: number;
   inventory_paisa: number;
