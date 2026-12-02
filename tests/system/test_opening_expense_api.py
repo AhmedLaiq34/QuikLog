@@ -110,3 +110,51 @@ async def test_an_expense_that_cannot_be_paid_or_lacks_a_note_cannot_be_approved
                                                      "amount_paisa": 500})).json()
     assert unpaid["issues"] == ["Choose how it was paid."]
     assert (await client.get("/api/summary")).json()["cash_paisa"] == 100000
+
+
+async def test_a_stock_count_over_http_with_the_average_offered_and_never_filled(client):
+    milk, _ = await ids(client)
+    opening = await client.post("/api/entries", json={
+        "kind": "opening", "stock": [{"product_id": milk, "quantity": "10", "cost_paisa": 100000}]})
+    assert (await approve(client, opening.json())).status_code == 200
+
+    body = {"kind": "stock_count", "reason": "Monthly count", "lines": [{"product_id": milk, "counted_quantity": "12"}]}
+    created = await client.post("/api/entries", json=body)
+    assert created.status_code == 201, created.text
+    preview = created.json()
+    assert preview["issues"] == ["Line 1: enter the value of the 2 extra units."] and preview["total_paisa"] is None
+    assert preview["input"] == body                                   # nothing was filled in
+    (stock,) = preview["effects"]["stock"]
+    assert (stock["before"], stock["change"], stock["after"], stock["average_value_paisa"]) == ("10", "2", "12", 20000)
+    assert (await approve(client, preview)).status_code == 422
+
+    typed = {**body, "lines": [{"product_id": milk, "counted_quantity": "12", "value_paisa": 25000}]}
+    edited = await client.put(f"/api/entries/{preview['id']}", json={"version": 1, "entry": typed})
+    assert edited.status_code == 200 and edited.json()["issues"] == [] and edited.json()["total_paisa"] == 25000
+    key = uuid4().hex
+    receipt = await approve(client, edited.json(), key)
+    assert receipt.status_code == 200, receipt.text
+    assert (await approve(client, edited.json(), key)).json() == receipt.json()    # replay by key
+    summary = (await client.get("/api/summary")).json()
+    assert summary["inventory_paisa"] == 125000
+    detail = (await client.get("/api/events/" + receipt.json()["event_id"])).json()
+    assert (detail["kind"], detail["reason"], detail["total_paisa"]) == ("stock_count", "Monthly count", 25000)
+
+    shortage = await client.post("/api/entries", json={**body, "lines": [{"product_id": milk, "counted_quantity": "6"}]})
+    assert shortage.json()["issues"] == [] and shortage.json()["total_paisa"] == 62500   # half of 125,000
+    nothing = await client.post("/api/entries", json={**body, "lines": [{"product_id": milk, "counted_quantity": "12"}]})
+    assert nothing.json()["issues"] == ["Nothing differs from the books, so there is nothing to post."]
+    assert (await approve(client, nothing.json())).status_code == 422
+
+
+async def test_a_count_made_stale_by_another_posting_is_a_409_over_http(client):
+    milk, _ = await ids(client)
+    opening = await client.post("/api/entries", json={
+        "kind": "opening", "stock": [{"product_id": milk, "quantity": "10", "cost_paisa": 100000}]})
+    await approve(client, opening.json())
+    body = {"kind": "stock_count", "reason": "Count", "lines": [{"product_id": milk, "counted_quantity": "7"}]}
+    first, second = (await client.post("/api/entries", json=body)).json(), (await client.post("/api/entries", json=body)).json()
+    assert (await approve(client, first)).status_code == 200          # the books now expect 7
+    stale = await approve(client, second)
+    assert stale.status_code == 409 and stale.json()["detail"] == "The figures changed. Refresh the preview."
+    assert (await client.get("/api/summary")).json()["inventory_paisa"] == 70000

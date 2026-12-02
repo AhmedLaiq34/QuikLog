@@ -4,6 +4,7 @@ from qwiklog.errors import Problem
 from .balances import TENDERS, available, lock_shop
 from .drafts import insert_draft, lock_revision, save_revision
 from .posting import HANDLERS
+from .posting import stock_count
 from .posting.base import snapshot, stock_effects
 
 ENTRY_KINDS = ("opening", "expense", "sales_return", "purchase_return", "stock_count")
@@ -11,10 +12,15 @@ LABELS = {"opening": "Opening balances", "expense": "Expense", "sales_return": "
           "purchase_return": "Supplier return", "stock_count": "Stock count"}
 
 
-def effects(conn, shop_id, posting):
-    """What approving the posting would change: stock, tenders and the party's balance."""
+def effects(conn, shop_id, posting, entry=None):
+    """What approving the posting would change: stock, tenders and the party's balance.
+
+    A count's stock rows come from what was counted, so that a surplus whose value is still to be typed
+    shows its stock change and the average on offer, though there is no posting yet."""
+    counting = entry is not None and entry.get("kind") == "stock_count"
     if posting is None:
-        return {"stock": [], "tenders": [], "party": None, "credit_paisa": 0, "refund_paisa": 0, "dependents": []}
+        return {"stock": stock_count.stock_effects(conn, shop_id, entry) if counting else [], "tenders": [],
+                "party": None, "credit_paisa": 0, "refund_paisa": 0, "dependents": []}
     held = available(conn, shop_id)
     changes = {tender: sum(delta for account, delta, _, _ in posting.journal if account == tender)
                for tender in TENDERS}
@@ -32,7 +38,7 @@ def effects(conn, shop_id, posting):
         party = {"id": posting.party_id, "name": who["name"], "before": before, "change": change,
                  "after": before + change}
     return {
-        "stock": stock_effects(conn, shop_id, posting),
+        "stock": stock_count.stock_effects(conn, shop_id, entry) if counting else stock_effects(conn, shop_id, posting),
         "tenders": [{"tender": tender, "before": held[tender], "change": change, "after": held[tender] + change}
                     for tender, change in changes.items() if change],
         "party": party, "credit_paisa": posting.credit,
@@ -54,7 +60,7 @@ def _save(conn, shop_id, actor_id, draft_id, version, entry):
         "draft_type": entry["kind"], "input": entry, "preview": {"issues": issues, "posting": snapshot(posting)}})
     return {"id": draft_id, "version": version, "kind": entry["kind"], "status": "draft", "input": entry,
             "issues": issues, "total_paisa": posting.total if posting else None,
-            "effects": effects(conn, shop_id, posting)}
+            "effects": effects(conn, shop_id, posting, entry)}
 
 
 def create_entry(conn, shop_id, actor_id, entry):

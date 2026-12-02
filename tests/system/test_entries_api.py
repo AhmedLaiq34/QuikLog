@@ -22,7 +22,7 @@ def bodies():
     }
 
 
-@pytest.mark.parametrize("kind", ["sales_return", "purchase_return", "stock_count"])
+@pytest.mark.parametrize("kind", ["sales_return", "purchase_return"])
 async def test_every_kind_without_a_handler_answers_422(client, kind):
     response = await client.post("/api/entries", json=bodies()[kind])
     assert response.status_code == 422 and response.json() == {"detail": "This kind of entry cannot be recorded yet."}

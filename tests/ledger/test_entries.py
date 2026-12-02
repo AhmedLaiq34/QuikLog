@@ -12,7 +12,7 @@ from qwiklog.ledger import create_entry, create_settlement, edit_draft, edit_ent
 from qwiklog.ledger import entries, posting
 from test_posting import approve, balances, concurrent_confirmations, draft, invoice, line, post
 
-UNBUILT = ("sales_return", "purchase_return", "stock_count")
+UNBUILT = ("sales_return", "purchase_return")
 
 
 def expense(amount, category="rent", **fields):
