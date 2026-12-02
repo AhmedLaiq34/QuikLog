@@ -9,7 +9,12 @@ import {
   expenseInput,
   noTenders,
   openingInput,
+  emptyReturn,
+  entryFields,
+  returnFields,
+  returnInput,
 } from "../lib/entries.ts";
+import { confirmRequest, ownReceipt } from "../lib/correction.ts";
 
 const milk = "00000000-0000-4000-8000-0000000000a1";
 
@@ -95,4 +100,79 @@ test("a count needs a reason, a product and a counted quantity per line", () => 
     }),
     { kind: "stock_count", reason: "Shelf check", lines: [{ product_id: milk, counted_quantity: "12", value_paisa: 25000 }] },
   );
+});
+
+test("a sales return is typed per original line, resalable and damaged apart, and sends only what is filled", () => {
+  const form = emptyReturn([1, 2]);
+  form.lines[0] = { lineNo: 1, quantity: "1", damaged: "0.5", credit: "" };
+  form.payments = { ...noTenders, cash: "100" };
+  assert.deepEqual(returnInput("sales_return", "sale1", form), {
+    kind: "sales_return",
+    original_event_id: "sale1",
+    lines: [
+      { original_line_no: 1, quantity: "1", condition: "resalable" },
+      { original_line_no: 1, quantity: "0.5", condition: "damaged" },
+    ],
+    payments: [{ tender: "cash", amount_paisa: 10000 }],
+  });
+  assert.deepEqual(returnInput("sales_return", "sale1", emptyReturn([1])).lines, []);
+});
+
+test("a supplier return needs the credit of each line, in paisa", () => {
+  const form = emptyReturn([1]);
+  form.lines[0] = { lineNo: 1, quantity: "2", damaged: "", credit: "150.50" };
+  assert.deepEqual(returnInput("purchase_return", "bill1", form), {
+    kind: "purchase_return",
+    original_event_id: "bill1",
+    lines: [{ original_line_no: 1, quantity: "2", credit_paisa: 15050 }],
+  });
+  form.lines[0].credit = "";
+  assert.throws(() => returnInput("purchase_return", "bill1", form), /supplier's credit for line 1/);
+});
+
+test("the stored input of a draft fills its form again, as a replacement opens in its card", () => {
+  const input = {
+    kind: "expense", category: "rent", amount_paisa: 4000, note: "May",
+    payments: [{ tender: "cash", amount_paisa: 2500 }, { tender: "bank", amount_paisa: 1500 }],
+  };
+  const fields = entryFields(input);
+  assert.deepEqual(fields.form, {
+    category: "rent", amount: "40.00", payments: { cash: "25.00", bank: "15.00", wallet: "" }, note: "May",
+  });
+  assert.deepEqual(expenseInput(fields.form), input);
+  const opening = entryFields({ kind: "opening", party_id: "aslam", amount_paisa: 7500 });
+  assert.equal(opening.form.mode, "debt");
+  assert.equal(opening.form.amount, "75.00");
+  assert.equal(entryFields({ kind: "sales_return", original_event_id: "x", lines: [] }), null);
+  const back = returnFields(
+    { kind: "sales_return", original_event_id: "x", lines: [
+      { original_line_no: 2, quantity: "1", condition: "resalable" },
+      { original_line_no: 2, quantity: "1", condition: "damaged" },
+    ], payments: [{ tender: "wallet", amount_paisa: 500 }] },
+    [1, 2],
+  );
+  assert.deepEqual(back.lines, [
+    { lineNo: 1, quantity: "", damaged: "", credit: "" },
+    { lineNo: 2, quantity: "1", damaged: "1", credit: "" },
+  ]);
+  assert.equal(back.payments.wallet, "5.00");
+});
+
+test("a replacement is approved through the reversal, with the replacement's own key", () => {
+  assert.deepEqual(confirmRequest({ id: "d1", version: 2 }), {
+    path: "/api/drafts/d1/confirm",
+    body: { version: 2, key: "d1:2" },
+  });
+  const bundle = { reversalId: "r1", reversalVersion: 1 };
+  assert.deepEqual(confirmRequest({ id: "d1", version: 2 }, bundle), {
+    path: "/api/drafts/r1/confirm",
+    body: { version: 1, key: "d1:2", replacement: { draft_id: "d1", version: 2 } },
+  });
+  const reply = {
+    event_id: "e1", draft_id: "r1", total_paisa: 4000, due_paisa: 0,
+    replacement: { event_id: "e2", draft_id: "d1", total_paisa: 3000, due_paisa: 0 },
+  };
+  assert.equal(ownReceipt(reply), reply);
+  assert.deepEqual(ownReceipt(reply, bundle), { ...reply.replacement, reversal_event_id: "e1" });
+  assert.throws(() => ownReceipt({ ...reply, replacement: undefined }, bundle), /Unexpected receipt/);
 });
