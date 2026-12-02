@@ -282,7 +282,9 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 ### Out of scope
 
-Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, expiry lots, multiple locations and currencies.
+Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, expiry lots, multiple locations and currencies. Also put off by decision on 2 December 2026, each recorded in section 18: exchanges, owner-made expense categories, Ask's gross and returned figures, backdating.
+
+**Implementation plan for this phase** (approved 2 December 2026): [phase-1-ledger.md](docs/implementation/phases/phase-1-ledger.md). It makes ten design decisions (D1 to D10), approved by the owner, which ADR 002 records.
 
 ---
 
@@ -307,6 +309,7 @@ Pack conversions (Phase 2), unpaid expenses, advances and store credit, taxes, e
 - Edit product name, sale price and aliases. A unit change is allowed only before the product has any movements.
 - Retire and reactivate products and parties. Retired records disappear from pickers but stay on history.
 - Warn about duplicates at creation (exact and fuzzy name matches within the same role).
+- Owner-made expense categories, beside Phase 1's fixed list (put off from Phase 1, 2 December 2026).
 - Merging duplicate parties: decide in the phase plan whether to support it with history kept, or only retire one and redirect.
 - The writer role gets narrow `UPDATE` grants (specific columns, owner only), and changes are versioned in a history table.
 
@@ -417,7 +420,7 @@ Not adopted unless 1 to 5 fall short: running the review only when a code check 
 
 ### Tasks
 
-1. **Metric registry v2** in `qwiklog/reporting/`: stock (quantity and value), quantity sold, net sales, sales returns, purchases, expenses by category, gross and operating profit, customer receivable, supplier payable, tender balances, and stock count differences. Each metric records its source, grain, date basis, unit and allowed groupings. The research copy stays frozen (0.5).
+1. **Metric registry v2** in `qwiklog/reporting/` (it also adds gross sales, returned quantity and returned value as separate measures, put off from Phase 1): stock (quantity and value), quantity sold, net sales, sales returns, purchases, expenses by category, gross and operating profit, customer receivable, supplier payable, tender balances, and stock count differences. Each metric records its source, grain, date basis, unit and allowed groupings. The research copy stays frozen (0.5).
 2. **Question shapes:** a single measure for a period or cutoff, grouped totals (top items, by customer, by expense category), period comparisons (this week against last week, with direction and difference), and multi-part questions answered per part, with unsupported parts named.
 3. **Interpretation** per ADR 004: the model produces a typed plan, and code builds and validates the SQL. Supplier and customer roles are told apart ("mujhe Noor ko kitne dene hain" against "Aslam se kitne lene hain").
 4. **Clarification** for measure, entity, period and role, keeping earlier constraints. Allow at most three turns, as today.
@@ -634,6 +637,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 - **Spoken amounts (defect found and fixed, 1 December 2026):** a price said in words could reach the card wrong with no warning. Such amounts are now offered, not filled ([results](docs/research/number-words-experiment.md)). History: [Phase 0 pipeline issues](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md). The entry graph closes most of it: quantities in words are filled only when two readings agree, and "5 sau" is offered. It still relies on the models flagging that a number was said in words.
 - **Backup models:** reply limits are set per model (F3). On 2 December 2026 `gpt-oss-120b` and `gpt-oss-20b` answered the review on all 15 smoke inputs, and a live `gpt-oss-20b` entry worked (one HTTP 400, passed on retry, cause not captured). Their accuracy as the read is unmeasured. Qwen is a preview model; if it is withdrawn, the read moves to the best measured backup.
 - **Party merging** (2.2): support it, or retire one record and redirect.
+- **Put off from Phase 1** (owner, 2 December 2026; [plan](docs/implementation/phases/phase-1-ledger.md)): (1) **Exchanges**, a return and a new sale posted together, which `refinement/bookkeeping.md` mentions; until then the owner posts a return and then a sale. Decide in Phase 3B or after Phase 1. (2) **Owner-made expense categories**: Phase 1 has a fixed list of nine (rent, utilities, wages, transport, cleaning, packaging, repairs, fees, other); add owner categories in 2.2. (3) **Ask's gross and returned figures separately** (Phase 4 task 1): from Phase 1 on, Ask's net sales and quantity sold are net of returns. (4) **Backdating**: late discoveries are posted today with a reference date. (5) **Language capture of the new kinds** (opening, expense, returns, counts, corrections): Phase 3B. (6) The running-balance database checks may get slow on long histories: revisit with the release work (Phase 6).
 - **A free demo host** (6): decide only if one fits the terms.
 
 ## 19. Phase log
