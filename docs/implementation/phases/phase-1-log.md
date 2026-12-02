@@ -102,3 +102,7 @@ Points from review of W3:
 - **Real-backend browser pass** (Chrome against the real API and PostgreSQL on a throwaway database, then dropped): opening form, balances, reports, drill-down, an expense receipt, the correction card and its reversal preview. No page errors; trial balance total 0. Screenshots are kept outside git. The correction card's radio buttons have no styling (cosmetic).
 - Documents updated: README (what the shop can do, the new pages, the `pg_dump` warning), `db/README.md` (by P1), ADR 002, the build plan (sections 1, 3, 6, 8, 16, 17, 18, 19). Build plan PDF to be rebuilt.
 - Final gate on `phase-1/ledger`: backend 950 passed (no skips), ruff clean, pilot identical, web unit 12 passed, typecheck and build pass, browser tests 42 passed, `evals.run --suite entry` output identical to `main`'s (30 cases, 25 exact, 0 wrong values without warning; the graph suite cannot be re-scored without a live Groq run), `check_commits.sh` fine.
+
+## 2 December 2026: code review of the whole diff
+
+`/code-review medium origin/main` found no correctness bug it could name a failing input for, and four minor points. Two are fallbacks already registered (the payments and tender defaults, and `insert_draft`'s pre-009 branch: see ADR 002 and the build plan register). Two are recorded as open items (build plan section 18, item 10): a duplicate opening debt for one party is not refused (the specification allows several opening documents per party), and a receipt's `payments` list shows tender amounts as positive whatever the direction. No code changed.
