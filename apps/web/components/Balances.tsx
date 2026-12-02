@@ -13,6 +13,8 @@ import { postedAmount, ReceiptButton } from "./Receipt";
 
 const metrics = [
   ["cash_paisa", "Cash on hand"],
+  ["bank_paisa", "Bank balance"],
+  ["wallet_paisa", "Wallet balance"],
   ["net_sales_paisa", "Net sales"],
   ["cogs_paisa", "Cost of goods sold"],
   ["inventory_paisa", "Inventory value"],

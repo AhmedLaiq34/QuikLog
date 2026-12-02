@@ -21,6 +21,7 @@ import {
   sendJson,
   tenderLabel,
   toPkr,
+  type Bundle,
   type Catalog,
   type Draft,
   type Payload,
@@ -29,13 +30,15 @@ import {
   type SpokenQuantity,
 } from "../lib/api";
 import AudioCapture from "./AudioCapture";
+import { confirmRequest, ownReceipt } from "../lib/correction";
 import { StockChange } from "./EntryReview";
+import { ReceiptButton } from "./Receipt";
 
 interface Props {
   token: string;
   catalog: Catalog;
   onPosted: () => void;
-  onOpenCatalogue: () => void;
+  onOpenCatalogue?: () => void; // absent where leaving the draft is not possible, as in a correction
 }
 
 type EditableLine = {
@@ -209,7 +212,7 @@ function errorText(cause: unknown) {
 // Saved before an approval is sent, as payments do, so a reply lost in transit is not a lost draft.
 // One approval can be unresolved at a time: the card is locked until it is settled.
 const checkpoint = "qwiklog.pending-entry";
-type Pending = { draft: Draft; transcript: string };
+type Pending = { draft: Draft; transcript: string; bundle?: Bundle };
 
 function readPending(catalog: Catalog): Pending | null {
   try {
@@ -246,7 +249,7 @@ function Source({ title, value }: { title: string; value: string }) {
   );
 }
 
-function Review({
+export function Review({
   token,
   catalog,
   onPosted,
@@ -255,16 +258,18 @@ function Review({
   transcript,
   onNew,
   recovered,
+  bundle,
 }: Props & {
   initial: Draft;
   transcript: string;
   onNew: () => void;
   recovered: boolean;
+  bundle?: Bundle; // the draft replaces an entry: approving it posts that entry's reversal too
 }) {
   const [draft, setDraft] = useState(initial);
   const [fields, setFields] = useState(() => toFields(initial.payload));
   const [resolved, setResolved] = useState<string[]>([]);
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [receipt, setReceipt] = useState<(Receipt & { reversal_event_id?: string }) | null>(null);
   const [busy, setBusy] = useState<"save" | "post" | null>(null);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -415,18 +420,14 @@ function Review({
     let savedForReload = true;
     if (!receipt) {
       try {
-        sessionStorage.setItem(checkpoint, JSON.stringify({ draft, transcript }));
+        sessionStorage.setItem(checkpoint, JSON.stringify({ draft, transcript, bundle }));
       } catch {
         savedForReload = false;
       }
     }
     try {
-      const key = `${draft.id}:${draft.version}`;
-      const result = await api<Receipt>(
-        token,
-        `/api/drafts/${draft.id}/confirm`,
-        sendJson("POST", { version: draft.version, key }),
-      );
+      const { path, body } = confirmRequest(draft, bundle);
+      const result = ownReceipt(await api<Receipt>(token, path, sendJson("POST", body)), bundle);
       if (receipt && receipt.event_id !== result.event_id)
         throw new Error(
           "The receipt has a different event ID. Check the ledger before continuing.",
@@ -493,6 +494,11 @@ function Review({
           <strong>Ledger event ID</strong>
           <p className="receipt-id">{receipt.event_id}</p>
         </div>
+        {receipt.reversal_event_id && (
+          <p>
+            Reversal of the entry it replaces: <ReceiptButton token={token} eventId={receipt.reversal_event_id} />
+          </p>
+        )}
         <Source
           title={transcript ? "Original transcript" : "Original entry"}
           value={transcript || draft.text}
@@ -700,7 +706,7 @@ function Review({
           );
         })}
         <div className="toolbar">
-          {fields.lines.some((line) => !line.product) && (
+          {onOpenCatalogue && fields.lines.some((line) => !line.product) && (
             <button type="button" className="btn secondary" disabled={frozen} onClick={onOpenCatalogue}>
               Add a missing product to catalogue
             </button>
@@ -939,6 +945,7 @@ export default function Capture({
         transcript={mode === "audio" ? transcript : ""}
         onNew={newEntry}
         recovered={!!pending}
+        bundle={pending?.bundle}
       />
     );
 

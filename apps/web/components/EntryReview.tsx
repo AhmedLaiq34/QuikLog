@@ -5,10 +5,12 @@ import {
   eventLabel,
   money,
   tenderLabel,
+  type Bundle,
   type EntryPreview,
   type StockEffect,
 } from "../lib/api";
 import { useApproval } from "../lib/useApproval";
+import { ReceiptButton, ReceiptView } from "./Receipt";
 
 export type ReviewStatus = "open" | "locked" | "posted";
 
@@ -53,117 +55,27 @@ export function StockChange({ stock }: { stock: StockEffect[] }) {
   );
 }
 
-export default function EntryReview({
-  token,
-  preview,
-  saved,
-  checkpoint,
-  recovered,
-  changed,
-  onPosted,
-  onStatus,
-  onNew,
-}: {
-  token: string;
-  preview: EntryPreview;
-  saved: unknown;
-  checkpoint: string;
-  recovered: boolean;
-  changed: boolean; // the form no longer matches this preview
-  onPosted: () => Promise<void>;
-  onStatus: (status: ReviewStatus) => void;
-  onNew: () => void;
-}) {
-  const { receipt, unresolved, busy, error, approve } = useApproval({
-    token,
-    draft: preview,
-    saved,
-    checkpoint,
-    recovered,
-    onPosted,
-  });
+// What the entry will do, before it is approved: the totals, the stock, each tender, the party and the later
+// entries that stand in the way. A reversal's is shown on its own when its replacement is approved with it.
+export function EntryEffectsView({ token, preview }: { token: string; preview: EntryPreview }) {
   const { effects } = preview;
-  const status: ReviewStatus = receipt ? "posted" : busy || unresolved ? "locked" : "open";
-  useEffect(() => onStatus(status), [status, onStatus]);
-
-  if (receipt)
-    return (
-      <section className="card stack" aria-label="Posted entry">
-        <div className="card-head">
-          <div>
-            <p className="eyebrow">Posted entry</p>
-            <h2 className="section-title">{eventLabel(preview.kind)} recorded</h2>
-          </div>
-          <CircleCheck size={25} aria-hidden />
-        </div>
-        <dl className="capture-totals">
-          <div>
-            <dt>Total</dt>
-            <dd>{money(receipt.total_paisa)}</dd>
-          </div>
-        </dl>
-        <div className="source-text">
-          <strong>Ledger event ID</strong>
-          <p className="receipt-id">{receipt.event_id}</p>
-        </div>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="toolbar">
-          <button className="btn primary" disabled={busy} onClick={onNew}>
-            <Plus size={16} aria-hidden /> New entry
-          </button>
-          <button className="btn secondary" disabled={busy} onClick={approve}>
-            <RotateCcw size={15} aria-hidden />
-            {busy ? "Checking…" : "Retry confirmation"}
-          </button>
-        </div>
-      </section>
-    );
-
+  const returned = preview.kind === "sales_return" || preview.kind === "purchase_return";
   return (
-    <section className="card stack" aria-label="Entry review">
-      <div className="card-head">
-        <div>
-          <p className="eyebrow">Entry review</p>
-          <h2 className="section-title">{eventLabel(preview.kind)}</h2>
-        </div>
-        <span className="badge">Revision {preview.version}</span>
-      </div>
-      {recovered && unresolved && (
-        <p className="notice" role="status">
-          An approval of this entry may not have finished. Check it before entering it again.
-        </p>
-      )}
-      {preview.issues.length > 0 && (
-        <div className="capture-issues notice">
-          <strong>Resolve before approving</strong>
-          {preview.issues.map((issue) => (
-            <p key={issue}>{issue}</p>
-          ))}
-        </div>
-      )}
-      {changed && (
-        <p className="notice" role="status">
-          Refresh the preview to review your changes.
-        </p>
-      )}
+    <>
       <dl className="receipt-totals">
         <div>
           <dt>Entry total</dt>
           <dd>{money(preview.total_paisa)}</dd>
         </div>
-        {effects.credit_paisa > 0 && (
+        {(returned || effects.credit_paisa > 0) && (
           <div>
             <dt>Applied to the original</dt>
             <dd>{money(effects.credit_paisa)}</dd>
           </div>
         )}
-        {effects.refund_paisa > 0 && (
+        {(returned || effects.refund_paisa > 0) && (
           <div>
-            <dt>Refund</dt>
+            <dt>{preview.kind === "purchase_return" ? "Money received" : "Refund"}</dt>
             <dd>{money(effects.refund_paisa)}</dd>
           </div>
         )}
@@ -221,12 +133,121 @@ export default function EntryReview({
           <ul>
             {effects.dependents.map((item) => (
               <li key={item.event_id}>
-                {eventLabel(item.kind)} · {item.business_date} · <code className="mono">{item.event_id}</code>
+                {eventLabel(item.kind)} · {item.business_date} · <ReceiptButton token={token} eventId={item.event_id} />
               </li>
             ))}
           </ul>
         </section>
       )}
+    </>
+  );
+}
+
+export default function EntryReview({
+  token,
+  preview,
+  saved,
+  checkpoint,
+  recovered,
+  bundle,
+  changed,
+  onPosted,
+  onStatus,
+  onNew,
+}: {
+  token: string;
+  preview: EntryPreview;
+  saved: unknown;
+  checkpoint: string;
+  recovered: boolean;
+  bundle?: Bundle; // the entry replaces another: approving it posts that entry's reversal too
+  changed: boolean; // the form no longer matches this preview
+  onPosted: () => Promise<void>;
+  onStatus: (status: ReviewStatus) => void;
+  onNew: () => void;
+}) {
+  const { receipt, unresolved, busy, error, approve } = useApproval({
+    token,
+    draft: preview,
+    saved,
+    checkpoint,
+    recovered,
+    bundle,
+    onPosted,
+  });
+  const status: ReviewStatus = receipt ? "posted" : busy || unresolved ? "locked" : "open";
+  useEffect(() => onStatus(status), [status, onStatus]);
+
+  if (receipt)
+    return (
+      <section className="card stack" aria-label="Posted entry">
+        <div className="card-head">
+          <div>
+            <p className="eyebrow">Posted entry</p>
+            <h2 className="section-title">{eventLabel(preview.kind)} recorded</h2>
+          </div>
+          <CircleCheck size={25} aria-hidden />
+        </div>
+        <dl className="capture-totals">
+          <div>
+            <dt>Total</dt>
+            <dd>{money(receipt.total_paisa)}</dd>
+          </div>
+        </dl>
+        {receipt.reversal_event_id && (
+          <p>
+            Reversal of the entry it replaces: <ReceiptButton token={token} eventId={receipt.reversal_event_id} />
+          </p>
+        )}
+        <section>
+          <h3>Receipt</h3>
+          <ReceiptView token={token} eventId={receipt.event_id} />
+        </section>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="toolbar">
+          <button className="btn primary" disabled={busy} onClick={onNew}>
+            <Plus size={16} aria-hidden /> New entry
+          </button>
+          <button className="btn secondary" disabled={busy} onClick={approve}>
+            <RotateCcw size={15} aria-hidden />
+            {busy ? "Checking…" : "Retry confirmation"}
+          </button>
+        </div>
+      </section>
+    );
+
+  return (
+    <section className="card stack" aria-label="Entry review">
+      <div className="card-head">
+        <div>
+          <p className="eyebrow">Entry review</p>
+          <h2 className="section-title">{eventLabel(preview.kind)}</h2>
+        </div>
+        <span className="badge">Revision {preview.version}</span>
+      </div>
+      {recovered && unresolved && (
+        <p className="notice" role="status">
+          An approval of this entry may not have finished. Check it before entering it again.
+        </p>
+      )}
+      {preview.issues.length > 0 && (
+        <div className="capture-issues notice">
+          <strong>Resolve before approving</strong>
+          {preview.issues.map((issue) => (
+            <p key={issue}>{issue}</p>
+          ))}
+        </div>
+      )}
+      {changed && (
+        <p className="notice" role="status">
+          Refresh the preview to review your changes.
+        </p>
+      )}
+      <EntryEffectsView token={token} preview={preview} />
       {error && (
         <p className="error" role="alert">
           {error}
