@@ -468,7 +468,7 @@ function Entries({
                 <tr>
                   <th scope="col">Business date</th>
                   <th scope="col">Entry</th>
-                  <th scope="col">Account</th>
+                  <th scope="col">Party</th>
                   <th scope="col">Total</th>
                   {effect && <th scope="col">Effect on the figure</th>}
                   <th scope="col">Receipt</th>
