@@ -1,6 +1,6 @@
 # ADR 002: Ledger completion (Phase 1)
 
-Status: accepted by the owner on 2 December 2026 (D1 to D5 approved as written; D6 to D10 stand as recommended). Built on branch `phase-1/ledger` on 2 December 2026 (migration 009, posting handlers, reports, corrections, web); not merged into `main` yet. Implements build plan section 8 against the rules in [`refinement/bookkeeping.md`](../../refinement/bookkeeping.md). If this record and that specification disagree on accounting, the specification wins and the owner is asked.
+Status: accepted by the owner on 2 December 2026 (D1 to D5 approved as written; D6 to D10 stand as recommended). Built and merged into `main` on 2 December 2026 (PR 21: migration 009, posting handlers, reports, corrections, web). Implements build plan section 8 against the rules in [`refinement/bookkeeping.md`](../../refinement/bookkeeping.md). If this record and that specification disagree on accounting, the specification wins and the owner is asked.
 The task plan is [phase-1-ledger.md](../implementation/phases/phase-1-ledger.md); this record keeps the decisions and the design so they outlive it.
 
 ## Decision
