@@ -30,7 +30,7 @@ async def test_review_post_retry_and_trace(client, recorded):
     assert purchase["issues"] and purchase["payload"]["paid_paisa"] is None
     path = "/api/drafts/" + purchase["id"]
     assert (await client.post(path+"/confirm", json={"version": 1, "key": "missing-tender"})).is_client_error
-    assert ok(await client.get("/api/summary"))["recent"] == []
+    assert [row["kind"] for row in ok(await client.get("/api/summary"))["recent"]] == ["opening"]
     revised = ok(await client.put(path, json={
         "version": 1, "payload": {**purchase["payload"], "paid_paisa": 100000, "issues": []}
     }))

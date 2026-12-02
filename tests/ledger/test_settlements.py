@@ -92,7 +92,7 @@ def test_credit_purchase_sale_and_two_party_settlements(shop):
     assert {key: stats[key] for key in expected} == expected
     assert quantity(stats, shop.product_id) == 8
     assert [row["kind"] for row in stats["recent"]] == [
-        "supplier_payment", "customer_receipt", "sale", "purchase",
+        "supplier_payment", "customer_receipt", "sale", "purchase", "opening",
     ]
     with shop.session(readonly=True) as (conn, _, _):
         evidence = conn.execute("""
@@ -208,7 +208,7 @@ def test_competing_receipts_for_same_invoice_post_once(shop):
     assert [err.status for err in results if isinstance(err, Problem)] == [409]
     stats = balances(shop)
     assert stats["cash_paisa"] == 103000 and stats["receivable_paisa"] == 0
-    assert len(stats["recent"]) == 3
+    assert len(stats["recent"]) == 4
     assert statement(shop, shop.customer_id)["entries"] == [
         entry(shop, sale, "sale", 3000, 3000, 0),
         entry(shop, receipts[0]["event_id"], "customer_receipt", -3000, 0, None),

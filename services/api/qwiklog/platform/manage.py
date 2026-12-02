@@ -120,8 +120,7 @@ def create_shop(conn: psycopg.Connection, shop_name: str) -> tuple[UUID, str]:
         raise ValueError("Give the shop a name")
     shop_id, actor_id, token = uuid4(), uuid4(), secrets.token_hex(24)
     conn.execute("SELECT set_config('app.shop_id', %s, true)", (str(shop_id),))
-    conn.execute("INSERT INTO public.shops (id, name, opening_cash_paisa) VALUES (%s, %s, 0)",
-                 (shop_id, shop_name.strip()))
+    conn.execute("INSERT INTO public.shops (id, name) VALUES (%s, %s)", (shop_id, shop_name.strip()))
     conn.execute("INSERT INTO public.shop_credentials (token_hash, shop_id, actor_id) VALUES (%s, %s, %s)",
                  (sha256(token.encode("utf-8")).hexdigest(), shop_id, actor_id))
     return shop_id, token
@@ -134,10 +133,9 @@ def seed(conn: psycopg.Connection, shop_id: UUID, actor_id: UUID, shop_name: str
         raise ValueError("Set QWIKLOG_DEMO_TOKEN to a nonblank token without surrounding whitespace")
     digest = sha256(token.encode("utf-8")).hexdigest()
     conn.execute("SELECT set_config('app.shop_id', %s, true)", (str(shop_id),))
-    conn.execute(
-        "INSERT INTO public.shops (id, name, opening_cash_paisa) VALUES (%s, %s, 100000) "
-        "ON CONFLICT (id) DO NOTHING", (shop_id, shop_name),
-    )
+    created = conn.execute(
+        "INSERT INTO public.shops (id, name) VALUES (%s, %s) ON CONFLICT (id) DO NOTHING", (shop_id, shop_name),
+    ).rowcount == 1
     conn.execute(
         "INSERT INTO public.shop_credentials (token_hash, shop_id, actor_id) VALUES (%s, %s, %s) "
         "ON CONFLICT (token_hash) DO NOTHING", (digest, shop_id, actor_id),
@@ -147,6 +145,13 @@ def seed(conn: psycopg.Connection, shop_id: UUID, actor_id: UUID, shop_name: str
     ).fetchone()
     if scope != (shop_id, actor_id):
         raise ValueError("This token already belongs to another shop or actor")
+    if created:
+        # Only the shop's first seeding opens it with PKR 1,000 in cash. A rerun must not post it again.
+        conn.execute(
+            "SELECT public.qwiklog_post_opening_cash(%s::uuid, %s::uuid, 100000::bigint, "
+            "(statement_timestamp() AT TIME ZONE 'Asia/Karachi')::date, NULL::bigint)",
+            (shop_id, actor_id),
+        )
     conn.execute(
         "INSERT INTO public.products (id, shop_id, name, unit, sale_price_paisa, aliases) "
         "VALUES (%s, %s, 'Full Cream Milk 1 L', 'bottle', 15000, %s) ON CONFLICT DO NOTHING",

@@ -8,8 +8,8 @@ def lock_shop(conn, shop_id):
 
 def available_cash(conn, shop_id):
     row = conn.execute(
-        """SELECT opening_cash_paisa + COALESCE(
-              (SELECT SUM(delta_paisa) FROM ledger_journal WHERE shop_id = %s AND account = 'cash'), 0
-           ) AS available FROM shops WHERE id = %s""", (shop_id, shop_id),
+        # The shop's opening cash is an opening event in the journal.
+        """SELECT COALESCE(SUM(delta_paisa), 0) AS available
+           FROM ledger_journal WHERE shop_id = %s AND account = 'cash'""", (shop_id,),
     ).fetchone()
     return int(row["available"])
