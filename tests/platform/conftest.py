@@ -35,8 +35,8 @@ def tenants():
     with psycopg.connect(migrator) as conn:
         for tenant in shops:
             conn.execute(
-                "INSERT INTO shops (id, name, opening_cash_paisa) VALUES (%s, %s, %s)",
-                (tenant.shop, f"Test shop {tenant.shop}", 100000),
+                "INSERT INTO shops (id, name) VALUES (%s, %s)",
+                (tenant.shop, f"Test shop {tenant.shop}"),
             )
             conn.execute(
                 "INSERT INTO shop_credentials (shop_id, actor_id, token_hash) "

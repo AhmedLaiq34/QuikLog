@@ -1,4 +1,4 @@
-"""An unposted merchandise draft can cross the settlement schema upgrade."""
+"""An unposted merchandise draft can cross the schema upgrades."""
 
 from hashlib import sha256
 import os
@@ -25,8 +25,15 @@ def test_upgrade_preserves_in_flight_merchandise_review(request, tmp_path, monke
     dsn = os.environ["QWIKLOG_MIGRATOR_DSN"]
     token = uuid4().hex
     monkeypatch.setenv("QWIKLOG_DEMO_TOKEN", token)
+    shop_id = uuid4()
     with psycopg.connect(dsn) as conn:
-        manage.seed(conn, uuid4(), uuid4(), "Upgrade shop")
+        # The old shop is built with SQL: seeding now posts an opening event that schema 3 lacks.
+        conn.execute("INSERT INTO shops (id, name, opening_cash_paisa) VALUES (%s, 'Upgrade shop', 100000)",
+                     (shop_id,))
+        conn.execute("INSERT INTO shop_credentials (token_hash, shop_id, actor_id) VALUES (%s, %s, %s)",
+                     (sha256(token.encode()).hexdigest(), shop_id, uuid4()))
+        conn.execute("""INSERT INTO products (shop_id, name, unit, sale_price_paisa)
+                        VALUES (%s, 'Full Cream Milk 1 L', 'bottle', 15000)""", (shop_id,))
         history = conn.execute("SELECT * FROM qwiklog_migrations ORDER BY version").fetchall()
         assert [row[0] for row in history] == [1, 2, 3]
     # Exercise the legacy writer while only the original two-column authentication
@@ -45,7 +52,7 @@ def test_upgrade_preserves_in_flight_merchandise_review(request, tmp_path, monke
         })
     assert draft["issues"] == []
 
-    upgrades = sorted(source.glob("00[45]_*.sql"))
+    upgrades = [path for path in sorted(source.glob("*.sql")) if int(path.name[:3]) > 3]
     for upgrade in upgrades:
         copyfile(upgrade, tmp_path / upgrade.name)
     with psycopg.connect(dsn) as conn:
@@ -60,3 +67,6 @@ def test_upgrade_preserves_in_flight_merchandise_review(request, tmp_path, monke
     with session(token) as (conn, shop, actor):
         assert confirm(conn, shop, actor, draft["id"], draft["version"], "after-upgrade") == receipt
         assert conn.execute("SELECT count(*) AS n FROM ledger_allocations").fetchone()["n"] == 0
+        # The shop's PKR 1,000 became an opening event that funded the purchase.
+        assert conn.execute("SELECT sum(delta_paisa) AS cash FROM ledger_journal WHERE account = 'cash'"
+                            ).fetchone()["cash"] == 90000
