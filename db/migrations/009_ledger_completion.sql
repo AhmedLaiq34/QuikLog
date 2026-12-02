@@ -469,9 +469,9 @@ BEGIN
        OR (totals->>'receivable')::bigint <> -NEW.credit_paisa THEN
         RAISE EXCEPTION 'Return lines disagree with the event or its journal' USING ERRCODE = '23514';
     END IF;
-    -- Returned lines: each names a line of the original with the same product and price, has its
-    -- condition, and is valued at its own price. A write-off is the line after a damaged returned
-    -- line, with the same product, quantity and original line, at no price and minus the same cost.
+    -- Returned lines: each names a line of the original with the same product and unit price, and has
+    -- its condition. A write-off is the line after a damaged returned line, with the same product,
+    -- quantity and original line, at no price and minus the same cost.
     IF EXISTS (
         SELECT 1 FROM public.ledger_lines l
         LEFT JOIN public.ledger_lines o ON (o.shop_id, o.event_id, o.line_no)

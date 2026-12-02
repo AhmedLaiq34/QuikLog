@@ -27,6 +27,14 @@ Use a separate local PostgreSQL superuser for setup. Provisioning configures clu
 
 On an existing installation, run `python -m qwiklog.platform.manage migrate` with the migrator DSN before starting the updated API. Migration 004 adds the customer receipt and supplier payment event kinds and the `ledger_allocations` table. Existing credit sales and purchase bills are eligible for payment immediately. Their opening outstanding amount is their posted `due_paisa`, and each subsequent allocation reduces it. Existing shops and draft revisions carry forward without a seed run.
 
+## Upgrade for the completed ledger
+
+Take a copy of the database first (`pg_dump`), then run `migrate` with the migrator DSN before starting the updated API. Migration 009 cannot be undone without that copy.
+
+- It adds the opening, expense, sales return, purchase return, stock count and reversal event kinds, the bank and wallet tenders and the other new accounts, and one database check for each kind (what each kind may post, that its journal and stock lines agree, and that returns, reversals and replacements follow the rules in [ADR 002](../docs/decisions/002-ledger.md)). It also stops any tender or product going below zero.
+- Each shop's `shops.opening_cash_paisa` becomes an `opening` event, and the column is dropped. The event has posting sequence 0, so it comes before everything else the shop has posted. Its business date is the shop's earliest entry, or today if it has none. No person approved it, so it is recorded under the all-zero actor ID with the words "Opening cash" and the payload hash `migration-009`. A shop with no opening cash gets no event. Cash, stock, party statements and the trial balance are unchanged.
+- A draft saved before the upgrade can still be approved afterwards.
+
 ## Upgrade for the audit store
 
 Migration 006 adds the `interpretations` and `questions` tables. Run `migrate` before starting the updated API. `purge-audit --days 180` clears model replies older than the retention period.
@@ -44,7 +52,7 @@ Run `migrate` before starting the updated API.
 
 ## Demo records
 
-The default shop ID is `10000000-0000-0000-0000-000000000001` and its actor ID is `20000000-0000-0000-0000-000000000001`. The shop opens with 100,000 paisa (PKR 1,000) and no stock. Its catalogue contains Full Cream Milk 1 L at 15,000 paisa per bottle, customer Aslam and supplier Noor. Fresh catalogue rows include the Urdu aliases دودھ, اسلم and نور respectively. Seed uses stable identifiers and preserves existing catalogue rows, opening cash and transactions on repeat runs. Credentials are stored as SHA-256 hex digests. Seeding with a new token adds a credential and keeps the previous token active.
+The default shop ID is `10000000-0000-0000-0000-000000000001` and its actor ID is `20000000-0000-0000-0000-000000000001`. The shop opens with 100,000 paisa (PKR 1,000) in cash, posted as an `opening` event, and no stock. Its catalogue contains Full Cream Milk 1 L at 15,000 paisa per bottle, customer Aslam and supplier Noor. Fresh catalogue rows include the Urdu aliases دودھ, اسلم and نور respectively. Seed uses stable identifiers and preserves existing catalogue rows and transactions on repeat runs. It posts the opening event only when it creates the shop, so a repeat run never posts it twice. `create-shop` posts nothing. Credentials are stored as SHA-256 hex digests. Seeding with a new token adds a credential and keeps the previous token active.
 
 To create another fictional shop for tenant-isolation checks, supply distinct IDs and a distinct bearer token.
 
