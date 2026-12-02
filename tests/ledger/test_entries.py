@@ -9,11 +9,8 @@ import pytest
 
 from qwiklog.errors import Problem
 from qwiklog.ledger import create_entry, create_settlement, edit_draft, edit_entry, edit_settlement
-from qwiklog.ledger import entries, posting
+from qwiklog.ledger import posting
 from test_posting import approve, balances, concurrent_confirmations, draft, invoice, line, post
-
-UNBUILT = ("sales_return", "purchase_return")
-
 
 def expense(amount, category="rent", **fields):
     return {"kind": "expense", "category": category, "amount_paisa": amount,
@@ -23,17 +20,6 @@ def expense(amount, category="rent", **fields):
 def new_entry(shop, entry):
     with shop.session() as (conn, shop_id, actor):
         return create_entry(conn, shop_id, actor, entry)
-
-
-@pytest.mark.parametrize("kind", UNBUILT)
-def test_a_kind_without_a_handler_answers_422_and_leaves_no_draft(shop, kind):
-    assert kind not in posting.HANDLERS
-    with pytest.raises(Problem) as refused, shop.session() as (conn, shop_id, actor):
-        create_entry(conn, shop_id, actor, {"kind": kind})
-    assert refused.value.status == 422
-    with shop.session() as (conn, _, _):
-        assert conn.execute("SELECT count(*) AS n FROM ledger_drafts WHERE text = ANY(%s)",
-                            (list(entries.LABELS.values()),)).fetchone()["n"] == 0
 
 
 def test_the_reversal_has_no_handler_yet(shop):

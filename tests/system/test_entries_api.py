@@ -22,14 +22,6 @@ def bodies():
     }
 
 
-@pytest.mark.parametrize("kind", ["sales_return", "purchase_return"])
-async def test_every_kind_without_a_handler_answers_422(client, kind):
-    response = await client.post("/api/entries", json=bodies()[kind])
-    assert response.status_code == 422 and response.json() == {"detail": "This kind of entry cannot be recorded yet."}
-    edit = await client.put(f"/api/entries/{uuid4()}", json={"version": 1, "entry": bodies()[kind]})
-    assert edit.status_code == 422
-
-
 @pytest.mark.parametrize("body", [
     {"kind": "reversal"}, {"kind": "sale"}, {"kind": "expense", "category": "tea", "amount_paisa": 1},
     {"kind": "expense", "category": "rent", "amount_paisa": -1},
