@@ -120,8 +120,8 @@ Deferred constraint triggers on `ledger_events`, one per kind, each checking tha
 
 | Fallback | Where | Why |
 | --- | --- | --- |
-| A sale or purchase with no `payments` list: everything paid is cash | `ledger/review.py` | The entry graph reports cash only; drafts saved before the upgrade |
-| A receipt or supplier payment with no tender is cash | `api_models.py`, `ledger/settlements.py` | Drafts saved before the upgrade, and API callers that do not choose |
+| A sale or purchase with no `payments` list: everything paid is cash | `ledger/review.py` (`payments`) | The entry graph reports cash only; drafts saved before the upgrade |
+| A receipt or supplier payment with no tender is cash | `api_models.py` (`SettlementInput.tender`), `ledger/posting/settlement.py` (`payment_preview`, `check`) | Drafts saved before the upgrade, and API callers that do not choose |
 | Opening cash from before 009 is recorded under the all-zero actor | Migration 009 | No person approved it |
 
 ## Not in this phase
