@@ -27,7 +27,7 @@ def summary(conn, shop_id):
             SELECT id AS event_id, kind, total_paisa, business_date, posting_seq
             FROM ledger_events WHERE shop_id = %(shop)s ORDER BY posting_seq DESC LIMIT 20
         )
-        SELECT s.opening_cash_paisa + a.cash AS cash_paisa, a.sales AS net_sales_paisa,
+        SELECT a.cash AS cash_paisa, a.sales AS net_sales_paisa,
                a.cogs AS cogs_paisa, a.inventory AS inventory_paisa,
                a.receivable AS receivable_paisa, a.payable AS payable_paisa,
                coalesce((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.name, r.product_id)
