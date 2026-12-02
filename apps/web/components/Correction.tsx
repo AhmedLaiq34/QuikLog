@@ -158,6 +158,9 @@ export default function Correction({
         <p>
           Entry <ReceiptButton token={token} eventId={eventId} />
         </p>
+        <p className="notice">
+          A correction counts in reports on the day it is posted, not on the day of the entry it corrects.
+        </p>
         <form className="stack" onSubmit={start}>
           <fieldset className="stack" disabled={busy || denied || !!created} style={{ border: 0, padding: 0, margin: 0 }}>
             <label className="field">

@@ -157,6 +157,8 @@ def confirm(conn, shop_id, actor_id, draft_id, version, key, replacement=None):
         raise Problem(422, "Supply a positive draft version.")
     if not isinstance(key, str) or not key.strip() or len(key) > 200 or chr(0) in key:
         raise Problem(422, "Supply an idempotency key between 1 and 200 characters.")
+    if key.endswith(":replacement"):   # the key a replacement is posted under; a draft's own key must not collide with it
+        raise Problem(422, "The idempotency key cannot end in :replacement.")
     named = _replacement(replacement)
     if named and len(key) > 180:
         raise Problem(422, "Supply an idempotency key of up to 180 characters to post a replacement with it.")

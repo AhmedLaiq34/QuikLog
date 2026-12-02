@@ -1,6 +1,6 @@
 # ADR 002: Ledger completion (Phase 1)
 
-Status: accepted by the owner on 2 December 2026 (D1 to D5 approved as written; D6 to D10 stand as recommended). Not built yet. Implements build plan section 8 against the rules in [`refinement/bookkeeping.md`](../../refinement/bookkeeping.md). If this record and that specification disagree on accounting, the specification wins and the owner is asked.
+Status: accepted by the owner on 2 December 2026 (D1 to D5 approved as written; D6 to D10 stand as recommended). Built on branch `phase-1/ledger` on 2 December 2026 (migration 009, posting handlers, reports, corrections, web); not merged into `main` yet. Implements build plan section 8 against the rules in [`refinement/bookkeeping.md`](../../refinement/bookkeeping.md). If this record and that specification disagree on accounting, the specification wins and the owner is asked.
 The task plan is [phase-1-ledger.md](../implementation/phases/phase-1-ledger.md); this record keeps the decisions and the design so they outlive it.
 
 ## Decision
@@ -118,6 +118,10 @@ Deferred constraint triggers on `ledger_events`, one per kind, each checking tha
 
 `payload_hash` for an opening posted by the SQL function (`qwiklog_post_opening_cash`) is the marker `migration-009`, because `confirm()`'s digest is computed over Python's JSON text and a migration cannot reproduce it.
 
+## Reversal dates
+
+A reversal counts in reports on the day it is posted, not on the day of the entry it reverses (3.11). If a sale of yesterday is reversed today, yesterday's profit still shows it and today's shows the negative. Over all dates they cancel. A customer statement through yesterday still shows the sale outstanding. `reference_date` is stored and shown on the receipt, and no report or filter uses it. The owner is told this on the correction card and in the README. (P8 finding F4.)
+
 ## Fallbacks (build plan section 3 register)
 
 | Fallback | Where | Why |
@@ -125,6 +129,14 @@ Deferred constraint triggers on `ledger_events`, one per kind, each checking tha
 | A sale or purchase with no `payments` list: everything paid is cash | `ledger/review.py` (`payments`) | The entry graph reports cash only; drafts saved before the upgrade |
 | A receipt or supplier payment with no tender is cash | `api_models.py` (`SettlementInput.tender`), `ledger/posting/settlement.py` (`payment_preview`, `check`) | Drafts saved before the upgrade, and API callers that do not choose |
 | Opening cash from before 009 is recorded under the all-zero actor | Migration 009 | No person approved it |
+
+Silent defaults found by the P8 review that do not touch what a posting records, and so are not in the register's accounting rows: a draft without `draft_type` is read as a sale or purchase (`lock_revision`; drafts saved before the upgrade); `insert_draft` leaves out the `replaces_event_id` column when there is none, so it still runs on a pre-009 schema (the upgrade tests); the migrated opening entry takes today's date when the shop has no events; drafts of the new kinds get a fixed text label when the owner wrote no note. Every one of these is also listed in the build plan's register.
+
+## Open findings from the P8 review
+
+- **Supplier return with a credit of zero** is accepted with no issue: the event total is 0, no tender moves and the whole carrying value goes to `purchase_return_variance` as a loss. The specification says the supplier's credit amount is required. Decision pending with the owner (build plan section 18).
+- **Database checks for returns** bound quantity, net and cost and require exact recovery once the whole quantity is back, as 3.7 says. The proportional rounded share of 3.4 is computed only in Python (40 randomised trials recovered every line exactly). A stricter trigger is possible.
+- Three idempotency-key limits exist: 128 characters in `ConfirmInput` (the only one reached over HTTP), 200 in `confirm()` and the column, and 180 when a replacement is named. A key ending in `:replacement` is refused (F1, fixed).
 
 ## Not in this phase
 

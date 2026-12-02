@@ -663,3 +663,12 @@ def test_a_key_too_long_to_carry_the_replacement_suffix_is_refused(shop):
     with pytest.raises(Problem) as refused:
         approve(shop, shown["reversal"], "k" * 195, replacement=shown["replacement"])
     assert refused.value.status == 422 and events_of(shop, "reversal") == []
+
+
+def test_a_key_that_ends_like_a_replacement_key_is_refused(shop):
+    # P8 finding F1: such a key could collide with the key a replacement is posted under (a 500, not a refusal).
+    target, _ = build_expense(shop)
+    shown = correct(shop, target)
+    with pytest.raises(Problem) as refused:
+        approve(shop, shown["reversal"], "K1:replacement")
+    assert refused.value.status == 422 and events_of(shop, "reversal") == []

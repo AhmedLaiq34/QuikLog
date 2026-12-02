@@ -18,6 +18,7 @@ Written on 2 December 2026. Where this and the code differ, check the code.
 | **Fix pass F1 to F3:** a number checked against every number in its quote, reply limits per model, an API-key bug found by the live check | Merged into `main` (`4ac8c88`) | [Plan](docs/implementation/phases/entry-graph-and-fix-pass.md) |
 | **Phase 3's core, built early: the entry graph.** read (model) → lookup (code) → numbers (model, when a number is said in words) → review (model) → guard (code), with every step recorded (migration 007) and similar-name search (migration 008) | Built, smoke-tested live and **merged into `main` on 2 December 2026** (PR 17, the graph, and PR 18, the draft card), after CI and the owner's go-ahead | [ADR 004 part 1](docs/decisions/004-entry-graph.md) |
 | **Cost study:** where the graph's tokens go and how to cut them | Measured probe, options ranked | [Entry cost options](docs/research/entry-cost-options.md) |
+| **Phase 1:** ledger completion. Opening balances, bank and wallet tenders, expenses, sales and supplier returns, stock counts, corrections by reversal and replacement, reports, and the web pages for them (migration 009) | **Built on branch `phase-1/ledger` on 2 December 2026, not merged into `main`.** Specification fixtures, the invariant test and the full gate pass. Merging is the owner's decision, after a `pg_dump` of the `qwiklog` database | [ADR 002](docs/decisions/002-ledger.md), [log](docs/implementation/phases/phase-1-log.md), [verifier's findings](docs/implementation/phases/phase-1-p8-findings.md) |
 
 No person other than the lead has reviewed any of it.
 
@@ -30,6 +31,13 @@ No person other than the lead has reviewed any of it.
 - Ask answers four measures: stock, quantity sold, net sales and customer receivable.
 - `qwen/qwen3.8-27b` (a Groq preview model) reads through a quota gateway with per-shop, per-person and research allowances. There is no offline mode.
 - 510 backend tests pass. The new card's 20 browser tests pass against a mocked API only; it has not yet been run against the real backend (task 3.4).
+
+**On branch `phase-1/ledger` (not yet on `main`):** every operation in `refinement/bookkeeping.md` posts and reconciles, and a wrong entry can be corrected.
+
+- Opening stock, tender balances and old customer and supplier debts; sales and purchases split across cash, bank and wallet; paid expenses in nine fixed categories; sales returns (resalable or damaged, credit first, then refund) and supplier returns; stock counts; reversal with an optional replacement, approved once.
+- Reports: profit, each tender's book, stock value, trial balance, and all entries, paged. Every figure opens the entries behind it. Ask's net sales and quantity sold are net of returns.
+- Database checks for every kind and a guard against negative tenders and stock, so no writer can post wrong books.
+- 950 backend tests, 12 web unit tests and 42 browser tests (15 of them against the real backend). The specification's sugar, refund, correction and milk fixtures pass through HTTP, and a seeded invariant test (6 seeds, 60 operations each, all kinds) holds.
 
 ### Measured (15 live sentences, 2 December 2026; a smoke test, not an accuracy figure)
 
@@ -53,7 +61,7 @@ No person other than the lead has reviewed any of it.
 | 5 | **Spoken numbers still rely on the models** flagging that a number was said in words. Nothing in code backs that up, by design (section 3) | "1 doodh 5 sau ka" quoted as just "5", read as 5, and the review agreeing: PKR 5 would be filled | Track E measures how often; option 6 of the cost study would make repeated phrases owner-confirmed |
 | 6 | **Urdu-script fuzzy matching** works only on a UTF-8 database. The local cluster is C locale | | Packaging (Phase 6) and the README set UTF-8 |
 
-Also open: a price the model drops completely gets the marked list price; a wrong posting cannot be corrected until Phase 1; word lists in code (`capture/words.py`, `capture/vocab.py`, question qualifiers) remain until Phase 3 removes them; the research experiment cannot measure a model yet (R0); speech is untested live; Groq's terms of use are unread; a lost owner token cannot be reissued; the two proposal PDFs are out of date.
+Also open: a price the model drops completely gets the marked list price; a wrong posting can be corrected only on the Phase 1 branch until it merges; word lists in code (`capture/words.py`, `capture/vocab.py`, question qualifiers) remain until Phase 3 removes them; the research experiment cannot measure a model yet (R0); speech is untested live; Groq's terms of use are unread; a lost owner token cannot be reissued; the two proposal PDFs are out of date.
 
 ### Supporting documents
 
@@ -111,7 +119,7 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 - **Product code must not change research results.** After Phase 0 the experiment code is frozen separately. Re-run the pilot whenever shared code changes.
 - **Frontend:** read the relevant guide under `apps/web/node_modules/next/dist/docs/` before writing Next.js code (`apps/web/AGENTS.md`).
 - **Repository:** no loose files in the root apart from this plan, the README and standard configuration. Decisions go in `docs/decisions/`, and phase logs in `docs/implementation/phases/`. Phase 0's documents, including ADR 001, are together in `docs/Phase 0 Docs/` (owner's request, 1 December 2026).
-- **Stale documents** (owner, 2 December 2026): when newer work makes a document out of date, its first line says when it was written, that it is stale (or partly stale) and where the current information is. PDFs get a notice page in front. Do not delete them. Marked on 2 December: the first-increment plan, log and team reports, `project-memory/`, the Phase 0 reports, the entry graph plan and contracts, the entry pipeline report, ADR 001's token figures, the number-word experiment's first section, and four PDFs (three guides and the initial proposal).
+- **Stale documents** (owner, 2 December 2026): when newer work makes a document out of date, its first line says when it was written, that it is stale (or partly stale) and where the current information is. PDFs get a notice page in front. Do not delete them. Marked on 2 December (Phase 1 outdates the four guides and the Phase 0 reports further, which stay as marked): the first-increment plan, log and team reports, `project-memory/`, the Phase 0 reports, the entry graph plan and contracts, the entry pipeline report, ADR 001's token figures, the number-word experiment's first section, and four PDFs (three guides and the initial proposal).
 - **Git:** commit and push only when the owner asks. Commits are authored by `i230657@isb.nu.edu.pk`, the account signed in to the GitHub CLI. **Every commit has a single author: never add a `Co-authored-by` trailer**, even if a tool suggests one (`CLAUDE.md`). Check outgoing commits before pushing. Never commit `.env`, keys, `.local/`, `course-lectures/` or `PHASE_PROMPTS/`.
 
 ### Fallback register
@@ -124,6 +132,12 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 
 | Fallback | Where | Decision |
 | --- | --- | --- |
+| A sale or purchase with no `payments` list: everything paid is cash | `ledger/review.py` | Keep: the entry graph reports cash only, and drafts saved before the upgrade have no list. Added in Phase 1 |
+| A receipt or supplier payment with no tender is cash | `api_models.py`, `ledger/posting/settlement.py` | Keep: drafts saved before the upgrade, and API callers that do not choose. Added in Phase 1 |
+| Opening cash recorded before migration 009 becomes an `opening` event under the all-zero actor ID, with payload hash `migration-009` | Migration 009 | Keep: nobody approved it, so it is not recorded under a person. Added in Phase 1 (D5) |
+| A migrated opening event takes today's date when the shop has no events | Migration 009 | Keep: the date only orders it before later entries. Added in Phase 1 |
+| A saved draft with no `draft_type` is a sale or purchase; `insert_draft` leaves out `replaces_event_id` when there is none | `ledger/drafts.py` | Keep: drafts saved before the upgrade, and the pre-009 schema in the upgrade tests. Added in Phase 1 |
+| A draft of a new kind with no note gets a fixed text label ("Stock count") | `ledger/entries.py` | Keep: the label is only the draft's title. Added in Phase 1 |
 | A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
 | A wrong transcript can be re-recorded, edited or typed instead | Voice review (Phase 5) | Keep: typing is a normal input and still uses the model |
 | A sale with no stated price takes the catalogue price, marked as such. Not applied when the words hold an unexplained figure, when a price was said in words, when the review heard a price the draft lacks, or when the product is only offered | `capture/guard.py`, draft card | Keep: shown before approval. Known gap: if the reading and the review both drop a price completely (no price and no stray unit), the catalogue price still fills |
@@ -196,7 +210,7 @@ Voice testing needs three consenting speakers. One speaker's recordings are rese
 | --- | --- | --- | --- | --- |
 | **0** | Foundations and safety net | none | L | **Done** |
 | **3, core** | The entry graph | 0 | M | **Done and merged** (PRs 17, 18) |
-| **1** | Ledger completion | 0, entry graph (migration order, met) | L | Next (Stream A) |
+| **1** | Ledger completion | 0, entry graph (migration order, met) | L | **Built on `phase-1/ledger`; awaiting the owner's merge** (2 December 2026) |
 | **3A** | Entry graph: cost, long entries, questions in words | entry graph (met), Track E dev set | M | Next (Stream B) |
 | **R0** | Research harness repair and headroom check | 0 | M | Next (Stream C), alongside Phase 1 |
 | **2** | Accounts, catalogue and vocabulary | 0, ledger schema from 1.1 | L | |
@@ -274,11 +288,13 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 ### Acceptance
 
-- **Sugar fixture** (`refinement/bookkeeping.md`), run through the HTTP API on a fresh shop: PKR 1,010 cash, 15 packets worth 1,650, customer due 50, supplier due 700, net sales 600, cost of goods sold 440, gross profit 160, operating profit 10. Opening equity of 2,000 plus profit of 10 balances.
-- **Refund branch:** cash 910, 16 units worth 1,760, customer due 0. A duplicate submission returns the same receipt. Returning four more packets is refused with totals unchanged.
-- **Correction branch:** cash 1,020, operating profit 20, with the original, the reversal and the replacement all visible. Replaying the confirmation changes nothing.
-- **Milk return fixture.** Start with PKR 1,000 cash and no stock. Buy 10 bottles of milk at 100 from Noor on credit. Sell 2 at 150 to Aslam on credit. Receive 100 from Aslam. Pay Noor 400. Credit Aslam for one returned bottle. Record a 20 expense, paid in cash. Expect 9 bottles worth 900, cash 680, receivable 50, payable 600, net sales 150, cost of goods sold 100, gross profit 50, operating profit 30.
-- **Invariant test:** randomised sequences of valid and invalid operations must always leave a zero trial balance, no negative stock or tender, journal inventory equal to stock value, and party totals equal to open documents. Every refused operation leaves no effect.
+State on 2 December 2026: every item below passes on branch `phase-1/ledger` ([ADR 002](docs/decisions/002-ledger.md), [phase log](docs/implementation/phases/phase-1-log.md)); the verifier's findings are in [phase-1-p8-findings.md](docs/implementation/phases/phase-1-p8-findings.md).
+
+- [x] **Sugar fixture** (`refinement/bookkeeping.md`), run through the HTTP API on a fresh shop: PKR 1,010 cash, 15 packets worth 1,650, customer due 50, supplier due 700, net sales 600, cost of goods sold 440, gross profit 160, operating profit 10. Opening equity of 2,000 plus profit of 10 balances.
+- [x] **Refund branch:** cash 910, 16 units worth 1,760, customer due 0. A duplicate submission returns the same receipt. Returning four more packets is refused with totals unchanged.
+- [x] **Correction branch:** cash 1,020, operating profit 20, with the original, the reversal and the replacement all visible. Replaying the confirmation changes nothing.
+- [x] **Milk return fixture.** Start with PKR 1,000 cash and no stock. Buy 10 bottles of milk at 100 from Noor on credit. Sell 2 at 150 to Aslam on credit. Receive 100 from Aslam. Pay Noor 400. Credit Aslam for one returned bottle. Record a 20 expense, paid in cash. Expect 9 bottles worth 900, cash 680, receivable 50, payable 600, net sales 150, cost of goods sold 100, gross profit 50, operating profit 30.
+- [x] **Invariant test:** randomised sequences of valid and invalid operations must always leave a zero trial balance, no negative stock or tender, journal inventory equal to stock value, and party totals equal to open documents. Every refused operation leaves no effect.
 
 ### Out of scope
 
@@ -581,7 +597,7 @@ services/api/qwiklog/
   platform/      db sessions, accounts, shops, catalogue, provisioning
   vocabulary/    shared normaliser and resolver, aliases, snapshots
   capture/       the entry graph (graph, read, numbers, review, guard; ADR 004), transcription
-  ledger/        drafts, posting/ (one handler per event kind), settlements, reports
+  ledger/        drafts, entries, posting/ (one handler per event kind), settlements, statements, reports
   reporting/     metric registry, SQL builder and validator, answer renderer
   ask/           product question workflow and continuations
   ai/            gateway, audio gateway, prompt and schema registry, audit
@@ -627,6 +643,8 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | 2 Dec 2026 | Owner: entries of more than 4 items being refused is a problem to solve, not accept (task 3.2). The phased plan is rebuilt from what Phase 0 and the entry graph achieved |
 | 2 Dec 2026 | Owner: documents made out of date by newer work are marked stale in their first lines with the date they were written (section 3) |
 | 2 Dec 2026 | Owner approved: PRs 17 and 18 merged into `main`; the cost package's order (task 3.1) including steps on `gpt-oss` models; code may choose which number-word list to send by script; shops may remember number phrases the owner confirmed (2.3) |
+| 2 Dec 2026 | Owner approved Phase 1's decisions D1 to D5 as recommended: Ask's sales figures are net of returns; nine fixed expense categories; reversal refused while a later entry depends on the entry; `shops.opening_cash_paisa` dropped in migration 009; a migrated opening entry recorded under the all-zero actor. D6 to D10 stand as recommended (exchanges deferred; a supplier's credit for a line is at most its remaining cost; opening stock for a product that moved is refused; a surplus value is typed by the owner; a database guard against negative stock) ([ADR 002](docs/decisions/002-ledger.md)) |
+| 2 Dec 2026 | Owner: Phase 1 is built on local branches and pushed to one branch, `phase-1/ledger`; no pull request until the owner says so |
 | 2 Dec 2026 | Owner: cut the graph's cost without losing accuracy, or improve it. The lead's study recommends spreading the steps across the free models and tightening prompts before dropping any check ([cost options](docs/research/entry-cost-options.md); task 3.1) |
 
 ## 18. Open items
@@ -638,6 +656,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 - **Backup models:** reply limits are set per model (F3). On 2 December 2026 `gpt-oss-120b` and `gpt-oss-20b` answered the review on all 15 smoke inputs, and a live `gpt-oss-20b` entry worked (one HTTP 400, passed on retry, cause not captured). Their accuracy as the read is unmeasured. Qwen is a preview model; if it is withdrawn, the read moves to the best measured backup.
 - **Party merging** (2.2): support it, or retire one record and redirect.
 - **Put off from Phase 1** (owner, 2 December 2026; [plan](docs/implementation/phases/phase-1-ledger.md)): (1) **Exchanges**, a return and a new sale posted together, which `refinement/bookkeeping.md` mentions; until then the owner posts a return and then a sale. Decide in Phase 3B or after Phase 1. (2) **Owner-made expense categories**: Phase 1 has a fixed list of nine (rent, utilities, wages, transport, cleaning, packaging, repairs, fees, other); add owner categories in 2.2. (3) **Ask's gross and returned figures separately** (Phase 4 task 1): from Phase 1 on, Ask's net sales and quantity sold are net of returns. (4) **Backdating**: late discoveries are posted today with a reference date. (5) **Language capture of the new kinds** (opening, expense, returns, counts, corrections): Phase 3B. (6) The running-balance database checks may get slow on long histories: revisit with the release work (Phase 6).
+- **From Phase 1's review** (2 December 2026; [findings](docs/implementation/phases/phase-1-p8-findings.md)): (1) **A supplier return with a credit of zero** is accepted: no money moves and the whole carrying value becomes a loss. The specification says the credit amount is required. Decide: refuse it, or warn. (2) **Reversal dates:** a reversal counts on the day it is posted, so yesterday's profit still shows a sale reversed today. The correction card says so; decide whether reports should also offer a "by reference date" view. (3) **The API does not tell the page the shop role**, so "Return items" and "Correct this entry" show to a viewer and the API's refusal is shown. Add a role to the session response in Phase 2. (4) **A stock count's receipt** gives the absolute difference only; add direction, counted and expected quantities to `receipt_detail`. (5) **A correction made with "reverse and replace" can be confirmed without its replacement**, leaving a replacement draft that can never post; discarding drafts is out of scope until the draft work in 2.5. (6) **Posting sequence numbers have gaps**, because each replacement preview rolls back a real reversal. Nothing depends on them being consecutive. (7) The database checks bound a return's quantity, net and cost but do not recompute its proportional share; Python does, and 40 randomised trials recovered every line exactly. (8) **Before applying migration 009 to a database with real entries, `pg_dump` it.** (9) A key ending in `:replacement` is refused; keys are limited to 128 characters.
 - **A free demo host** (6): decide only if one fits the terms.
 
 ## 19. Phase log
@@ -646,7 +665,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | --- | --- | --- | --- | --- |
 | 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/Phase%200%20Docs/phase-0.md) | All tasks and exit checks done. [Completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). [Handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md). Review the [decisions taken](docs/Phase%200%20Docs/phase-0-decisions.md). Open: Track E review and splits. After close, 1 Dec 2026: fix pass F1 to F3 ([plan](docs/implementation/phases/entry-graph-and-fix-pass.md)): digit check, reply limits per model, section 1 rewritten. All merged. F3's live check ran on 2 Dec 2026 (it found and fixed a bug that sent the wrong API key) |
 | R0 | | | | |
-| 1 | | | | |
+| 1 | 2 Dec 2026 | 2 Dec 2026 (built; merge pending) | [phase-1-log.md](docs/implementation/phases/phase-1-log.md) | Built on `phase-1/ledger`: [ADR 002](docs/decisions/002-ledger.md), migration 009, every ledger kind, corrections, reports and the web pages. Plan: [phase-1-ledger.md](docs/implementation/phases/phase-1-ledger.md). Verified by a fresh agent that built none of it ([findings](docs/implementation/phases/phase-1-p8-findings.md)). Not merged into `main`; take a `pg_dump` first |
 | 2 | | | | |
 | 3 | 1 Dec 2026 | | [entry graph plan](docs/implementation/phases/entry-graph-and-fix-pass.md) | Core built early, before Phase 1, at the owner's request: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md), the entry graph with migrations 007 and 008, and [ADR 004 part 1](docs/decisions/004-entry-graph.md). Smoke-tested live on 2 Dec 2026 (15 sentences: no unwarned wrong value, about 2,500 tokens an entry). PR 17 (graph) and PR 18 (card) merged on 2 Dec 2026. [Cost study](docs/research/entry-cost-options.md) approved and plan rebuilt into 3A and 3B. Next: 3A |
 | 4 | | | | |

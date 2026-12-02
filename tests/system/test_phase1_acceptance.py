@@ -365,3 +365,36 @@ async def test_the_milk_fixture_noors_partial_purchase_and_aslams_200_balance(cl
     answer = (await client.post("/api/ask", json={"question": "aaj Aslam ka kitna udhaar baqi hai?"})).json()
     assert (answer["status"], answer["value"]) == ("answered", 20000)
     assert set(answer["evidence"]) == {sale, receipt}
+
+
+async def test_the_milk_return_fixture_of_the_build_plan(client, monkeypatch):
+    """Build plan section 8: start with PKR 1,000 cash and no stock. Buy 10 bottles of milk at 100 from Noor on
+    credit, sell 2 at 150 to Aslam on credit, receive 100 from Aslam, pay Noor 400, credit Aslam for one returned
+    bottle, record a 20 expense paid in cash. Expect 9 bottles worth 900, cash 680, receivable 50, payable 600,
+    net sales 150, cost of goods sold 100, gross profit 50, operating profit 30."""
+    catalog = (await client.get("/api/catalog")).json()
+    parties = {p["name"]: p["id"] for p in catalog["parties"]}
+    milk = next(p["id"] for p in catalog["products"] if "milk" in p["aliases"])
+    purchase = await merchandise(client, monkeypatch, "purchase", [
+        {"product_id": milk, "quantity": "10", "unit_price_paisa": 10000}], 0, parties["Noor"])
+    sale = await merchandise(client, monkeypatch, "sale", [
+        {"product_id": milk, "quantity": "2", "unit_price_paisa": 15000}], 0, parties["Aslam"])
+    await settle(client, parties["Aslam"], 10000, sale)
+    await settle(client, parties["Noor"], 40000, purchase)
+    back = await entry(client, {"kind": "sales_return", "original_event_id": sale,
+                                "lines": [{"original_line_no": 1, "quantity": "1", "condition": "resalable"}]})
+    assert back["total_paisa"] == 15000 and (back["effects"]["credit_paisa"], back["effects"]["refund_paisa"]) == (
+        15000, 0)                                           # the 150 credits Aslam's open 200; nothing is refunded
+    await approve(client, back)
+    await approve(client, await entry(client, {
+        "kind": "expense", "category": "other", "note": "Milk fixture expense", "amount_paisa": 2000,
+        "payments": [{"tender": "cash", "amount_paisa": 2000}]}))
+
+    totals = (await client.get("/api/summary")).json()
+    assert (totals["cash_paisa"], totals["inventory_paisa"], totals["receivable_paisa"], totals["payable_paisa"]) == (
+        68000, 90000, 5000, 60000)
+    assert totals["stock"][0]["quantity"] == "9"
+    profit = {name: line["paisa"] for name, line in (await client.get("/api/reports/profit")).json()["lines"].items()}
+    assert (profit["net_sales"], profit["cogs"], profit["gross_profit"], profit["operating_profit"]) == (
+        15000, 10000, 5000, 3000)
+    assert (await client.get("/api/reports/trial-balance")).json()["total_paisa"] == 0

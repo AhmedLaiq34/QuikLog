@@ -2,7 +2,7 @@
 
 Qwiklog is a kiryana shop ledger with a Next.js dashboard, a FastAPI service and PostgreSQL. An owner can turn an English, Roman Urdu or Urdu entry into a draft, correct its fields, confirm a purchase or sale, and ask a question about the posted records. Each balance answer links to the receipts used to compute it.
 
-The ledger covers cash and credit purchases and sales, multi-line review, invoice discounts and moving-average inventory valuation. Party statements show customer receipts, supplier payments and the remaining amount on each credit document.
+The ledger covers cash, bank, wallet and credit purchases and sales (a payment can be split across tenders), multi-line review, invoice discounts and moving-average inventory valuation. Customer receipts and supplier payments settle credit documents. The owner can also open the books with stock, tender balances and old debts, record expenses, return goods to or from a supplier, count stock, and correct any entry by reversing it, with a replacement if wanted. Reports show profit, each tender's book, stock value, a trial balance and every entry, and each figure opens the entries behind it. Party statements show every receipt, payment, return and the remaining amount on each credit document.
 
 **A language model is required.** Groq reads the words of an entry or a question. There is no offline mode and nothing substitutes for it: without a usable key, entry and questions fail with a clear error. The books, statements, payments and the draft editor work without one. Python validates what the model read, PostgreSQL computes every amount, and a person approves every posting.
 
@@ -23,7 +23,7 @@ In a second terminal, run `make -C ops web`. Open [the shop dashboard](http://12
 
 `init-db` seeds a fictional demo shop, opened with that token. It starts with PKR 1,000 cash, zero stock, one milk product, customer Aslam and supplier Noor. Re-running setup, migrations or the seed preserves posted entries. The native database stores its files under `.local/pgdata`. Use `make -C ops stop-local-db` and `make -C ops local-db` to stop and restart it. Compose stores data in its named volume and can be stopped with `make -C ops stop-compose-db`.
 
-To create a real shop with no demo records, run `make -C ops create-shop SHOP_NAME="Ali General Store"`. It has no products, parties or opening cash, and its owner token is printed once. Only the token's digest is stored, so a lost token cannot be shown again. This lasts until self-service accounts arrive.
+To create a real shop with no demo records, run `make -C ops create-shop SHOP_NAME="Ali General Store"`. It has no products, parties or opening balances (the owner enters those on the **Other entries** page), and its owner token is printed once. Only the token's digest is stored, so a lost token cannot be shown again. This lasts until self-service accounts arrive.
 
 ## Reconcile a purchase and a credit sale
 
@@ -46,7 +46,16 @@ For a supplier with an open credit purchase, choose their statement and enter th
 
 To reproduce the two-party example on a fresh shop, enter `Bought 10 bottles of milk from Noor at PKR 100 each on credit`, confirm the same credit sale to Aslam, receive PKR 100 from Aslam and pay Noor PKR 400. The ledger ends with PKR 700 cash, PKR 200 receivable and PKR 600 payable. The eight bottles still carry PKR 800 of inventory value.
 
-For an existing checkout, run `make -C ops init-db` and restart the API after updating the code. Migration 004 makes earlier credit sales and purchases available for settlement. Cash payments are entered through the structured statement form.
+For an existing checkout, run `make -C ops init-db` and restart the API after updating the code. Migration 004 makes earlier credit sales and purchases available for settlement. Receipts and payments are entered through the structured statement form, and the owner chooses whether they went through cash, bank or a wallet.
+
+**Before applying migration 009 to a database that holds real entries, take a copy with `pg_dump`.** It turns each shop's `opening_cash_paisa` into an opening entry and then drops that column, so going back means restoring the copy. Balances, statements and the trial balance are unchanged by it. See the [database guide](db/README.md#upgrade-for-the-completed-ledger).
+
+## Open the books, record expenses, count stock, return goods, correct an entry
+
+- **Other entries** has three forms. *Opening balances* takes counted stock with its total cost, the balance of each tender, or one customer's or supplier's old debt. A shop can open only once for each product and tender; later differences are a stock count or a correction. *Expense* takes one of nine categories (rent, utilities, wages, transport, cleaning, packaging, repairs, fees, other; "other" needs a note) and how it was paid. *Stock count* takes the counted quantity for each product and a reason; a shortage is written off at the moving-average cost, and for a surplus the owner types its value (the card offers the average and never fills it in).
+- On any receipt, **Return items** takes goods back from a customer (resalable or damaged) or sends them back to a supplier. The card shows the part that reduces what is still owed and the part that is refunded or received through a tender. Several partial returns recover the invoice exactly.
+- On any receipt, **Correct this entry** posts a reversal with a reason, and can open a replacement in the usual card. One approval posts both. An entry cannot be reversed while a later entry still depends on it (it moved the same product, or settled or returned against the same document); the card lists those entries so they can be corrected first, newest first. A reversal counts in reports on the day it is posted, not on the day of the entry it reverses.
+- **Reports** shows profit, the tender books, stock value, the trial balance and all entries. Profit depends on the costs and expenses that were entered.
 
 ## Model setup
 
@@ -175,4 +184,4 @@ The pilot scores 12 development families in four language forms across three ret
 | [docs/assessment](docs/assessment) | Milestone readiness guide and narrated project overview |
 | [docs/implementation](docs/implementation/PLAN.md) | Implementation plan, team ownership, acceptance criteria and later release work |
 
-The [refined proposal](docs/proposals/Qwiklog_Refined_Proposal.md) defines the full product. Later milestones include returns, expenses, correction entries, natural-language settlement capture, Telegram linking and the held-out research study. The [master log](docs/implementation/LOG.md) links the team logs and records what has been verified.
+The [refined proposal](docs/proposals/Qwiklog_Refined_Proposal.md) defines the full product. Later milestones include natural-language capture of the new entry kinds, owner-made expense categories, Telegram linking and the held-out research study. The [master log](docs/implementation/LOG.md) links the team logs and records what has been verified.
