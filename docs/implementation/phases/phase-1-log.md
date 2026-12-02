@@ -106,3 +106,7 @@ Points from review of W3:
 ## 2 December 2026: code review of the whole diff
 
 `/code-review medium origin/main` found no correctness bug it could name a failing input for, and four minor points. Two are fallbacks already registered (the payments and tender defaults, and `insert_draft`'s pre-009 branch: see ADR 002 and the build plan register). Two are recorded as open items (build plan section 18, item 10): a duplicate opening debt for one party is not refused (the specification allows several opening documents per party), and a receipt's `payments` list shows tender amounts as positive whatever the direction. No code changed.
+
+## 2 December 2026: pull request
+
+Owner's go-ahead to push, open the pull request and merge. Branch pushed and PR 21 opened. Before it: a data export of every `public` table of the local `qwiklog` database (CSV, outside git, in `.local/backups/`), because `pg_dump` is not installed on this machine and the embedded PostgreSQL ships without it; the database held no ledger events, only `shops.opening_cash_paisa` of 100000. Migration 009 was not applied to the shared database.
