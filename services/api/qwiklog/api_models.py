@@ -55,9 +55,15 @@ class EditInput(Body):
     payload: dict[str, Any]
 
 
+class ReplacementRef(Body):
+    draft_id: Annotated[UUID, Field(strict=False)]
+    version: int = Field(ge=1)
+
+
 class ConfirmInput(Body):
     version: int = Field(ge=1)
     key: str = Field(min_length=1, max_length=128)
+    replacement: ReplacementRef | None = None  # a reversal is confirmed with the draft that replaces its entry
 
 
 RecordID = Annotated[UUID, Field(strict=False)]
@@ -267,3 +273,13 @@ class PartyStatement(BaseModel):
     balance_paisa: int
     entries: list[StatementEntry]
     next: int | None  # pass as `before` for the entries before these
+
+
+class CorrectionInput(Body):
+    reason: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    replace: bool
+
+
+class CorrectionPreview(BaseModel):
+    reversal: EntryPreview
+    replacement: dict[str, Any] | None  # the replacement draft as its own kind of card shows it

@@ -14,7 +14,7 @@ from . import capture, continuation, ledger, readiness
 from .ai import audit, gateway
 from .ask import questions
 from .api_models import (
-    ConfirmInput, DraftInput, EditInput, EntryEdit, EntryInput, EntryPreview, PartyInput, PartyStatement,
+    ConfirmInput, CorrectionInput, CorrectionPreview, DraftInput, EditInput, EntryEdit, EntryInput, EntryPreview, PartyInput, PartyStatement,
     ProductInput, QuestionInput, SettlementEdit, SettlementInput, SettlementPreview, Tender,
 )
 from .errors import Problem
@@ -212,9 +212,17 @@ def edit_draft(draft_id: UUID, body: EditInput, token: Token):
 def confirm(draft_id: UUID, body: ConfirmInput, token: Token):
     with session(token, capability="ledger.post") as (conn, shop, actor):
         with operation("approval", shop, actor):
-            receipt = ledger.confirm(conn, shop, actor, str(draft_id), body.version, body.key)
+            replacement = body.replacement and {"draft_id": str(body.replacement.draft_id),
+                                                "version": body.replacement.version}
+            receipt = ledger.confirm(conn, shop, actor, str(draft_id), body.version, body.key, replacement)
             gateway.audit("approval.validated", event_id=receipt["event_id"], draft_id=str(draft_id), revision=body.version)
             return receipt
+
+
+@app.post("/api/events/{event_id}/correction", status_code=201, response_model=CorrectionPreview)
+def correct_event(event_id: UUID, body: CorrectionInput, token: Token):
+    with session(token, capability="entry.draft") as (conn, shop, actor):
+        return ledger.create_correction(conn, shop, actor, str(event_id), body.reason, body.replace)
 
 
 @app.get("/api/events/{event_id}")
