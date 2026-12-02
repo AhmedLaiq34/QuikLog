@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowRight,
@@ -8,12 +8,15 @@ import {
   X,
 } from "lucide-react";
 import {
+  accountLabel,
   api,
+  categoryLabel,
   eventLabel,
   money,
-  type Allocation,
+  tenderLabel,
   type EventKind,
-  type PaymentKind,
+  type ExpenseCategory,
+  type ReceiptRecord,
 } from "../lib/api";
 import { errorMessage } from "../lib/errorMessage";
 
@@ -23,185 +26,329 @@ export function postedAmount(kind: EventKind, amount: number) {
   return money(amount);
 }
 
-interface ReceiptFields {
-  event_id: string;
-  business_date: string;
-  total_paisa: number;
-  due_paisa: number;
-  paid_paisa: number;
-  discount_paisa: number;
-  text: string;
-  original_transcript: string | null;
-  party_name: string | null;
+// What the page does when someone asks to return items from, or correct, a posted entry.
+export type Task = { type: "return" | "correction"; eventId: string };
+export const ReceiptActions = createContext<((task: Task) => void) | null>(null);
+
+// The verb for each tender row of a receipt. A reversal and a count are shown by their journal alone,
+// because the receipt's payments carry no direction.
+const paymentVerbs: Partial<Record<EventKind, string>> = {
+  sale: "received",
+  customer_receipt: "received",
+  purchase: "paid",
+  supplier_payment: "paid",
+  expense: "paid",
+  sales_return: "refunded",
+  purchase_return: "received",
+  opening: "opening balance",
+};
+
+const customerKinds: EventKind[] = ["sale", "customer_receipt", "sales_return"];
+const supplierKinds: EventKind[] = ["purchase", "supplier_payment", "purchase_return"];
+function partyLabel(kind: EventKind) {
+  return customerKinds.includes(kind) ? "Customer" : supplierKinds.includes(kind) ? "Supplier" : "Account";
 }
 
-interface PaymentReceipt extends ReceiptFields {
-  kind: PaymentKind;
-  allocations: Allocation[];
-}
+const signed = (paisa: number) => (paisa < 0 ? "−" : "+") + money(Math.abs(paisa));
 
-interface MerchandiseReceipt extends ReceiptFields {
-  kind: "sale" | "purchase";
-  lines: {
-    name: string;
-    quantity: string;
-    unit: string;
-    unit_price_paisa: number;
-    discount_paisa: number;
-    net_paisa: number;
-  }[];
-}
-
-type PostedReceipt = MerchandiseReceipt | PaymentReceipt;
-
-function isPayment(receipt: PostedReceipt): receipt is PaymentReceipt {
-  return receipt.kind === "customer_receipt" || receipt.kind === "supplier_payment";
-}
-
-function PaymentDetails({
-  receipt,
-  openInvoice,
+function EventLink({
+  token,
+  id,
+  open,
 }: {
-  receipt: PaymentReceipt;
-  openInvoice: (id: string) => void;
+  token: string;
+  id: string;
+  open?: (id: string) => void;
 }) {
+  return open ? (
+    <button
+      type="button"
+      className="text-btn receipt-trigger"
+      aria-label={`View receipt ${id}`}
+      onClick={() => open(id)}
+    >
+      <code className="mono">{id}</code>
+      <ArrowRight size={14} aria-hidden="true" />
+    </button>
+  ) : (
+    <ReceiptButton token={token} eventId={id} />
+  );
+}
+
+function Allocations({
+  receipt,
+  open,
+  token,
+}: {
+  receipt: ReceiptRecord;
+  open?: (id: string) => void;
+  token: string;
+}) {
+  const settlement = receipt.kind === "customer_receipt" || receipt.kind === "supplier_payment";
   return (
-    <>
-      <dl className="receipt-totals">
-        <div>
-          <dt>{receipt.kind === "customer_receipt" ? "Cash received" : "Cash paid"}</dt>
-          <dd>{money(receipt.paid_paisa)}</dd>
-        </div>
-      </dl>
-      <section>
-        <h3>Payment allocations</h3>
-        <div className="table-wrap">
-          <table aria-label="Payment allocations">
-            <thead>
-              <tr>
-                <th scope="col">Invoice date</th>
-                <th scope="col">Original invoice ID</th>
-                <th scope="col">Amount applied</th>
-              </tr>
-            </thead>
-            <tbody>
-              {receipt.allocations.map((allocation) => (
-                <tr key={allocation.invoice_id}>
-                  <td>
-                    <time dateTime={allocation.business_date}>
-                      {allocation.business_date}
-                    </time>
-                  </td>
-                  <td>
+    <section>
+      <h3>{settlement ? "Payment allocations" : "Applied to"}</h3>
+      <div className="table-wrap">
+        <table aria-label={settlement ? "Payment allocations" : "Applied to"}>
+          <thead>
+            <tr>
+              <th scope="col">Invoice date</th>
+              <th scope="col">Original invoice ID</th>
+              <th scope="col">Amount applied</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(receipt.allocations ?? []).map((allocation) => (
+              <tr key={allocation.invoice_id}>
+                <td>
+                  <time dateTime={allocation.business_date}>{allocation.business_date}</time>
+                </td>
+                <td>
+                  {open ? (
                     <button
                       type="button"
                       className="text-btn receipt-trigger"
                       aria-label={`View original invoice ${allocation.invoice_id}`}
-                      onClick={() => openInvoice(allocation.invoice_id)}
+                      onClick={() => open(allocation.invoice_id)}
                     >
                       <code className="mono">{allocation.invoice_id}</code>
                       <ArrowRight size={14} aria-hidden="true" />
                     </button>
-                  </td>
-                  <td>{money(allocation.amount_paisa)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </>
-  );
-}
-
-function MerchandiseDetails({ receipt }: { receipt: MerchandiseReceipt }) {
-  return (
-    <>
-      <div>
-        <h3>
-          {receipt.original_transcript
-            ? "Original transcript"
-            : "Original entry"}
-        </h3>
-        <p className="receipt-transcript" dir="auto">
-          {receipt.original_transcript || receipt.text}
-        </p>
-      </div>
-      {receipt.original_transcript &&
-        receipt.original_transcript !== receipt.text && (
-          <div>
-            <h3>Reviewed entry text</h3>
-            <p className="receipt-transcript" dir="auto">
-              {receipt.text}
-            </p>
-          </div>
-        )}
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Product</th>
-              <th scope="col">Quantity</th>
-              <th scope="col">Unit price</th>
-              <th scope="col">Discount</th>
-              <th scope="col">Net amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {receipt.lines.map((line, index) => (
-              <tr key={index}>
-                <th scope="row">{line.name}</th>
-                <td>
-                  {line.quantity} {line.unit}
+                  ) : (
+                    <ReceiptButton token={token} eventId={allocation.invoice_id} />
+                  )}
                 </td>
-                <td>{money(line.unit_price_paisa)}</td>
-                <td>{money(line.discount_paisa)}</td>
-                <td>{money(line.net_paisa)}</td>
+                <td>{allocation.amount_paisa < 0 ? signed(allocation.amount_paisa) : money(allocation.amount_paisa)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <dl className="receipt-totals">
+    </section>
+  );
+}
+
+function Details({
+  receipt,
+  token,
+  open,
+  onStart,
+}: {
+  receipt: ReceiptRecord;
+  token: string;
+  open?: (id: string) => void;
+  onStart: ((task: Task) => void) | null;
+}) {
+  const merchandise = receipt.kind === "sale" || receipt.kind === "purchase";
+  const links: [string, string | null][] = [
+    [receipt.kind === "reversal" ? "Reverses entry" : "Returned against", receipt.original_event_id],
+    ["Replaces entry", receipt.replaces_event_id],
+    ["Reversed by", receipt.reversed_by],
+    ["Replaced by", receipt.replaced_by],
+  ];
+  const verb = paymentVerbs[receipt.kind];
+  return (
+    <>
+      {merchandise && (
+        <>
+          <div>
+            <h3>{receipt.original_transcript ? "Original transcript" : "Original entry"}</h3>
+            <p className="receipt-transcript" dir="auto">
+              {receipt.original_transcript || receipt.text}
+            </p>
+          </div>
+          {receipt.original_transcript && receipt.original_transcript !== receipt.text && (
+            <div>
+              <h3>Reviewed entry text</h3>
+              <p className="receipt-transcript" dir="auto">
+                {receipt.text}
+              </p>
+            </div>
+          )}
+        </>
+      )}
+      {receipt.reason && (
         <div>
-          <dt>Discount</dt>
-          <dd>{money(receipt.discount_paisa)}</dd>
+          <h3>Reason</h3>
+          <p className="receipt-transcript" dir="auto">
+            {receipt.reason}
+          </p>
         </div>
+      )}
+      {receipt.lines.length > 0 && (
+        <div className="table-wrap">
+          <table aria-label="Entry lines">
+            <thead>
+              <tr>
+                <th scope="col">Product</th>
+                <th scope="col">{receipt.kind === "stock_count" ? "Quantity difference" : "Quantity"}</th>
+                {receipt.kind !== "stock_count" && (
+                  <>
+                    <th scope="col">Unit price</th>
+                    <th scope="col">Discount</th>
+                    <th scope="col">Net amount</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {receipt.lines.map((line, index) => (
+                <tr key={index}>
+                  <th scope="row">{line.name}</th>
+                  <td>
+                    {line.quantity} {line.unit}
+                  </td>
+                  {receipt.kind !== "stock_count" && (
+                    <>
+                      <td>{money(line.unit_price_paisa)}</td>
+                      <td>{money(line.discount_paisa)}</td>
+                      <td>{money(line.net_paisa)}</td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <dl className="receipt-totals">
+        {merchandise && (
+          <div>
+            <dt>Discount</dt>
+            <dd>{money(receipt.discount_paisa)}</dd>
+          </div>
+        )}
         <div>
           <dt>Entry total</dt>
           <dd>{money(receipt.total_paisa)}</dd>
         </div>
-        <div>
-          <dt>{receipt.kind === "sale" ? "Cash received" : "Cash paid"}</dt>
-          <dd>{money(receipt.paid_paisa)}</dd>
-        </div>
-        <div>
-          <dt>Amount due</dt>
-          <dd>{money(receipt.due_paisa)}</dd>
-        </div>
+        {verb &&
+          receipt.payments.map((payment) => (
+            <div key={payment.tender}>
+              <dt>
+                {tenderLabel(payment.tender)} {verb}
+              </dt>
+              <dd>{money(payment.amount_paisa)}</dd>
+            </div>
+          ))}
+        {merchandise && (
+          <div>
+            <dt>Amount due</dt>
+            <dd>{money(receipt.due_paisa)}</dd>
+          </div>
+        )}
+        {receipt.category && (
+          <div>
+            <dt>Category</dt>
+            <dd>{categoryLabel(receipt.category)}</dd>
+          </div>
+        )}
+        {receipt.reference_date && (
+          <div>
+            <dt>Reference date</dt>
+            <dd>
+              <time dateTime={receipt.reference_date}>{receipt.reference_date}</time>
+            </dd>
+          </div>
+        )}
       </dl>
+      {receipt.allocations && receipt.allocations.length > 0 && (
+        <Allocations receipt={receipt} open={open} token={token} />
+      )}
+      {links.some(([, id]) => id) && (
+        <section>
+          <h3>Linked entries</h3>
+          <dl className="receipt-totals">
+            {links.map(
+              ([label, id]) =>
+                id && (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>
+                      <EventLink token={token} id={id} open={open} />
+                    </dd>
+                  </div>
+                ),
+            )}
+          </dl>
+        </section>
+      )}
+      <details>
+        <summary>Journal</summary>
+        <div className="table-wrap">
+          <table aria-label="Journal">
+            <thead>
+              <tr>
+                <th scope="col">Account</th>
+                <th scope="col">Change (debit positive)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {receipt.journal.map((row, index) => (
+                <tr key={index}>
+                  <th scope="row">
+                    {accountLabel(row.account)}
+                    {row.category && ` · ${categoryLabel(row.category as ExpenseCategory)}`}
+                  </th>
+                  <td>{signed(row.delta_paisa)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      {onStart && (
+        <div className="toolbar">
+          {merchandise &&
+            !receipt.reversed_by &&
+            receipt.returnable.some((line) => line.remaining !== "0") && (
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => onStart({ type: "return", eventId: receipt.event_id })}
+              >
+                Return items
+              </button>
+            )}
+          {receipt.kind !== "reversal" && !receipt.reversed_by && (
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => onStart({ type: "correction", eventId: receipt.event_id })}
+            >
+              Correct this entry
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }
 
-function ReceiptContent({
+// A posted entry of any kind, read from the API. Linked entries open through `open` (inside the dialog) or
+// in a dialog of their own. The actions are offered to everyone: only the service knows what the role may do,
+// and it refuses with 403 when the person starts one.
+export function ReceiptView({
   eventId,
   token,
-  openInvoice,
+  open,
+  actions = false,
+  onStart,
 }: {
   eventId: string;
   token: string;
-  openInvoice: (id: string) => void;
+  open?: (id: string) => void;
+  actions?: boolean;
+  onStart?: () => void;
 }) {
-  const [receipt, setReceipt] = useState<PostedReceipt | null>(null);
+  const [receipt, setReceipt] = useState<ReceiptRecord | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const isCustomer =
-    receipt?.kind === "sale" || receipt?.kind === "customer_receipt";
+  const start = useContext(ReceiptActions);
 
   useEffect(() => {
     const controller = new AbortController();
-    api<PostedReceipt>(token, `/api/events/${encodeURIComponent(eventId)}`, {
+    api<ReceiptRecord>(token, `/api/events/${encodeURIComponent(eventId)}`, {
       signal: controller.signal,
     })
       .then((data) => {
@@ -239,24 +386,27 @@ function ReceiptContent({
       ) : receipt ? (
         <div className="stack">
           <div className="toolbar">
-            <span className="badge">
-              {eventLabel(receipt.kind)}
-            </span>
-            <time dateTime={receipt.business_date}>
-              {receipt.business_date}
-            </time>
+            <span className="badge">{eventLabel(receipt.kind)}</span>
+            <time dateTime={receipt.business_date}>{receipt.business_date}</time>
           </div>
           {receipt.party_name && (
             <p>
-              {isCustomer ? "Customer" : "Supplier"} ·{" "}
-              {receipt.party_name}
+              {partyLabel(receipt.kind)} · {receipt.party_name}
             </p>
           )}
-          {isPayment(receipt) ? (
-            <PaymentDetails receipt={receipt} openInvoice={openInvoice} />
-          ) : (
-            <MerchandiseDetails receipt={receipt} />
-          )}
+          <Details
+            receipt={receipt}
+            token={token}
+            open={open}
+            onStart={
+              actions && start
+                ? (task) => {
+                    start(task);
+                    onStart?.();
+                  }
+                : null
+            }
+          />
         </div>
       ) : (
         <p role="status">Loading receipt…</p>
@@ -309,14 +459,16 @@ function ReceiptDialog({
           type="button"
           onClick={() => openReceipt(eventId)}
         >
-          Back to payment receipt
+          Back to the first receipt
         </button>
       )}
-      <ReceiptContent
+      <ReceiptView
         key={activeId}
         token={token}
         eventId={activeId}
-        openInvoice={openReceipt}
+        open={openReceipt}
+        actions
+        onStart={onClose}
       />
     </dialog>,
     document.body,

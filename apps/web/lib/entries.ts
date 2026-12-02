@@ -3,6 +3,7 @@
 import {
   fromPkr,
   tenders,
+  toPkr,
   type EntryInput,
   type ExpenseCategory,
   type Payment,
@@ -33,6 +34,13 @@ export type EntryFields =
   | { kind: "opening"; form: OpeningFields }
   | { kind: "expense"; form: ExpenseFields }
   | { kind: "stock_count"; form: CountFields };
+
+// A return is typed per line of the original: what comes back resalable and, for a sale, what is damaged.
+// A supplier's credit is typed per line.
+export interface ReturnFields {
+  lines: { lineNo: number; quantity: string; damaged: string; credit: string }[];
+  payments: TenderFields;
+}
 
 export const emptyOpening: OpeningFields = {
   mode: "stock",
@@ -132,4 +140,116 @@ export function entryInput(entry: EntryFields): EntryInput {
     : entry.kind === "expense"
       ? expenseInput(entry.form)
       : countInput(entry.form);
+}
+
+export function emptyReturn(lineNos: number[]): ReturnFields {
+  return {
+    lines: lineNos.map((lineNo) => ({ lineNo, quantity: "", damaged: "", credit: "" })),
+    payments: noTenders,
+  };
+}
+
+export function returnInput(
+  kind: "sales_return" | "purchase_return",
+  originalEventId: string,
+  form: ReturnFields,
+): EntryInput {
+  const paid = payments(form.payments, kind === "sales_return" ? "refund" : "amount received");
+  const given = form.lines.filter((line) => !blank(line.quantity, line.damaged, line.credit));
+  if (kind === "sales_return")
+    return {
+      kind,
+      original_event_id: originalEventId,
+      lines: given.flatMap((line) => [
+        ...(line.quantity.trim() !== ""
+          ? [{ original_line_no: line.lineNo, quantity: line.quantity.trim(), condition: "resalable" as const }]
+          : []),
+        ...(line.damaged.trim() !== ""
+          ? [{ original_line_no: line.lineNo, quantity: line.damaged.trim(), condition: "damaged" as const }]
+          : []),
+      ]),
+      ...(paid.length && { payments: paid }),
+    };
+  return {
+    kind,
+    original_event_id: originalEventId,
+    lines: given.map((line) => {
+      if (line.quantity.trim() === "")
+        throw new Error(`Enter the quantity returned from line ${line.lineNo}.`);
+      return {
+        original_line_no: line.lineNo,
+        quantity: line.quantity.trim(),
+        credit_paisa: paisa(line.credit, `the supplier's credit for line ${line.lineNo}`),
+      };
+    }),
+    ...(paid.length && { payments: paid }),
+  };
+}
+
+// The form fields of a draft's stored input, to open a replacement in its usual card.
+// Anything the forms do not show (a reason or reference date on an opening, say) is not carried over.
+function tenderFields(list: Payment[] | undefined): TenderFields {
+  const fields = { ...noTenders };
+  for (const payment of list ?? []) fields[payment.tender] = toPkr(payment.amount_paisa);
+  return fields;
+}
+
+export function entryFields(input: EntryInput): EntryFields | null {
+  if (input.kind === "opening")
+    return {
+      kind: "opening",
+      form: {
+        mode: input.party_id ? "debt" : "stock",
+        stock: input.stock?.length
+          ? input.stock.map((line) => ({
+              product: line.product_id,
+              quantity: line.quantity,
+              cost: toPkr(line.cost_paisa ?? null),
+            }))
+          : emptyOpening.stock,
+        tenders: tenderFields(input.tenders),
+        party: input.party_id ?? "",
+        amount: toPkr(input.amount_paisa ?? null),
+      },
+    };
+  if (input.kind === "expense")
+    return {
+      kind: "expense",
+      form: {
+        category: input.category,
+        amount: toPkr(input.amount_paisa),
+        payments: tenderFields(input.payments),
+        note: input.note ?? "",
+      },
+    };
+  if (input.kind === "stock_count")
+    return {
+      kind: "stock_count",
+      form: {
+        reason: input.reason,
+        lines: input.lines.map((line) => ({
+          product: line.product_id,
+          counted: line.counted_quantity,
+          value: toPkr(line.value_paisa ?? null),
+        })),
+      },
+    };
+  return null;
+}
+
+// Two lines of one original line with the same condition cannot be shown in one row: the last one is shown.
+export function returnFields(input: EntryInput, lineNos: number[]): ReturnFields | null {
+  if (input.kind !== "sales_return" && input.kind !== "purchase_return") return null;
+  const form = emptyReturn(lineNos);
+  for (const line of input.lines) {
+    const row = form.lines.find((item) => item.lineNo === line.original_line_no);
+    if (!row) continue;
+    if ("condition" in line) row[line.condition === "damaged" ? "damaged" : "quantity"] = line.quantity;
+    else {
+      row.quantity = line.quantity;
+      row.credit = toPkr(line.credit_paisa);
+    }
+  }
+  form.payments = tenderFields(input.payments);
+  return form;
 }

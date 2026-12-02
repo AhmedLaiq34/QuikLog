@@ -12,7 +12,9 @@ import {
   tenderLabel,
   tenders,
   toPkr,
+  type Bundle,
   type Catalog,
+  type EntryInput,
   type EntryKind,
   type EntryPreview,
   type Tender,
@@ -21,6 +23,7 @@ import {
   emptyCount,
   emptyExpense,
   emptyOpening,
+  entryFields,
   entryInput,
   type CountFields,
   type EntryFields,
@@ -40,7 +43,7 @@ const kinds: { id: Kind; name: string }[] = [
 
 // Saved before an approval is sent, as the sale and purchase card does: a reply lost in transit is not a lost entry.
 const checkpoint = "qwiklog.pending-other-entry";
-type Saved = { preview: EntryPreview; entry: EntryFields };
+type Saved = { preview: EntryPreview; entry: EntryFields; bundle?: Bundle };
 
 function readSaved(catalog: Catalog): Saved | null {
   const found = readCheckpoint<Saved>(checkpoint)?.saved;
@@ -64,7 +67,7 @@ function errorText(cause: unknown) {
   return cause instanceof Error ? cause.message : "The request failed. Try again.";
 }
 
-function TenderRows({
+export function TenderRows({
   labels,
   fields,
   onChange,
@@ -353,12 +356,19 @@ export default function OtherEntries({
   token,
   catalog,
   onPosted,
+  replacement,
 }: {
   token: string;
   catalog: Catalog;
   onPosted: () => void;
+  // An entry that replaces a corrected one: approving it posts the reversal too, and it cannot be discarded.
+  replacement?: { preview: EntryPreview; bundle: Bundle; onDone: () => void };
 }) {
-  const [restored] = useState(() => readSaved(catalog));
+  const [restored] = useState<Saved | null>(() => {
+    if (!replacement) return readSaved(catalog);
+    const entry = entryFields(replacement.preview.input as unknown as EntryInput);
+    return entry && { preview: replacement.preview, entry, bundle: replacement.bundle };
+  });
   const [kind, setKind] = useState<Kind>(restored ? (restored.entry.kind as Kind) : "opening");
   const [opening, setOpening] = useState<OpeningFields>(
     restored?.entry.kind === "opening" ? restored.entry.form : emptyOpening,
@@ -372,7 +382,7 @@ export default function OtherEntries({
   const [preview, setPreview] = useState<EntryPreview | null>(restored?.preview ?? null);
   const [previewed, setPreviewed] = useState<EntryFields | null>(restored?.entry ?? null);
   const [status, setStatus] = useState<ReviewStatus>("open");
-  const [recovered, setRecovered] = useState(!!restored);
+  const [recovered, setRecovered] = useState(!!restored && !replacement);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   // The shop's role does not allow drafting. Nothing tells the page this until the service refuses.
@@ -425,6 +435,7 @@ export default function OtherEntries({
   }
 
   function newEntry() {
+    if (replacement) return replacement.onDone();
     clearCheckpoint(checkpoint);
     discard();
     setOpening(emptyOpening);
@@ -481,7 +492,7 @@ export default function OtherEntries({
                 <Eye size={16} aria-hidden />
                 {busy ? "Checking…" : preview ? "Refresh preview" : "Preview entry"}
               </button>
-              {preview && (
+              {preview && !replacement && (
                 <button type="button" className="btn secondary" disabled={locked} onClick={discard}>
                   Discard preview
                 </button>
@@ -495,9 +506,10 @@ export default function OtherEntries({
           key={`${preview.id}:${preview.version}`}
           token={token}
           preview={preview}
-          saved={{ preview, entry: previewed }}
+          saved={{ preview, entry: previewed, bundle: restored?.bundle }}
           checkpoint={checkpoint}
           recovered={recovered}
+          bundle={restored?.bundle}
           changed={changed}
           onPosted={async () => onPosted()}
           onStatus={setStatus}

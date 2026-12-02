@@ -9,11 +9,13 @@ import {
   tenderLabel,
   tenders,
   toPkr,
+  type Bundle,
   type Statement,
   type SettlementPreview,
   type Receipt,
   type Tender,
 } from "../lib/api";
+import { confirmRequest, ownReceipt } from "../lib/correction";
 import { ReceiptButton } from "./Receipt";
 
 type Props = {
@@ -21,8 +23,10 @@ type Props = {
   statement: Statement;
   onPosted: () => Promise<void>;
   onLocked: (locked: boolean) => void;
+  // A payment that replaces a corrected one: approving it posts the reversal too, and it cannot be discarded.
+  replacement?: { preview: SettlementPreview; bundle: Bundle; onDone: () => void };
 };
-type Pending = { preview: SettlementPreview; key: string };
+type Pending = { preview: SettlementPreview; key: string; bundle?: Bundle };
 function describe(error: unknown) {
   return error instanceof Error ? error.message : "The request failed.";
 }
@@ -31,9 +35,11 @@ export default function PaymentReview({
   statement,
   onPosted,
   onLocked,
+  replacement,
 }: Props) {
   const checkpoint = "qwiklog.pending-payment." + statement.party_id;
   const [pending, setPending] = useState<Pending | null>(() => {
+    if (replacement) return null; // a new correction, not a recovered approval
     try {
       const data = JSON.parse(sessionStorage.getItem(checkpoint) || "null");
       return data?.preview?.party_id === statement.party_id &&
@@ -44,15 +50,13 @@ export default function PaymentReview({
       return null;
     }
   });
-  const [preview, setPreview] = useState<SettlementPreview | null>(
-    pending?.preview ?? null,
-  );
-  const [amount, setAmount] = useState(
-    toPkr(pending?.preview.amount_paisa ?? null),
-  );
-  const [invoice, setInvoice] = useState(pending?.preview.invoice_id ?? "");
+  const first = pending?.preview ?? replacement?.preview ?? null;
+  const bundle = pending?.bundle ?? replacement?.bundle;
+  const [preview, setPreview] = useState<SettlementPreview | null>(first);
+  const [amount, setAmount] = useState(toPkr(first?.amount_paisa ?? null));
+  const [invoice, setInvoice] = useState(first?.invoice_id ?? "");
   // A preview saved before tenders existed has none, and was cash.
-  const [tender, setTender] = useState<Tender>(pending?.preview.tender ?? "cash");
+  const [tender, setTender] = useState<Tender>(first?.tender ?? "cash");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,6 +120,7 @@ export default function PaymentReview({
     }
   }
   function reset() {
+    if (replacement) return replacement.onDone();
     setPreview(null);
     setAmount("");
     setInvoice("");
@@ -135,10 +140,8 @@ export default function PaymentReview({
   async function confirm() {
     if (!preview || changed || stale || preview.issues.length || !begin())
       return;
-    const retry = pending || {
-      preview,
-      key: preview.id + ":" + preview.version,
-    };
+    const { path, body } = confirmRequest(preview, bundle);
+    const retry: Pending = pending || { preview, key: body.key, bundle };
     let savedForReload = true;
     if (!receipt) {
       setPending(retry);
@@ -149,11 +152,7 @@ export default function PaymentReview({
       }
     }
     try {
-      const posted = await api<Receipt>(
-        token,
-        "/api/drafts/" + preview.id + "/confirm",
-        sendJson("POST", { version: preview.version, key: retry.key }),
-      );
+      const posted = ownReceipt(await api<Receipt>(token, path, sendJson("POST", body)), bundle);
       if (
         !posted?.event_id ||
         posted.draft_id !== preview.id ||
@@ -277,7 +276,7 @@ export default function PaymentReview({
             <button type="submit" className="btn primary" disabled={busy}>
               {preview ? "Refresh preview" : "Preview payment"}
             </button>
-            {preview && (
+            {preview && !replacement && (
               <button
                 type="button"
                 className="btn secondary"

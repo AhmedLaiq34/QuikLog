@@ -120,6 +120,13 @@ test("a stock count shows its issue, stock change and offer, and an approval los
       edited.push(request.postDataJSON());
       return reply(preview(2, edited[0].entry, []));
     },
+    // The posted card now shows the receipt, read from the API.
+    "GET /api/events/event-count": ({ reply }) => reply({
+      event_id: "event-count", kind: "stock_count", business_date: "2026-12-02", total_paisa: 12000, due_paisa: 0,
+      paid_paisa: 0, discount_paisa: 0, text: "Stock count", original_transcript: null, party_name: null,
+      reason: "Shelf check", reference_date: null, category: null, original_event_id: null, replaces_event_id: null,
+      reversed_by: null, replaced_by: null, payments: [], journal: [], lines: [], returnable: [],
+    }),
     "POST /api/drafts/count1/confirm": ({ request, reply, route }) => {
       const body = request.postDataJSON();
       confirmations.push(body);

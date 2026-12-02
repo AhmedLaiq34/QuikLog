@@ -3,7 +3,8 @@
 // before the request is sent, only one request runs at a time, a retry sends the same key, and a refusal
 // (404, 409, 422) clears the save because nothing was posted.
 import { useRef, useState } from "react";
-import { api, ApiError, sendJson, type Receipt } from "./api";
+import { api, ApiError, sendJson, type Bundle, type Receipt } from "./api";
+import { confirmRequest, ownReceipt } from "./correction";
 
 type Saved<T> = { saved: T; key: string };
 
@@ -34,6 +35,7 @@ export function useApproval<T>({
   saved,
   checkpoint,
   recovered,
+  bundle,
   onPosted,
 }: {
   token: string;
@@ -41,9 +43,10 @@ export function useApproval<T>({
   saved: T; // what to keep so a reload can show this draft again
   checkpoint: string;
   recovered: boolean; // an approval of this draft was sent before the page was reloaded
+  bundle?: Bundle; // the draft replaces an entry: approving it posts the entry's reversal too
   onPosted: () => Promise<void> | void;
 }) {
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [receipt, setReceipt] = useState<(Receipt & { reversal_event_id?: string }) | null>(null);
   const [unresolved, setUnresolved] = useState(recovered);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -55,21 +58,18 @@ export function useApproval<T>({
     setBusy(true);
     setError("");
     // The same draft and revision always send the same key, so a retry cannot post twice.
-    const key = `${draft.id}:${draft.version}`;
+    const { path, body } = confirmRequest(draft, bundle);
     let savedForReload = true;
     if (!receipt) {
       try {
-        sessionStorage.setItem(checkpoint, JSON.stringify({ saved, key }));
+        sessionStorage.setItem(checkpoint, JSON.stringify({ saved, key: body.key }));
       } catch {
         savedForReload = false;
       }
     }
     try {
-      const posted = await api<Receipt>(
-        token,
-        `/api/drafts/${draft.id}/confirm`,
-        sendJson("POST", { version: draft.version, key }),
-      );
+      const reply = await api<Receipt>(token, path, sendJson("POST", body));
+      const posted = ownReceipt(reply, bundle);
       if (
         !posted?.event_id ||
         posted.draft_id !== draft.id ||

@@ -89,6 +89,7 @@ export interface Receipt {
   draft_id: string;
   total_paisa: number;
   due_paisa: number;
+  replacement?: Receipt; // a correction's reversal receipt carries the replacement's
 }
 export type PaymentKind = "customer_receipt" | "supplier_payment";
 export type EntryKind =
@@ -119,6 +120,7 @@ export function eventLabel(kind: EventKind): string {
   return eventLabels[kind];
 }
 export interface Statement {
+  next: number | null; // pass as `before` for the entries before these
   party_id: string;
   name: string;
   role: Party["role"];
@@ -167,6 +169,18 @@ export type EntryInput =
       kind: "stock_count";
       reason: string;
       lines: { product_id: string; counted_quantity: string; value_paisa?: number }[];
+    }
+  | {
+      kind: "sales_return";
+      original_event_id: string;
+      lines: { original_line_no: number; quantity: string; condition: "resalable" | "damaged" }[];
+      payments?: Payment[];
+    }
+  | {
+      kind: "purchase_return";
+      original_event_id: string;
+      lines: { original_line_no: number; quantity: string; credit_paisa: number }[];
+      payments?: Payment[];
     };
 export interface EntryEffects {
   stock: StockEffect[];
@@ -185,6 +199,17 @@ export interface EntryPreview {
   issues: string[];
   total_paisa: number | null;
   effects: EntryEffects;
+}
+// The reply of POST /api/events/{id}/correction. The replacement is shown by the card of its own kind:
+// a merchandise draft, a settlement preview or an entry preview.
+export interface CorrectionPreview {
+  reversal: EntryPreview;
+  replacement: Draft | SettlementPreview | EntryPreview | null;
+}
+// Which draft's approval posts the correction: the reversal, with the replacement named in the request.
+export interface Bundle {
+  reversalId: string;
+  reversalVersion: number;
 }
 export interface Allocation {
   invoice_id: string;
@@ -221,6 +246,139 @@ export interface Summary {
     total_paisa: number;
     business_date: string;
   }[];
+}
+export interface JournalRow {
+  account: string;
+  delta_paisa: number;
+  party_id: string | null;
+  category: string | null;
+}
+export interface Returnable {
+  line_no: number;
+  name: string;
+  unit: string;
+  quantity: string;
+  remaining: string;
+}
+// GET /api/events/{id}.
+export interface ReceiptRecord {
+  event_id: string;
+  kind: EventKind;
+  business_date: string;
+  total_paisa: number;
+  due_paisa: number;
+  paid_paisa: number;
+  discount_paisa: number;
+  text: string;
+  original_transcript: string | null;
+  party_name: string | null;
+  reason: string | null;
+  reference_date: string | null;
+  category: ExpenseCategory | null;
+  original_event_id: string | null;
+  replaces_event_id: string | null;
+  reversed_by: string | null;
+  replaced_by: string | null;
+  payments: Payment[];
+  journal: JournalRow[];
+  lines: {
+    name: string;
+    quantity: string;
+    unit: string;
+    unit_price_paisa: number;
+    discount_paisa: number;
+    net_paisa: number;
+  }[];
+  allocations?: Allocation[];
+  returnable: Returnable[];
+}
+// The query of GET /api/events that lists the events behind a figure.
+export type EventFilter = Record<string, string>;
+export interface EventRow {
+  event_id: string;
+  kind: EventKind;
+  business_date: string;
+  total_paisa: number;
+  party_name: string | null;
+  text: string;
+  delta_paisa: number | null; // what the event did to the filter's account, when it has one
+}
+export interface EventPage {
+  events: EventRow[];
+  next: number | null; // pass as `before` for the events after these
+}
+export interface ProfitLine {
+  paisa: number;
+  filter: EventFilter | null;
+  categories?: { category: ExpenseCategory; paisa: number; filter: EventFilter }[];
+}
+export const profitLines = [
+  ["gross_sales", "Gross sales"],
+  ["sales_returns", "Sales returns"],
+  ["net_sales", "Net sales"],
+  ["cogs", "Cost of goods sold"],
+  ["gross_profit", "Gross profit"],
+  ["expenses", "Expenses"],
+  ["shrinkage", "Shrinkage"],
+  ["damage", "Damage"],
+  ["purchase_return_variance", "Supplier return variance"],
+  ["count_gains", "Count gains"],
+  ["operating_profit", "Operating profit"],
+] as const;
+export interface Profit {
+  start: string | null;
+  end: string | null;
+  lines: Record<(typeof profitLines)[number][0], ProfitLine>;
+  note: string;
+}
+export interface TenderBook {
+  tender: Tender;
+  opening_paisa: number;
+  closing_paisa: number;
+  entries: {
+    event_id: string;
+    kind: EventKind;
+    business_date: string;
+    delta_paisa: number;
+    balance_paisa: number;
+  }[];
+  next: number | null; // pass as `before` for the entries before these
+}
+export interface StockReport {
+  products: {
+    product_id: string;
+    name: string;
+    unit: string;
+    quantity: string;
+    value_paisa: number;
+    average_cost_paisa: number | null;
+  }[];
+  total_paisa: number;
+}
+export interface TrialBalance {
+  through: string | null;
+  accounts: { account: string; balance_paisa: number }[];
+  total_paisa: number;
+}
+const accountLabels: Record<string, string> = {
+  cash: "Cash",
+  bank: "Bank",
+  wallet: "Wallet",
+  inventory: "Inventory",
+  receivable: "Customer receivables",
+  payable: "Supplier payables",
+  opening_equity: "Opening equity",
+  sales: "Sales",
+  sales_returns: "Sales returns",
+  cogs: "Cost of goods sold",
+  operating_expense: "Operating expense",
+  shrinkage: "Shrinkage",
+  count_gain: "Count gains",
+  damage: "Damage",
+  purchase_return_variance: "Supplier return variance",
+};
+export function accountLabel(account: string): string {
+  return accountLabels[account] ?? account;
 }
 export interface AskResult {
   status: "answered" | "clarify" | "partial" | "unsupported";
