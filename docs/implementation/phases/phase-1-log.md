@@ -43,3 +43,15 @@ Points from review of P2:
 - The cash-default for settlements lives in `posting/settlement.py` and `api_models.py` (ADR 002's fallback table says so).
 - The new-kind stored-preview tests use a test-only expense handler registered with `monkeypatch`. P3 replaces it with the real one.
 - Not built yet (P7): the correction route and the `replacement` field on confirm.
+
+## 2 December 2026: W2 merged (wave 3, first agent back)
+
+- **W2** (`phase-1/w2-forms`): `lib/api.ts` types and labels for every kind, `useApproval`, `EntryReview`, the "Other entries" page (opening, expense, count), bank and wallet rows in Capture, tender choice on receipts and payments. The new forms are tested against mocked API responses until P3 and P5 merge; real-backend flows are W3's.
+- Gate on `phase-1/ledger` after the merge: web unit 8 passed, typecheck and build pass, browser tests 26 passed (20 old, untouched, plus 6 new). Backend untouched by this merge.
+
+Points from review of W2:
+- No API response tells the page the shop role, so a viewer sees the new forms until the first 403, then the whole form is disabled for the session. The existing pages do the same (show the API's message). Worth an API field later.
+- Capture adds up the typed payment rows (`reduce`) because `paid_paisa` must equal their sum. That is the one money addition beyond `lineAmount`.
+- Stock count `value_paisa` and the offered `average_value_paisa` are the TOTAL value of the surplus quantity, not per unit (lead decision, sent to the P5 agent).
+- Opening and expense receipts show the event ID until W3 adds the receipt view for every kind (`Receipt.tsx` assumes lines).
+- `tsconfig.json` gained `allowImportingTsExtensions` so node's test runner can import `lib/entries.ts`.
