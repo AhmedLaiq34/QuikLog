@@ -71,3 +71,14 @@ Points from review:
 - The reversed-sale and reversed-return tests write reversal rows by hand; P7's tests should replace them with the real handler.
 - Reports read through the writer role in a read-only repeatable-read session, as `receipt_detail` does, because the reader role has no column grants on the journal.
 - Incident: PostgreSQL stopped during wave 3 (probably with the rate-limit stop). The kinds A agent restarted it from the main checkout's `scripts/local_postgres.py`. It had first created and then deleted an empty cluster under its worktree's `.local/`. Start the database with `make -C ops local-db` from the main checkout only.
+
+## 2 December 2026: wave 4 merged (P7), gate 3
+
+- **P7** (`phase-1/p7-corrections`): `posting/reversal.py`, the two-part confirm (`replacement` on `POST /api/drafts/{id}/confirm`), `POST /api/events/{id}/correction`, replacement drafts marked by `replaces_event_id`, previews computed after a rolled-back reversal. 62 ledger tests and 4 HTTP tests, including the specification's correction test end to end (cleaning 40 to 30: closing cash 1,020, operating profit 20, balance check 2,020, replay keeps it). The hand-written `reverse()` helper in the returns tests now uses the real handler, except where a test back-dates a reversal (back-dating is out of scope).
+- Gate on `phase-1/ledger`: backend 937 passed (no skips), ruff clean, pilot identical, web unit 8 passed, typecheck and build pass, browser tests 26 passed, `check_commits.sh` fine. `origin/main` has not moved since the branch was made.
+
+Points from review of P7:
+- Posting sequence numbers have gaps (each replacement preview inserts and rolls back a reversal). Recorded in ADR 002.
+- A correction made with `replace: true` can be confirmed without its replacement; the orphan replacement draft can then never be posted alone. Discarding drafts is out of scope (build plan 2.5).
+- A receipt carries a `replacement` key only when a replacement was posted with the reversal. W3 must read it as optional.
+- A key over 180 characters is refused when a replacement is named, so `<key>:replacement` fits the 200-character column.

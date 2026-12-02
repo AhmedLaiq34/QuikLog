@@ -99,6 +99,8 @@ For an original line with quantity `Q`, net `N` and issued cost `C`, with `r` al
 - A replacement's preview is computed inside `conn.transaction(force_rollback=True)` after really inserting the reversal.
 - Dependents come from one SQL function, `qwiklog_dependents(shop, event, before_seq)`: later standing events (not reversals, not reversed) that have a line of any product the event has a line of, or allocate to or return against the event itself, a document it allocated to, or its `original_event_id`.
 - Refused: reversing a reversal, reversing twice (unique index), an event with dependents.
+- Every replacement preview or edit inserts a reversal that is rolled back. The identity value it takes is not given back, so `posting_seq` has gaps. Paging by `before` and every check by sequence number are unaffected; nothing may assume sequences are consecutive.
+- `POST /api/events/{id}/correction` with `replace: true` returns no replacement draft when the reversal itself has issues (dependents, a tender or stock that would go negative): there is no valid reversal to preview against.
 
 ### Validators and guards in the database
 
