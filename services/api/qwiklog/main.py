@@ -1,12 +1,12 @@
 """HTTP entry points for a shop's catalogue, draft review, posting and reporting."""
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import psycopg
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -14,8 +14,8 @@ from . import capture, continuation, ledger, readiness
 from .ai import audit, gateway
 from .ask import questions
 from .api_models import (
-    ConfirmInput, DraftInput, EditInput, PartyInput, PartyStatement, ProductInput,
-    QuestionInput, SettlementEdit, SettlementInput, SettlementPreview,
+    ConfirmInput, DraftInput, EditInput, EntryEdit, EntryInput, EntryPreview, PartyInput, PartyStatement,
+    ProductInput, QuestionInput, SettlementEdit, SettlementInput, SettlementPreview,
 )
 from .errors import Problem
 from .platform import catalog as catalogue
@@ -132,9 +132,10 @@ def add_party(body: PartyInput, token: Token):
 
 
 @app.get("/api/parties/{party_id}/statement", response_model=PartyStatement)
-def party_statement(party_id: UUID, token: Token):
+def party_statement(party_id: UUID, token: Token, through: date | None = None, before: int | None = Query(None, ge=0),
+                    limit: int = Query(50, ge=1, le=100)):
     with session(token, capability="shop.read") as (conn, shop, _):
-        return ledger.party_statement(conn, shop, str(party_id))
+        return ledger.party_statement(conn, shop, str(party_id), through=through, before=before, limit=limit)
 
 
 @app.post("/api/settlements", status_code=201, response_model=SettlementPreview)
@@ -149,6 +150,19 @@ def edit_settlement(draft_id: UUID, body: SettlementEdit, token: Token):
         return ledger.edit_settlement(
             conn, shop, actor, str(draft_id), body.version, body.model_dump(mode="json", exclude={"version"})
         )
+
+
+@app.post("/api/entries", status_code=201, response_model=EntryPreview)
+def create_entry(body: EntryInput, token: Token):
+    with session(token, capability="entry.draft") as (conn, shop, actor):
+        return ledger.create_entry(conn, shop, actor, body.model_dump(mode="json", exclude_none=True))
+
+
+@app.put("/api/entries/{draft_id}", response_model=EntryPreview)
+def edit_entry(draft_id: UUID, body: EntryEdit, token: Token):
+    with session(token, capability="entry.draft") as (conn, shop, actor):
+        return ledger.edit_entry(conn, shop, actor, str(draft_id), body.version,
+                                 body.entry.model_dump(mode="json", exclude_none=True))
 
 
 @app.post("/api/transcribe")

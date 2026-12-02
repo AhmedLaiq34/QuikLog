@@ -1,15 +1,24 @@
-"""Post one reviewed revision in the caller's transaction."""
+"""Post one reviewed revision in the caller's transaction.
+
+Each kind has a handler module with prepare(conn, shop_id, body) -> (issues, Posting or None).
+A card's preview and the confirmation call the same prepare. confirm() does no accounting: it
+locks the shop, checks the key, reads the revision, asks the handler, and inserts what it returns."""
 
 import hashlib
 import json
-from fractions import Fraction
 from uuid import uuid4
 
 from qwiklog.errors import Problem
-from ..balances import available_cash, lock_shop
-from ..drafts import lock_revision
-from ..review import MAX_PAISA, inspect_payload, round_paisa, valid_id
-from ..settlements import validate_settlement
+from .. import drafts  # a module, not a name: drafts imports this package too
+from ..balances import lock_shop
+from ..review import valid_id
+from . import merchandise, settlement
+from .base import snapshot
+
+HANDLERS = {
+    "sale": merchandise, "purchase": merchandise,
+    "customer_receipt": settlement, "supplier_payment": settlement,
+}
 
 
 def _receipt(row):
@@ -17,41 +26,64 @@ def _receipt(row):
             "total_paisa": row["total_paisa"], "due_paisa": row["due_paisa"]}
 
 
-def _stock_values(conn, shop_id, lines):
-    ids = sorted({line["product_id"] for line in lines})
-    rows = conn.execute(
-        """SELECT product_id, SUM(stock_delta) AS quantity, SUM(stock_value_delta_paisa) AS value
-           FROM ledger_lines WHERE shop_id = %s AND product_id = ANY(%s::uuid[])
-           GROUP BY product_id""", (shop_id, ids),
-    ).fetchall()
-    balances = {str(row["product_id"]): (Fraction(row["quantity"]), int(row["value"])) for row in rows}
-    values = []
-    for n, line in enumerate(lines, 1):
-        pid = line["product_id"]
-        on_hand, value = balances.get(pid, (0, 0))
-        quantity = Fraction(line["quantity"])
-        if on_hand < quantity:
-            raise Problem(409, f"Line {n} exceeds the quantity currently in stock.")
-        cost = round_paisa(value * quantity / on_hand)
-        if cost > MAX_PAISA:
-            raise Problem(422, f"The stock value issued on line {n} exceeds the supported amount.")
-        values.append(-cost)
-        balances[pid] = (on_hand - quantity, value - cost)
-    return values
+def insert_event(conn, shop_id, actor_id, draft_id, version, key, digest, posting):
+    event_id = str(uuid4())
+    event = conn.execute(
+        """INSERT INTO ledger_events
+           (shop_id,id,draft_id,draft_version,idempotency_key,payload_hash,actor_id,kind,
+            total_paisa,due_paisa,paid_paisa,credit_paisa,party_id,original_event_id,reason,reference_date)
+           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+           RETURNING id, draft_id, total_paisa, due_paisa""",
+        (shop_id, event_id, draft_id, version, key, digest, actor_id, posting.kind, posting.total,
+         posting.due, posting.paid, posting.credit, posting.party_id, posting.original_event_id,
+         posting.reason, posting.reference_date),
+    ).fetchone()
+    with conn.cursor() as cursor:
+        cursor.executemany(
+            """INSERT INTO ledger_allocations (shop_id,event_id,invoice_id,amount_paisa)
+               VALUES (%s,%s,%s,%s)""",
+            [(shop_id, event_id, invoice_id, amount) for invoice_id, amount in posting.allocations],
+        )
+        cursor.executemany(
+            """INSERT INTO ledger_lines
+               (shop_id,event_id,line_no,product_id,quantity,unit_price_paisa,gross_paisa,
+                discount_paisa,net_paisa,stock_delta,stock_value_delta_paisa,
+                original_line_no,condition,counted_quantity,expected_quantity)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+            [(shop_id, event_id, n, line["product_id"], line["quantity"], line["unit_price_paisa"],
+              line["gross_paisa"], line["discount_paisa"], line["net_paisa"], line["stock_delta"],
+              line["stock_value_delta_paisa"], line.get("original_line_no"), line.get("condition"),
+              line.get("counted_quantity"), line.get("expected_quantity"))
+             for n, line in enumerate(posting.lines, 1)],
+        )
+        cursor.executemany(
+            """INSERT INTO ledger_journal (shop_id,event_id,line_no,account,delta_paisa,party_id,category)
+               VALUES (%s,%s,%s,%s,%s,%s,%s)""",
+            [(shop_id, event_id, n, *entry) for n, entry in enumerate(posting.journal, 1)],
+        )
+    return event
 
 
-def _invoice_journal(kind, total, paid, due, party, values):
-    sale = kind == "sale"
-    entries = [("cash", paid if sale else -paid, None)]
-    if sale:
-        entries.append(("sales", -total, None))
-    if due:
-        entries.append(("receivable" if sale else "payable", due if sale else -due, party))
-    for value in values:
-        entries.append(("inventory", value, None))
-        if sale:
-            entries.append(("cogs", -value, None))
-    return [entry for entry in entries if entry[1]]
+def _prepared(conn, shop_id, payload):
+    """The posting of a stored revision, or the refusal that stops it."""
+    draft_type = payload.get("draft_type")
+    if draft_type == "settlement":
+        return settlement.check(conn, shop_id, payload)
+    if draft_type is None:
+        issues, posting = merchandise.prepare(conn, shop_id, payload)
+        if issues:
+            raise Problem(422, " ".join(issues))
+        return posting
+    handler = HANDLERS.get(draft_type)
+    if handler is None:
+        raise Problem(422, "This kind of entry cannot be posted yet.")
+    stored = payload["preview"]
+    if stored["issues"]:
+        raise Problem(422, " ".join(stored["issues"]))
+    issues, posting = handler.prepare(conn, shop_id, payload["input"])
+    if issues or snapshot(posting) != stored["posting"]:
+        raise Problem(409, "The figures changed. Refresh the preview.")
+    return posting
 
 
 def confirm(conn, shop_id, actor_id, draft_id, version, key):
@@ -72,64 +104,10 @@ def confirm(conn, shop_id, actor_id, draft_id, version, key):
             raise Problem(409, "This confirmation key belongs to a different draft or revision.")
         return _receipt(previous)
 
-    _, _, payload = lock_revision(conn, shop_id, draft_id, version)
-    settlement = payload.get("draft_type") == "settlement"
-    kind = payload.get("kind")
-    party = valid_id(payload.get("party_id"))
-    if settlement:
-        validate_settlement(conn, shop_id, payload)
-        paid = total = payload["amount_paisa"]
-        due = 0
-        if kind == "customer_receipt":
-            entries = [("cash", paid, None), ("receivable", -paid, party)]
-        else:
-            entries = [("payable", paid, party), ("cash", -paid, None)]
-    else:
-        issues, lines, total, due = inspect_payload(conn, shop_id, payload)
-        if issues:
-            raise Problem(422, " ".join(issues))
-        paid = payload["paid_paisa"]
-        if kind == "purchase":
-            if paid > available_cash(conn, shop_id):
-                raise Problem(409, "The purchase payment exceeds the cash available.")
-            values = [line["net_paisa"] for line in lines]
-        else:
-            values = _stock_values(conn, shop_id, lines)
-        entries = _invoice_journal(kind, total, paid, due, party, values)
-    event_id = str(uuid4())
+    _, _, payload = drafts.lock_revision(conn, shop_id, draft_id, version)
+    posting = _prepared(conn, shop_id, payload)
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    event = conn.execute(
-        """INSERT INTO ledger_events
-           (shop_id,id,draft_id,draft_version,idempotency_key,payload_hash,actor_id,kind,
-            total_paisa,due_paisa,paid_paisa,party_id)
-           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-           RETURNING id, draft_id, total_paisa, due_paisa""",
-        (shop_id, event_id, draft_id, version, key, digest, actor_id, kind, total, due, paid, party),
-    ).fetchone()
-    with conn.cursor() as cursor:
-        if settlement:
-            cursor.executemany(
-                """INSERT INTO ledger_allocations (shop_id,event_id,invoice_id,amount_paisa)
-                   VALUES (%s,%s,%s,%s)""",
-                [(shop_id, event_id, allocation["invoice_id"], allocation["amount_paisa"])
-                 for allocation in payload["allocations"]],
-            )
-        else:
-            cursor.executemany(
-                """INSERT INTO ledger_lines
-                   (shop_id,event_id,line_no,product_id,quantity,unit_price_paisa,gross_paisa,
-                    discount_paisa,net_paisa,stock_delta,stock_value_delta_paisa)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
-                [(shop_id, event_id, n, line["product_id"], line["quantity"], line["unit_price_paisa"],
-                  line["gross_paisa"], line["discount_paisa"], line["net_paisa"],
-                  line["quantity"] if kind == "purchase" else -line["quantity"], value)
-                 for n, (line, value) in enumerate(zip(lines, values), 1)],
-            )
-        cursor.executemany(
-            """INSERT INTO ledger_journal (shop_id,event_id,line_no,account,delta_paisa,party_id)
-               VALUES (%s,%s,%s,%s,%s,%s)""",
-            [(shop_id, event_id, n, *entry) for n, entry in enumerate(entries, 1)],
-        )
+    event = insert_event(conn, shop_id, actor_id, draft_id, version, key, digest, posting)
     conn.execute("UPDATE ledger_drafts SET status = 'posted' WHERE shop_id = %s AND id = %s",
                  (shop_id, draft_id))
     return _receipt(event)
