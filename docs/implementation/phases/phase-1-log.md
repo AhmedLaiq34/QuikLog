@@ -82,3 +82,15 @@ Points from review of P7:
 - A correction made with `replace: true` can be confirmed without its replacement; the orphan replacement draft can then never be posted alone. Discarding drafts is out of scope (build plan 2.5).
 - A receipt carries a `replacement` key only when a replacement was posted with the reversal. W3 must read it as optional.
 - A key over 180 characters is refused when a replacement is named, so `<key>:replacement` fits the 200-character column.
+
+## 2 December 2026: wave 5 merged (W3)
+
+- **W3** (`phase-1/w3-reports`): receipt for every kind with links both ways, "Return items", "Correct this entry" (one approval for reversal and replacement, lost-reply safe), the Reports page (profit, tender book, stock, trial balance, all entries, every figure opens its events), statement cutoff and paging, bank and wallet balances. 15 new browser tests against the real backend and 1 against a synthetic API (statement paging needs more than 50 entries).
+- Gate on `phase-1/ledger`: web unit 12 passed, typecheck and build pass, browser tests 42 passed (26 before), ruff clean, `check_commits.sh` fine. Backend untouched by this merge (last run: 937 passed).
+
+Points from review of W3:
+- No API response tells the page the shop role, so "Return items" and "Correct this entry" are shown to everyone and the API's 403 is displayed (the viewer test confirms nothing posts). A role field on the API would let the page hide them.
+- `receipt_detail` gives a stock count line only the absolute quantity difference, so the receipt cannot say shortage or surplus except through the journal. Candidate API addition.
+- Two unresolved approvals from different cards would overwrite each other's saved checkpoint (the existing one-unresolved-approval-at-a-time assumption).
+- Opening a replacement from a draft's stored input drops anything the form does not show (for example a reason on an opening).
+- The first W3 commit is large (the implementation and the re-indent of `page.tsx` for the context provider).
