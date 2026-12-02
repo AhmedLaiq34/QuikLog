@@ -1,6 +1,6 @@
 """Entry drafts: the generic path for kinds beyond sale, purchase and settlement, and their routes.
 
-No handler for an opening, expense, return or count is built yet. A stand-in expense handler, written
+No handler for an opening, expense or count is built yet. A stand-in expense handler, written
 here from the database's rules for an expense, stands for one so the stored preview, its comparison,
 the effects and the draft types are tested as they will run."""
 
@@ -16,7 +16,7 @@ from qwiklog.ledger.balances import available
 from qwiklog.ledger.posting.base import Posting
 from test_posting import approve, balances, concurrent_confirmations, draft, invoice, line, post
 
-UNBUILT = ("opening", "expense", "sales_return", "purchase_return", "stock_count")
+UNBUILT = ("opening", "expense", "stock_count")
 
 
 def standing_expense(conn, shop_id, body):

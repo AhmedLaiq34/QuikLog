@@ -13,11 +13,13 @@ from .. import drafts  # a module, not a name: drafts imports this package too
 from ..balances import lock_shop
 from ..review import valid_id
 from . import merchandise, settlement
+from . import returns
 from .base import snapshot
 
 HANDLERS = {
     "sale": merchandise, "purchase": merchandise,
     "customer_receipt": settlement, "supplier_payment": settlement,
+    "sales_return": returns, "purchase_return": returns,
 }
 
 
