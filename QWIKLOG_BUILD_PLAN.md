@@ -18,7 +18,7 @@ Written on 2 December 2026. Where this and the code differ, check the code.
 | **Fix pass F1 to F3:** a number checked against every number in its quote, reply limits per model, an API-key bug found by the live check | Merged into `main` (`4ac8c88`) | [Plan](docs/implementation/phases/entry-graph-and-fix-pass.md) |
 | **Phase 3's core, built early: the entry graph.** read (model) → lookup (code) → numbers (model, when a number is said in words) → review (model) → guard (code), with every step recorded (migration 007) and similar-name search (migration 008) | Built, smoke-tested live and **merged into `main` on 2 December 2026** (PR 17, the graph, and PR 18, the draft card), after CI and the owner's go-ahead | [ADR 004 part 1](docs/decisions/004-entry-graph.md) |
 | **Cost study:** where the graph's tokens go and how to cut them | Measured probe, options ranked | [Entry cost options](docs/research/entry-cost-options.md) |
-| **Phase 1:** ledger completion. Opening balances, bank and wallet tenders, expenses, sales and supplier returns, stock counts, corrections by reversal and replacement, reports, and the web pages for them (migration 009) | **Built on branch `phase-1/ledger` on 2 December 2026, not merged into `main`.** Specification fixtures, the invariant test and the full gate pass. Merging is the owner's decision, after a `pg_dump` of the `qwiklog` database | [ADR 002](docs/decisions/002-ledger.md), [log](docs/implementation/phases/phase-1-log.md), [verifier's findings](docs/implementation/phases/phase-1-p8-findings.md) |
+| **Phase 1:** ledger completion. Opening balances, bank and wallet tenders, expenses, sales and supplier returns, stock counts, corrections by reversal and replacement, reports, and the web pages for them (migration 009) | **Built and merged into `main` on 2 December 2026** (PR 21, `158c5b8`). Specification fixtures, the invariant test and the full gate pass locally. GitHub started no CI run for the PR or for the merge commit. **Migration 009 is not yet applied to the shared local `qwiklog` database** (a data export was taken first; applying it drops `shops.opening_cash_paisa`) | [ADR 002](docs/decisions/002-ledger.md), [log](docs/implementation/phases/phase-1-log.md), [verifier's findings](docs/implementation/phases/phase-1-p8-findings.md) |
 
 No person other than the lead has reviewed any of it.
 
@@ -32,7 +32,7 @@ No person other than the lead has reviewed any of it.
 - `qwen/qwen3.8-27b` (a Groq preview model) reads through a quota gateway with per-shop, per-person and research allowances. There is no offline mode.
 - 510 backend tests pass. The new card's 20 browser tests pass against a mocked API only; it has not yet been run against the real backend (task 3.4).
 
-**On branch `phase-1/ledger` (not yet on `main`):** every operation in `refinement/bookkeeping.md` posts and reconciles, and a wrong entry can be corrected.
+**On `main` since 2 December 2026 (PR 21):** every operation in `refinement/bookkeeping.md` posts and reconciles, and a wrong entry can be corrected.
 
 - Opening stock, tender balances and old customer and supplier debts; sales and purchases split across cash, bank and wallet; paid expenses in nine fixed categories; sales returns (resalable or damaged, credit first, then refund) and supplier returns; stock counts; reversal with an optional replacement, approved once.
 - Reports: profit, each tender's book, stock value, trial balance, and all entries, paged. Every figure opens the entries behind it. Ask's net sales and quantity sold are net of returns.
@@ -61,7 +61,7 @@ No person other than the lead has reviewed any of it.
 | 5 | **Spoken numbers still rely on the models** flagging that a number was said in words. Nothing in code backs that up, by design (section 3) | "1 doodh 5 sau ka" quoted as just "5", read as 5, and the review agreeing: PKR 5 would be filled | Track E measures how often; option 6 of the cost study would make repeated phrases owner-confirmed |
 | 6 | **Urdu-script fuzzy matching** works only on a UTF-8 database. The local cluster is C locale | | Packaging (Phase 6) and the README set UTF-8 |
 
-Also open: a price the model drops completely gets the marked list price; a wrong posting can be corrected only on the Phase 1 branch until it merges; word lists in code (`capture/words.py`, `capture/vocab.py`, question qualifiers) remain until Phase 3 removes them; the research experiment cannot measure a model yet (R0); speech is untested live; Groq's terms of use are unread; a lost owner token cannot be reissued; the two proposal PDFs are out of date.
+Also open: a price the model drops completely gets the marked list price; a wrong posting can be corrected since Phase 1 (an entry with later dependents is corrected newest first); word lists in code (`capture/words.py`, `capture/vocab.py`, question qualifiers) remain until Phase 3 removes them; the research experiment cannot measure a model yet (R0); speech is untested live; Groq's terms of use are unread; a lost owner token cannot be reissued; the two proposal PDFs are out of date.
 
 ### Supporting documents
 
@@ -210,7 +210,7 @@ Voice testing needs three consenting speakers. One speaker's recordings are rese
 | --- | --- | --- | --- | --- |
 | **0** | Foundations and safety net | none | L | **Done** |
 | **3, core** | The entry graph | 0 | M | **Done and merged** (PRs 17, 18) |
-| **1** | Ledger completion | 0, entry graph (migration order, met) | L | **Built on `phase-1/ledger`; awaiting the owner's merge** (2 December 2026) |
+| **1** | Ledger completion | 0, entry graph (migration order, met) | L | **Done and merged** (2 December 2026, PR 21) |
 | **3A** | Entry graph: cost, long entries, questions in words | entry graph (met), Track E dev set | M | Next (Stream B) |
 | **R0** | Research harness repair and headroom check | 0 | M | Next (Stream C), alongside Phase 1 |
 | **2** | Accounts, catalogue and vocabulary | 0, ledger schema from 1.1 | L | |
@@ -288,7 +288,7 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 ### Acceptance
 
-State on 2 December 2026: every item below passes on branch `phase-1/ledger` ([ADR 002](docs/decisions/002-ledger.md), [phase log](docs/implementation/phases/phase-1-log.md)); the verifier's findings are in [phase-1-p8-findings.md](docs/implementation/phases/phase-1-p8-findings.md).
+State on 2 December 2026: every item below passes on `main` ([ADR 002](docs/decisions/002-ledger.md), [phase log](docs/implementation/phases/phase-1-log.md)); the verifier's findings are in [phase-1-p8-findings.md](docs/implementation/phases/phase-1-p8-findings.md).
 
 - [x] **Sugar fixture** (`refinement/bookkeeping.md`), run through the HTTP API on a fresh shop: PKR 1,010 cash, 15 packets worth 1,650, customer due 50, supplier due 700, net sales 600, cost of goods sold 440, gross profit 160, operating profit 10. Opening equity of 2,000 plus profit of 10 balances.
 - [x] **Refund branch:** cash 910, 16 units worth 1,760, customer due 0. A duplicate submission returns the same receipt. Returning four more packets is refused with totals unchanged.
@@ -644,7 +644,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | 2 Dec 2026 | Owner: documents made out of date by newer work are marked stale in their first lines with the date they were written (section 3) |
 | 2 Dec 2026 | Owner approved: PRs 17 and 18 merged into `main`; the cost package's order (task 3.1) including steps on `gpt-oss` models; code may choose which number-word list to send by script; shops may remember number phrases the owner confirmed (2.3) |
 | 2 Dec 2026 | Owner approved Phase 1's decisions D1 to D5 as recommended: Ask's sales figures are net of returns; nine fixed expense categories; reversal refused while a later entry depends on the entry; `shops.opening_cash_paisa` dropped in migration 009; a migrated opening entry recorded under the all-zero actor. D6 to D10 stand as recommended (exchanges deferred; a supplier's credit for a line is at most its remaining cost; opening stock for a product that moved is refused; a surplus value is typed by the owner; a database guard against negative stock) ([ADR 002](docs/decisions/002-ledger.md)) |
-| 2 Dec 2026 | Owner: Phase 1 is built on local branches and pushed to one branch, `phase-1/ledger`; no pull request until the owner says so |
+| 2 Dec 2026 | Owner: Phase 1 was built on local branches and pushed to one branch, `phase-1/ledger`; on 2 December 2026 the owner told Claude to push, open the pull request and merge if needed, and it was merged as PR 21 |
 | 2 Dec 2026 | Owner: cut the graph's cost without losing accuracy, or improve it. The lead's study recommends spreading the steps across the free models and tightening prompts before dropping any check ([cost options](docs/research/entry-cost-options.md); task 3.1) |
 
 ## 18. Open items
@@ -665,7 +665,7 @@ Moves happen in the phase that needs them (`reporting/` and `ask/` in 0.5, `voca
 | --- | --- | --- | --- | --- |
 | 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/Phase%200%20Docs/phase-0.md) | All tasks and exit checks done. [Completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). [Handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md). Review the [decisions taken](docs/Phase%200%20Docs/phase-0-decisions.md). Open: Track E review and splits. After close, 1 Dec 2026: fix pass F1 to F3 ([plan](docs/implementation/phases/entry-graph-and-fix-pass.md)): digit check, reply limits per model, section 1 rewritten. All merged. F3's live check ran on 2 Dec 2026 (it found and fixed a bug that sent the wrong API key) |
 | R0 | | | | |
-| 1 | 2 Dec 2026 | 2 Dec 2026 (built; merge pending) | [phase-1-log.md](docs/implementation/phases/phase-1-log.md) | Built on `phase-1/ledger`: [ADR 002](docs/decisions/002-ledger.md), migration 009, every ledger kind, corrections, reports and the web pages. Plan: [phase-1-ledger.md](docs/implementation/phases/phase-1-ledger.md). Verified by a fresh agent that built none of it ([findings](docs/implementation/phases/phase-1-p8-findings.md)). Not merged into `main`; take a `pg_dump` first |
+| 1 | 2 Dec 2026 | 2 Dec 2026 (merged, PR 21) | [phase-1-log.md](docs/implementation/phases/phase-1-log.md) | Built on `phase-1/ledger`: [ADR 002](docs/decisions/002-ledger.md), migration 009, every ledger kind, corrections, reports and the web pages. Plan: [phase-1-ledger.md](docs/implementation/phases/phase-1-ledger.md). Verified by a fresh agent that built none of it ([findings](docs/implementation/phases/phase-1-p8-findings.md)). Merged. Apply migration 009 to a real database only after a `pg_dump` |
 | 2 | | | | |
 | 3 | 1 Dec 2026 | | [entry graph plan](docs/implementation/phases/entry-graph-and-fix-pass.md) | Core built early, before Phase 1, at the owner's request: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md), the entry graph with migrations 007 and 008, and [ADR 004 part 1](docs/decisions/004-entry-graph.md). Smoke-tested live on 2 Dec 2026 (15 sentences: no unwarned wrong value, about 2,500 tokens an entry). PR 17 (graph) and PR 18 (card) merged on 2 Dec 2026. [Cost study](docs/research/entry-cost-options.md) approved and plan rebuilt into 3A and 3B. Next: 3A |
 | 4 | | | | |

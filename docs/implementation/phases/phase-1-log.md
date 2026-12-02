@@ -110,3 +110,7 @@ Points from review of W3:
 ## 2 December 2026: pull request
 
 Owner's go-ahead to push, open the pull request and merge. Branch pushed and PR 21 opened. Before it: a data export of every `public` table of the local `qwiklog` database (CSV, outside git, in `.local/backups/`), because `pg_dump` is not installed on this machine and the embedded PostgreSQL ships without it; the database held no ledger events, only `shops.opening_cash_paisa` of 100000. Migration 009 was not applied to the shared database.
+
+## 2 December 2026: merged
+
+PR 21 merged into `main` as `158c5b8` at the owner's instruction. GitHub started no CI run for the pull request (not after closing and reopening it, and not after a further push) or for the merge commit, although Actions is enabled; the cause is not known (a minutes or billing limit is possible). Every command CI runs, except its dependency vulnerability scans (no dependency was added), passed locally on the branch before the merge. Migration 009 is not applied to the shared local `qwiklog` database; applying it needs `make -C ops init-db` from an up-to-date `main` checkout (the main checkout was 17 commits behind and has an uncommitted edit to the plan; update it first).
