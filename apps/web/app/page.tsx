@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   ChevronRight,
+  ClipboardList,
   Eye,
   EyeOff,
   KeyRound,
@@ -19,6 +20,7 @@ import {
   BookOpenText,
 } from "lucide-react";
 import Capture from "../components/Capture";
+import OtherEntries from "../components/OtherEntries";
 import Overview from "../components/Overview";
 import Statements from "../components/Statements";
 import { Balances } from "../components/Balances";
@@ -34,6 +36,12 @@ const pages = [
     icon: LayoutDashboard,
   },
   { id: "capture", name: "New entry", heading: "New entry", icon: ReceiptText },
+  {
+    id: "entries",
+    name: "Other entries",
+    heading: "Other entries",
+    icon: ClipboardList,
+  },
   {
     id: "catalogue",
     name: "Catalogue",
@@ -360,6 +368,13 @@ function Workspace({
                 setReturnToDraft(true);
                 navigate("catalogue");
               }}
+              onPosted={() => void refresh().catch(() => {})}
+            />
+          </div>
+          <div hidden={view !== "entries"}>
+            <OtherEntries
+              token={data.token}
+              catalog={data.catalog}
               onPosted={() => void refresh().catch(() => {})}
             />
           </div>

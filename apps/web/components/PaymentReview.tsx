@@ -6,10 +6,13 @@ import {
   ApiError,
   money,
   fromPkr,
+  tenderLabel,
+  tenders,
   toPkr,
   type Statement,
   type SettlementPreview,
   type Receipt,
+  type Tender,
 } from "../lib/api";
 import { ReceiptButton } from "./Receipt";
 
@@ -48,6 +51,8 @@ export default function PaymentReview({
     toPkr(pending?.preview.amount_paisa ?? null),
   );
   const [invoice, setInvoice] = useState(pending?.preview.invoice_id ?? "");
+  // A preview saved before tenders existed has none, and was cash.
+  const [tender, setTender] = useState<Tender>(pending?.preview.tender ?? "cash");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,7 +62,9 @@ export default function PaymentReview({
   const changed =
     preview &&
     (preview.amount_paisa !== fromPkr(amount) ||
-      (preview.invoice_id || "") !== invoice);
+      (preview.invoice_id || "") !== invoice ||
+      (preview.tender ?? "cash") !== tender);
+  const posted = tenderLabel(preview?.tender ?? "cash");
   const documents = statement.entries.filter(
     (e) =>
       e.outstanding_paisa !== null &&
@@ -84,12 +91,13 @@ export default function PaymentReview({
       const parsed = fromPkr(amount);
       if (parsed === null || parsed <= 0)
         throw Error(
-          "Enter a positive cash amount in PKR with up to two decimal places.",
+          `Enter a positive ${tender} amount in PKR with up to two decimal places.`,
         );
       const body = {
         party_id: statement.party_id,
         amount_paisa: parsed,
         invoice_id: invoice || null,
+        tender,
       };
       const next = await api<SettlementPreview>(
         token,
@@ -111,6 +119,7 @@ export default function PaymentReview({
     setPreview(null);
     setAmount("");
     setInvoice("");
+    setTender("cash");
     setReceipt(null);
     setError("");
     setStale(false);
@@ -191,7 +200,7 @@ export default function PaymentReview({
     return (
       <section className="card stack" aria-label="Payment receipt">
         <h2 className="section-title">
-          {customer ? "Cash received" : "Cash paid"}
+          {posted} {customer ? "received" : "paid"}
         </h2>
         <p>
           {money(receipt.total_paisa)} {customer ? "from" : "to"}{" "}
@@ -223,7 +232,7 @@ export default function PaymentReview({
       <form className="stack" onSubmit={review}>
         <div className="fields">
           <label className="field">
-            Cash amount (PKR)
+            {tenderLabel(tender)} amount (PKR)
             <input
               required
               inputMode="decimal"
@@ -231,6 +240,20 @@ export default function PaymentReview({
               disabled={busy || !!pending}
               onChange={(e) => setAmount(e.target.value)}
             />
+          </label>
+          <label className="field">
+            {customer ? "Received into" : "Paid from"}
+            <select
+              value={tender}
+              disabled={busy || !!pending}
+              onChange={(e) => setTender(tenders.find((t) => t === e.target.value) ?? "cash")}
+            >
+              {tenders.map((t) => (
+                <option key={t} value={t}>
+                  {tenderLabel(t)}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="field">
             Apply payment to
@@ -287,7 +310,9 @@ export default function PaymentReview({
               <dd>{money(preview.balance_before_paisa)}</dd>
             </div>
             <div>
-              <dt>{customer ? "Cash received" : "Cash paid"}</dt>
+              <dt>
+                {posted} {customer ? "received" : "paid"}
+              </dt>
               <dd>{money(preview.amount_paisa)}</dd>
             </div>
             <div>
