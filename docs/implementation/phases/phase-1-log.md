@@ -30,3 +30,16 @@ Points from review of 009:
 - A purchase return has no "exactly recovered" rule, only credit at most the line's net (D7).
 - The helpers `qwiklog_check_entry`, `qwiklog_is_standing` and `qwiklog_dependents` are executable by the writer, because the deferred checks run as the writer. A test checks the reader and PUBLIC cannot call them.
 - "other needs a note" is checked in Python (P3), not the database.
+
+## 2 December 2026: wave 2 merged (P2), gate 2
+
+- **P2** (`phase-1/p2-core`): `posting.py` became the `ledger/posting/` package (move-only first commit, 682 tests untouched), handlers for sale, purchase and settlements, payments and tenders, `POST`/`PUT /api/entries`, all entry and preview models, stored preview and its comparison, statement from the journal with `through`, `before`, `limit`, `reason` and `reference_date` on merchandise drafts, and the one message in `capture/guard.py`.
+- Gate on `phase-1/ledger`: backend 755 passed (no skips), ruff clean, pilot identical, web unit 3 passed, typecheck and build pass, browser tests 20 passed, `check_commits.sh` fine, no co-author trailer.
+- Evaluation floors: `evals.run --suite entry` and `--suite ask` are byte-identical before and after the message change. The graph suite cannot be re-scored: `evals/replies/graph-smoke.jsonl` does not exist and would need a live Groq run.
+
+Points from review of P2:
+- An oversell or an insufficient tender found at confirm is now a 422 with the issue, not a 409. No test depended on the old status; the browser mock still returns 409 for "exceeds the cash available".
+- Merchandise drafts show stock and tender issues at draft time, because the preview now uses `prepare`.
+- The cash-default for settlements lives in `posting/settlement.py` and `api_models.py` (ADR 002's fallback table says so).
+- The new-kind stored-preview tests use a test-only expense handler registered with `monkeypatch`. P3 replaces it with the real one.
+- Not built yet (P7): the correction route and the `replacement` field on confirm.
