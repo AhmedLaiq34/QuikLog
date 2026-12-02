@@ -15,9 +15,10 @@ from .ai import audit, gateway
 from .ask import questions
 from .api_models import (
     ConfirmInput, DraftInput, EditInput, EntryEdit, EntryInput, EntryPreview, PartyInput, PartyStatement,
-    ProductInput, QuestionInput, SettlementEdit, SettlementInput, SettlementPreview,
+    ProductInput, QuestionInput, SettlementEdit, SettlementInput, SettlementPreview, Tender,
 )
 from .errors import Problem
+from .ledger import reports
 from .platform import catalog as catalogue
 from .platform.db import session
 from .reporting import run_prepared
@@ -220,6 +221,41 @@ def confirm(draft_id: UUID, body: ConfirmInput, token: Token):
 def event_detail(event_id: UUID, token: Token):
     with session(token, capability="shop.read") as (conn, shop, _):
         return ledger.receipt_detail(conn, shop, str(event_id))
+
+
+@app.get("/api/events")
+def list_events(token: Token, kind: str | None = None, account: str | None = None, category: str | None = None,
+                product_id: UUID | None = None, party_id: UUID | None = None, start: date | None = None,
+                end: date | None = None, limit: int = Query(50, ge=1, le=100), before: int | None = Query(None, ge=0)):
+    with session(token, capability="shop.read") as (conn, shop, _):
+        return reports.events(conn, shop, kind=kind, account=account, category=category,
+                              product_id=product_id and str(product_id), party_id=party_id and str(party_id),
+                              start=start, end=end, limit=limit, before=before)
+
+
+@app.get("/api/reports/profit")
+def profit_report(token: Token, start: date | None = None, end: date | None = None):
+    with session(token, capability="shop.read") as (conn, shop, _):
+        return reports.profit(conn, shop, start, end)
+
+
+@app.get("/api/reports/tenders/{tender}")
+def tender_report(tender: Tender, token: Token, start: date | None = None, end: date | None = None,
+                  limit: int = Query(50, ge=1, le=100), before: int | None = Query(None, ge=0)):
+    with session(token, capability="shop.read") as (conn, shop, _):
+        return reports.tender_book(conn, shop, tender, start=start, end=end, limit=limit, before=before)
+
+
+@app.get("/api/reports/stock")
+def stock_report(token: Token):
+    with session(token, capability="shop.read") as (conn, shop, _):
+        return reports.stock(conn, shop)
+
+
+@app.get("/api/reports/trial-balance")
+def trial_balance_report(token: Token, through: date | None = None):
+    with session(token, capability="shop.read") as (conn, shop, _):
+        return reports.trial_balance(conn, shop, through)
 
 
 @app.get("/api/summary")

@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from .registry import METRICS
 from .sql import build_query, execute
 
-LABELS = {"stock": "Stock", "net_sales": "Net sales", "sold_quantity": "Quantity sold", "receivable": "Balance owed"}
+LABELS = {"stock": "Stock", "net_sales": "Net sales", "sold_quantity": "Quantity sold, less returns", "receivable": "Balance owed"}
 PLURALS = {"bottle": "bottles", "packet": "packets", "bag": "bags", "piece": "pieces",
            "carton": "cartons", "box": "boxes", "litre": "litres", "liter": "liters"}
 

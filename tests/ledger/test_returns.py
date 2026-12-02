@@ -86,9 +86,10 @@ def product(shop, name, unit="kg"):
                                                "aliases": []})["id"])
 
 
-def reverse(shop, event_id):
+def reverse(shop, event_id, day=None):
     """Post the exact inverse of an event, as migration 009's own checks define one. The reversal
-    handler is not built yet, so this writes the rows as the writer; the database validates them."""
+    handler is not built yet, so this writes the rows as the writer; the database validates them.
+    The reversal is dated today unless a day is given."""
     draft, reversal = uuid4(), uuid4()
     with shop.session() as (conn, shop_id, actor):
         head = conn.execute("SELECT total_paisa, due_paisa, party_id FROM ledger_events WHERE id = %s",
@@ -99,9 +100,11 @@ def reverse(shop, event_id):
                      "VALUES (%s,%s,1,'{}',%s)", (shop_id, draft, actor))
         conn.execute(
             """INSERT INTO ledger_events (shop_id,id,draft_id,draft_version,idempotency_key,payload_hash,actor_id,
-                                          kind,party_id,total_paisa,paid_paisa,due_paisa,original_event_id,reason)
-               VALUES (%s,%s,%s,1,%s,'test',%s,'reversal',%s,%s,0,0,%s,'Entered by mistake')""",
-            (shop_id, reversal, draft, str(reversal), actor, head["party_id"], head["total_paisa"], event_id))
+                                          kind,party_id,total_paisa,paid_paisa,due_paisa,original_event_id,reason,
+                                          business_date)
+               VALUES (%s,%s,%s,1,%s,'test',%s,'reversal',%s,%s,0,0,%s,'Entered by mistake',
+                       coalesce(%s::date, (statement_timestamp() AT TIME ZONE 'Asia/Karachi')::date))""",
+            (shop_id, reversal, draft, str(reversal), actor, head["party_id"], head["total_paisa"], event_id, day))
         conn.execute(
             """INSERT INTO ledger_lines (shop_id,event_id,line_no,product_id,quantity,unit_price_paisa,gross_paisa,
                    discount_paisa,net_paisa,stock_delta,stock_value_delta_paisa,original_line_no)
