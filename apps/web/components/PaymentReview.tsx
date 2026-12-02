@@ -11,7 +11,7 @@ import {
   type SettlementPreview,
   type Receipt,
 } from "../lib/api";
-import { ReceiptButton } from "./ShopTools";
+import { ReceiptButton } from "./Receipt";
 
 type Props = {
   token: string;

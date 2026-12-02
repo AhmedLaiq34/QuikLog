@@ -10,7 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { eventLabel, money, type Summary } from "../lib/api";
-import { postedAmount } from "./ShopTools";
+import { postedAmount } from "./Receipt";
 
 const metrics = [
   { key: "cash_paisa", label: "Cash on hand", icon: Banknote, color: "mint" },
