@@ -199,7 +199,7 @@ export default function EntryReview({
       {effects.party && (
         <section>
           <h3>Balance with {effects.party.name}</h3>
-          <dl className="receipt-totals" aria-label={`Balance with ${effects.party.name}`}>
+          <dl className="receipt-totals" role="group" aria-label={`Balance with ${effects.party.name}`}>
             <div>
               <dt>Before</dt>
               <dd>{money(effects.party.before)}</dd>

@@ -90,18 +90,20 @@ function TenderRows({
 }
 
 function ProductSelect({
+  label,
   catalog,
   value,
   onChange,
 }: {
+  label: string;
   catalog: Catalog;
   value: string;
   onChange: (id: string) => void;
 }) {
   return (
     <label className="field">
-      Product
-      <select aria-label="Product" value={value} onChange={(e) => onChange(e.target.value)}>
+      {label}
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Choose a product</option>
         {catalog.products.map((p) => (
           <option key={p.id} value={p.id}>
@@ -136,13 +138,13 @@ function OpeningForm({
           onChange={(e) => onChange({ ...form, mode: e.target.value === "debt" ? "debt" : "stock" })}
         >
           <option value="stock">Stock and money</option>
-          <option value="debt">One customer or supplier debt</option>
+          <option value="debt">A customer's or supplier's debt</option>
         </select>
       </label>
       {form.mode === "debt" ? (
         <div className="fields">
           <label className="field">
-            Customer or supplier
+            Account with the debt
             <select value={form.party} onChange={(e) => onChange({ ...form, party: e.target.value })}>
               <option value="">Choose an account</option>
               {catalog.parties.map((p) => (
@@ -168,10 +170,10 @@ function OpeningForm({
             return (
               <fieldset className="capture-line" key={i}>
                 <legend>Stock line {i + 1}</legend>
-                <ProductSelect catalog={catalog} value={line.product} onChange={(product) => setLine(i, { product })} />
+                <ProductSelect label="Stock product" catalog={catalog} value={line.product} onChange={(product) => setLine(i, { product })} />
                 <div className="fields">
                   <label className="field">
-                    Quantity{unit && ` (${unit})`}
+                    Stock quantity{unit && ` (${unit})`}
                     <input
                       inputMode="decimal"
                       value={line.quantity}
@@ -287,7 +289,7 @@ function CountForm({
         return (
           <fieldset className="capture-line" key={i}>
             <legend>Count line {i + 1}</legend>
-            <ProductSelect catalog={catalog} value={line.product} onChange={(product) => setLine(i, { product })} />
+            <ProductSelect label="Counted product" catalog={catalog} value={line.product} onChange={(product) => setLine(i, { product })} />
             <div className="fields">
               <label className="field">
                 Counted quantity{unit && ` (${unit})`}
