@@ -21,7 +21,9 @@ import {
 import Capture from "../components/Capture";
 import Overview from "../components/Overview";
 import Statements from "../components/Statements";
-import { Balances, Catalogue, Questions } from "../components/ShopTools";
+import { Balances } from "../components/Balances";
+import { Catalogue } from "../components/Catalogue";
+import { Questions } from "../components/Questions";
 import { api, type Catalog, type Summary } from "../lib/api";
 
 const pages = [

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { api, eventLabel, money, type Party, type Statement } from "../lib/api";
 import PaymentReview from "./PaymentReview";
-import { ReceiptButton } from "./ShopTools";
+import { ReceiptButton } from "./Receipt";
 
 const selectionKey = "qwiklog.statement-party";
 
