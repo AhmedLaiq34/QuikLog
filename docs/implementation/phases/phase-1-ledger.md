@@ -72,7 +72,7 @@ Remove a worktree only if it was made for Phase 1. Leave the existing ones (`db`
 
 ### 0.6 Kickoff prompt (the owner pastes this into the new session)
 
-> You are the lead of Phase 1 (ledger completion) of Qwiklog. The plan is `/home/ahmed-laiq/code/Generative_AI_Project/.local/worktrees/graph/docs/implementation/phases/phase-1-ledger.md`. Read it fully, starting with section 0, and follow it. I approve the decisions in section 2 as written (D1 to D5 approved by me on 2 December 2026). Use the team of subagents in section 6. Build on local branches. Do not push, open or merge pull requests until I say so. Stop at the gates in 6.3 and report.
+> You are the lead of Phase 1 (ledger completion) of Qwiklog. The plan is `/home/ahmed-laiq/code/Generative_AI_Project/docs/implementation/phases/phase-1-ledger.md`. Read it fully, starting with section 0, and follow it. I approve the decisions in section 2 as written (D1 to D5 approved by me on 2 December 2026). Start the local database with `make -C ops local-db` from `/home/ahmed-laiq/code/Generative_AI_Project`, then create your worktrees from `origin/main` as section 0.5 says. Use the team of subagents in section 6. Build on local branches. Do not push, open or merge pull requests until I say so. Stop at the gates in 6.3 and report.
 
 ---
 
