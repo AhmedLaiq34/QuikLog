@@ -85,6 +85,7 @@ def test_credit_purchase_sale_and_two_party_settlements(shop):
             "party_id": party, "role": role, "name": name, "balance_paisa": remaining,
             "entries": [entry(shop, document, kind, owed, owed, remaining),
                         entry(shop, event, payment_kind, -amount, remaining, None)],
+            "next": None,
         }
     stats = balances(shop)
     expected = {"cash_paisa": 70000, "receivable_paisa": 20000, "payable_paisa": 60000,

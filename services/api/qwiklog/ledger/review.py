@@ -7,11 +7,12 @@ from uuid import UUID
 
 from qwiklog.capture.vocab import base_unit
 from qwiklog.errors import Problem
+from .balances import TENDERS
 
 MAX_PAISA = 2**63 - 1
 QUANTITY = re.compile(r"(?:[0-9]{1,12}(?:\.[0-9]{1,6})?|\.[0-9]{1,6})")
 FIELDS = {"kind", "lines", "party_id", "paid_paisa", "discount_paisa", "issues", "paid_source", "spoken_paid",
-          "spoken_discount", "party_choices"}
+          "spoken_discount", "party_choices", "payments", "reason", "reference_date"}
 LINE_FIELDS = {"product_id", "quantity", "unit_price_paisa", "quoted_unit", "price_source", "spoken_price",
                "spoken_quantity", "choices", "role_note"}
 
@@ -77,6 +78,32 @@ def round_paisa(exact: Fraction) -> int:
     return (2 * exact.numerator + exact.denominator) // (2 * exact.denominator)
 
 
+def payments(value, paid, source):
+    """The tender legs of a sale or purchase, as (tender, amount) pairs, or None with the issues.
+
+    Fallback (docs/decisions/002-ledger.md): with no list, everything paid is cash. The entry graph
+    reports cash only, and drafts saved before tenders existed have no list."""
+    if value is None:
+        return [], ([("cash", paid)] if paid else [])
+    if not isinstance(value, list) or len(value) > 10 or any(
+            not isinstance(item, dict) or item.keys() != {"tender", "amount_paisa"} for item in value):
+        raise Problem(422, "Each payment needs a tender and an amount.")
+    issues = []
+    if source is not None:
+        issues.append("The amount paid was filled in from an earlier total. Enter how much was paid and how.")
+    if any(item["tender"] not in TENDERS for item in value):
+        issues.append("Choose cash, bank or wallet for each payment.")
+    if len({item["tender"] for item in value}) < len(value):
+        issues.append("Each way of paying can appear only once.")
+    if any(not (_paisa(item["amount_paisa"]) and item["amount_paisa"] > 0) for item in value):
+        issues.append("Enter a positive whole-paisa amount for each payment.")
+    elif _paisa(paid) and sum(item["amount_paisa"] for item in value) != paid:
+        issues.append("The payments must add up to the amount paid.")
+    if issues:
+        return issues, None
+    return [], [(item["tender"], item["amount_paisa"]) for item in value]
+
+
 def _allocate(lines, gross, discount):
     if not gross:
         return
@@ -91,7 +118,7 @@ def _allocate(lines, gross, discount):
 
 
 def inspect_payload(conn, shop_id, payload):
-    """Return blockers and priced lines. Unavailable totals are represented by None."""
+    """Return blockers, priced lines, the totals and the tender legs. Unavailable ones are None."""
     if not isinstance(payload, dict):
         raise Problem(422, "The draft payload must be an object.")
     if payload.keys() - FIELDS:
@@ -173,6 +200,10 @@ def inspect_payload(conn, shop_id, payload):
 
     paid = payload.get("paid_paisa")
     due = None
+    legs = None
+    if _paisa(paid):
+        pay_issues, legs = payments(payload.get("payments"), paid, payload.get("paid_source"))
+        issues.extend(pay_issues)
     if not _paisa(paid):
         direction = "pay" if kind == "purchase" else "receive" if kind == "sale" else "exchange"
         issues.append(f"How much cash did you {direction}? Enter zero if the whole amount is on credit.")
@@ -196,4 +227,4 @@ def inspect_payload(conn, shop_id, payload):
             issues.append("Choose a customer for a sale or a supplier for a purchase.")
     elif due:
         issues.append("Choose the customer or supplier who owes or is owed the remaining balance.")
-    return list(dict.fromkeys(issues)), lines, total, due
+    return list(dict.fromkeys(issues)), lines, total, due, legs

@@ -5,6 +5,8 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from qwiklog.errors import Problem
+from .posting import merchandise
+from .posting.base import stock_effects
 from .review import inspect_payload, valid_id
 
 
@@ -31,7 +33,9 @@ def save_revision(conn, shop_id, actor_id, draft_id, version, payload):
         )
 
 
-def lock_revision(conn, shop_id, draft_id, version, *, settlement=None):
+def lock_revision(conn, shop_id, draft_id, version, *, draft_type=None):
+    """Lock a draft at its current version. With a draft type, only a draft of that type opens:
+    "merchandise" (a sale or purchase), "settlement", or an entry kind."""
     draft_id = valid_id(draft_id)
     if draft_id is None:
         raise Problem(404, "Draft not found.")
@@ -50,16 +54,18 @@ def lock_revision(conn, shop_id, draft_id, version, *, settlement=None):
            WHERE shop_id = %s AND draft_id = %s AND version = %s""",
         (shop_id, draft_id, version),
     ).fetchone()["payload"]
-    if settlement is not None and (previous.get("draft_type") == "settlement") != settlement:
+    if draft_type is not None and (previous.get("draft_type") or "merchandise") != draft_type:
         raise Problem(409, "Use the editor for this draft's transaction type.")
     return draft_id, draft["text"], previous
 
 
 def _save_merchandise(conn, shop_id, actor_id, draft_id, text, version, payload):
-    issues, _, total, due = inspect_payload(conn, shop_id, payload)
+    issues, posting = merchandise.prepare(conn, shop_id, payload)
+    _, _, total, due, _ = inspect_payload(conn, shop_id, payload)  # the card shows the figures its issues block
     save_revision(conn, shop_id, actor_id, draft_id, version, payload)
     return {"id": draft_id, "version": version, "text": text, "payload": payload,
-            "total_paisa": total, "due_paisa": due, "issues": issues, "status": "draft"}
+            "total_paisa": total, "due_paisa": due,
+            "issues": issues, "status": "draft", "effects": {"stock": stock_effects(conn, shop_id, posting)}}
 
 
 def create_draft(conn, shop_id, actor_id, text, payload, *, original_transcript=None):
@@ -70,7 +76,7 @@ def create_draft(conn, shop_id, actor_id, text, payload, *, original_transcript=
 
 
 def edit_draft(conn, shop_id, actor_id, draft_id, version, payload):
-    draft_id, text, previous = lock_revision(conn, shop_id, draft_id, version, settlement=False)
+    draft_id, text, previous = lock_revision(conn, shop_id, draft_id, version, draft_type="merchandise")
     if isinstance(payload, dict) and "issues" not in payload:
         payload = {**payload, "issues": previous.get("issues", [])}
     return _save_merchandise(conn, shop_id, actor_id, draft_id, text, version + 1, payload)

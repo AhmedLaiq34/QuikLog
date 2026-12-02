@@ -8,7 +8,8 @@ from uuid import uuid4
 import psycopg
 from psycopg.rows import dict_row
 
-from qwiklog.ledger import confirm, create_draft
+from qwiklog.ledger import confirm
+from qwiklog.ledger.drafts import insert_draft, save_revision
 from qwiklog.platform import manage
 from qwiklog.platform.catalog import catalog
 from qwiklog.platform.db import session
@@ -45,12 +46,15 @@ def test_upgrade_preserves_in_flight_merchandise_review(request, tmp_path, monke
         conn.execute("SELECT set_config('app.shop_id', %s, true), set_config('app.token_hash', %s, true)",
                      (shop, digest))
         product = catalog(conn, shop)["products"][0]
-        draft = create_draft(conn, shop, actor, "Bought one bottle", {
+        # Saved as the old code saved it. The preview that create_draft now makes reads the journal, which
+        # schema 3 does not keep: the shop's cash was a column then.
+        draft_id = insert_draft(conn, shop, actor, "Bought one bottle")
+        save_revision(conn, shop, actor, draft_id, 1, {
             "kind": "purchase", "party_id": None, "paid_paisa": 10000, "discount_paisa": 0,
-            "issues": [], "lines": [{"product_id": product["id"], "quantity": "1",
+            "issues": [], "lines": [{"product_id": str(product["id"]), "quantity": "1",
                                      "unit_price_paisa": 10000}],
         })
-    assert draft["issues"] == []
+    draft = {"id": draft_id, "version": 1}
 
     upgrades = [path for path in sorted(source.glob("*.sql")) if int(path.name[:3]) > 3]
     for upgrade in upgrades:

@@ -8,7 +8,8 @@ from uuid import UUID, uuid4
 
 import psycopg
 
-from qwiklog.ledger import confirm, create_draft, party_statement
+from qwiklog.ledger import confirm, party_statement
+from qwiklog.ledger.drafts import insert_draft, save_revision
 from qwiklog.platform import manage
 from qwiklog.platform.db import session
 
@@ -88,12 +89,14 @@ def test_upgrade_from_schema_8_keeps_every_balance_and_opens_each_shop(request, 
                          ("cogs", 400, None), ("inventory", -400, None)])
         old_post(conn, shop_id, actor_id, "customer_receipt", date(2026, 11, 26), customer, 150, 150, [],
                  [("cash", 150, None), ("receivable", -150, customer)], [(sale, 150)])
-    # A draft that nobody has approved yet.
+    # A draft that nobody has approved yet, saved as the old code saved it. create_draft now previews the
+    # purchase against the journal, which does not hold this shop's cash until 009 opens it.
     with session(token) as (conn, shop_id, actor_id):
-        draft = create_draft(conn, shop_id, actor_id, "Bought one bottle", {
+        draft_id = insert_draft(conn, shop_id, actor_id, "Bought one bottle")
+        save_revision(conn, shop_id, actor_id, draft_id, 1, {
             "kind": "purchase", "party_id": None, "paid_paisa": 10000, "discount_paisa": 0, "issues": [],
             "lines": [{"product_id": str(milk), "quantity": "1", "unit_price_paisa": 10000}]})
-    assert draft["issues"] == []
+    draft = {"id": draft_id, "version": 1}
 
     with session(token) as (conn, shop_id, _):
         cash, stock, accounts = figures(conn, shop_id, 100000)

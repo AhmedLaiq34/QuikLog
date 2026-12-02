@@ -314,6 +314,19 @@ def test_receipt_traces_original_words_and_discount_and_is_shop_scoped(shop, new
         "kind": "purchase", "text": "Owner-corrected entry", "party_name": "Noor",
         "original_transcript": "Original voice entry",
         "total_paisa": 400, "discount_paisa": 50, "due_paisa": 100, "paid_paisa": 300,
+        "reason": None, "reference_date": None, "original_event_id": None, "replaces_event_id": None,
+        "reversed_by": None, "replaced_by": None, "category": None,
+        "payments": [{"tender": "cash", "amount_paisa": 300}],
+        "journal": [
+            {"account": "cash", "delta_paisa": -300, "party_id": None, "category": None},
+            {"account": "payable", "delta_paisa": -100, "party_id": shop.supplier_id, "category": None},
+            {"account": "inventory", "delta_paisa": 222, "party_id": None, "category": None},
+            {"account": "inventory", "delta_paisa": 178, "party_id": None, "category": None},
+        ],
+        "returnable": [
+            {"line_no": 1, "name": "Full Cream Milk 1 L", "unit": "bottle", "quantity": "2.5", "remaining": "2.5"},
+            {"line_no": 2, "name": "Full Cream Milk 1 L", "unit": "bottle", "quantity": "1", "remaining": "1"},
+        ],
         "lines": [
             {"name": "Full Cream Milk 1 L", "unit": "bottle", "quantity": "2.5",
              "unit_price_paisa": 100, "discount_paisa": 28, "net_paisa": 222},
