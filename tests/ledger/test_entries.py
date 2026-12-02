@@ -22,8 +22,8 @@ def new_entry(shop, entry):
         return create_entry(conn, shop_id, actor, entry)
 
 
-def test_the_reversal_has_no_handler_yet(shop):
-    assert "reversal" not in posting.HANDLERS
+def test_a_reversal_is_drafted_by_a_correction_and_never_as_an_entry(shop):
+    assert "reversal" in posting.HANDLERS      # it posts like the other kinds; create_entry still refuses to draft it
     with pytest.raises(Problem) as refused, shop.session() as (conn, shop_id, actor):
         create_entry(conn, shop_id, actor, {"kind": "reversal"})
     assert refused.value.status == 422

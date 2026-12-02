@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 
 from qwiklog.errors import Problem
-from qwiklog.ledger import create_entry, create_settlement, edit_entry
+from qwiklog.ledger import create_correction, create_entry, create_settlement, edit_entry
 from qwiklog.platform.catalog import add_product
 from test_posting import approve, balances, concurrent_confirmations, invoice, line, post
 
@@ -87,9 +87,15 @@ def product(shop, name, unit="kg"):
 
 
 def reverse(shop, event_id, day=None):
-    """Post the exact inverse of an event, as migration 009's own checks define one. The reversal
-    handler is not built yet, so this writes the rows as the writer; the database validates them.
-    The reversal is dated today unless a day is given."""
+    """Reverse an event through the reversal handler: the correction is previewed and approved like any
+    other entry. A back-dated reversal has no handler (back-dating is out of scope for Phase 1), so a
+    day, which test_reports uses to place one in its calendar, still writes the inverse rows as the
+    writer; the database validates them either way."""
+    if day is None:
+        with shop.session() as (conn, shop_id, actor):
+            shown = create_correction(conn, shop_id, actor, event_id, "Entered by mistake", False)["reversal"]
+        assert shown["issues"] == [], shown["issues"]
+        return approve(shop, shown)["event_id"]
     draft, reversal = uuid4(), uuid4()
     with shop.session() as (conn, shop_id, actor):
         head = conn.execute("SELECT total_paisa, due_paisa, party_id FROM ledger_events WHERE id = %s",
@@ -102,8 +108,7 @@ def reverse(shop, event_id, day=None):
             """INSERT INTO ledger_events (shop_id,id,draft_id,draft_version,idempotency_key,payload_hash,actor_id,
                                           kind,party_id,total_paisa,paid_paisa,due_paisa,original_event_id,reason,
                                           business_date)
-               VALUES (%s,%s,%s,1,%s,'test',%s,'reversal',%s,%s,0,0,%s,'Entered by mistake',
-                       coalesce(%s::date, (statement_timestamp() AT TIME ZONE 'Asia/Karachi')::date))""",
+               VALUES (%s,%s,%s,1,%s,'test',%s,'reversal',%s,%s,0,0,%s,'Entered by mistake',%s::date)""",
             (shop_id, reversal, draft, str(reversal), actor, head["party_id"], head["total_paisa"], event_id, day))
         conn.execute(
             """INSERT INTO ledger_lines (shop_id,event_id,line_no,product_id,quantity,unit_price_paisa,gross_paisa,
