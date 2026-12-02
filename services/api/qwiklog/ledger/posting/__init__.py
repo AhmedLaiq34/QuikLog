@@ -12,12 +12,13 @@ from qwiklog.errors import Problem
 from .. import drafts  # a module, not a name: drafts imports this package too
 from ..balances import lock_shop
 from ..review import valid_id
-from . import merchandise, settlement
+from . import expense, merchandise, opening, settlement
 from .base import snapshot
 
 HANDLERS = {
     "sale": merchandise, "purchase": merchandise,
     "customer_receipt": settlement, "supplier_payment": settlement,
+    "opening": opening, "expense": expense,
 }
 
 

@@ -1,10 +1,8 @@
-"""Entry drafts: the generic path for kinds beyond sale, purchase and settlement, and their routes.
+"""Entry drafts: the generic path for the kinds beyond sale, purchase and settlement, and their routes.
 
-No handler for an opening, expense, return or count is built yet. A stand-in expense handler, written
-here from the database's rules for an expense, stands for one so the stored preview, its comparison,
-the effects and the draft types are tested as they will run."""
+The stored preview, its comparison, the effects and the draft types are tested here through the expense,
+the simplest kind with a handler. Each kind's own rules are in its own test module."""
 
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -12,30 +10,14 @@ import pytest
 from qwiklog.errors import Problem
 from qwiklog.ledger import create_entry, create_settlement, edit_draft, edit_entry, edit_settlement
 from qwiklog.ledger import entries, posting
-from qwiklog.ledger.balances import available
-from qwiklog.ledger.posting.base import Posting
 from test_posting import approve, balances, concurrent_confirmations, draft, invoice, line, post
 
-UNBUILT = ("opening", "expense", "sales_return", "purchase_return", "stock_count")
+UNBUILT = ("sales_return", "purchase_return", "stock_count")
 
 
-def standing_expense(conn, shop_id, body):
-    """An expense paid in cash that records how much cash there was: the stand-in handler."""
-    held = available(conn, shop_id)["cash"]
-    amount = body["amount_paisa"]
-    issues = [] if amount <= held else ["The expense exceeds the cash available."]
-    return issues, Posting(
-        kind="expense", total=amount, paid=amount, reason=f"Cash was {held}",
-        journal=(("operating_expense", amount, None, body["category"]), ("cash", -amount, None, None)))
-
-
-@pytest.fixture
-def expense_handler(monkeypatch):
-    monkeypatch.setitem(posting.HANDLERS, "expense", SimpleNamespace(prepare=standing_expense))
-
-
-def expense(amount, category="rent"):
-    return {"kind": "expense", "category": category, "amount_paisa": amount}
+def expense(amount, category="rent", **fields):
+    return {"kind": "expense", "category": category, "amount_paisa": amount,
+            "payments": [{"tender": "cash", "amount_paisa": amount}], **fields}
 
 
 def new_entry(shop, entry):
@@ -61,16 +43,17 @@ def test_the_reversal_has_no_handler_yet(shop):
     assert refused.value.status == 422
 
 
-def test_an_entry_draft_stores_its_input_and_preview_and_effects_describe_the_posting(shop, expense_handler):
-    preview = new_entry(shop, expense(30000))
+def test_an_entry_draft_stores_its_input_and_preview_and_effects_describe_the_posting(shop):
+    entry = expense(30000, reason="June rent")
+    preview = new_entry(shop, entry)
     assert (preview["kind"], preview["status"], preview["version"], preview["issues"]) == ("expense", "draft", 1, [])
-    assert preview["total_paisa"] == 30000 and preview["input"] == expense(30000)
+    assert preview["total_paisa"] == 30000 and preview["input"] == entry
     assert preview["effects"] == {
         "stock": [], "tenders": [{"tender": "cash", "before": 100000, "change": -30000, "after": 70000}],
         "party": None, "credit_paisa": 0, "refund_paisa": 0, "dependents": []}
     with shop.session() as (conn, shop_id, _):
         stored = conn.execute("SELECT payload FROM ledger_revisions WHERE draft_id = %s", (preview["id"],)).fetchone()
-    assert stored["payload"]["draft_type"] == "expense" and stored["payload"]["input"] == expense(30000)
+    assert stored["payload"]["draft_type"] == "expense" and stored["payload"]["input"] == entry
     assert stored["payload"]["preview"]["issues"] == []
     assert stored["payload"]["preview"]["posting"]["journal"][0] == ["operating_expense", 30000, None, "rent"]
 
@@ -80,10 +63,10 @@ def test_an_entry_draft_stores_its_input_and_preview_and_effects_describe_the_po
     with shop.session() as (conn, _, _):
         event = conn.execute("SELECT kind, reason, paid_paisa FROM ledger_events WHERE id = %s",
                              (receipt["event_id"],)).fetchone()
-    assert dict(event) == {"kind": "expense", "reason": "Cash was 100000", "paid_paisa": 30000}
+    assert dict(event) == {"kind": "expense", "reason": "June rent", "paid_paisa": 30000}
 
 
-def test_an_entry_with_issues_cannot_be_approved(shop, expense_handler):
+def test_an_entry_with_issues_cannot_be_approved(shop):
     preview = new_entry(shop, expense(100001))
     assert preview["issues"] == ["The expense exceeds the cash available."]
     before = balances(shop)
@@ -92,31 +75,31 @@ def test_an_entry_with_issues_cannot_be_approved(shop, expense_handler):
     assert refused.value.status == 422 and balances(shop) == before
 
 
-def test_a_stale_preview_is_refused_until_it_is_refreshed(shop, expense_handler):
+def test_a_stale_preview_is_refused_until_it_is_refreshed(shop):
     preview = new_entry(shop, expense(30000))
-    post(shop, invoice("purchase", [line(shop.product_id, 1, 10000)], 10000))   # the cash is no longer what it was
+    post(shop, invoice("purchase", [line(shop.product_id, 8, 10000)], 80000))   # 20,000 of the cash is left
     before = balances(shop)
     with pytest.raises(Problem) as stale:
         approve(shop, preview)
     assert stale.value.status == 409 and stale.value.message == "The figures changed. Refresh the preview."
     assert balances(shop) == before
     with shop.session() as (conn, shop_id, actor):
-        refreshed = edit_entry(conn, shop_id, actor, preview["id"], preview["version"], expense(30000))
+        refreshed = edit_entry(conn, shop_id, actor, preview["id"], preview["version"], expense(15000))
     assert refreshed["version"] == 2
     with pytest.raises(Problem) as old_version:
         approve(shop, preview)
     assert old_version.value.status == 409
-    assert approve(shop, refreshed)["total_paisa"] == 30000
+    assert approve(shop, refreshed)["total_paisa"] == 15000
 
 
-def test_the_same_entry_confirmed_twice_at_once_posts_once(shop, expense_handler):
+def test_the_same_entry_confirmed_twice_at_once_posts_once(shop):
     preview = new_entry(shop, expense(30000))
     results = concurrent_confirmations(shop, [preview, preview], [str(uuid4()), str(uuid4())])
     assert sum(isinstance(result, Problem) for result in results) == 1
     assert balances(shop)["cash_paisa"] == 70000
 
 
-def test_confirm_replays_an_entry_by_key(shop, expense_handler):
+def test_confirm_replays_an_entry_by_key(shop):
     preview = new_entry(shop, expense(30000))
     key = str(uuid4())
     receipt = approve(shop, preview, key)
@@ -125,7 +108,6 @@ def test_confirm_replays_an_entry_by_key(shop, expense_handler):
 
 
 def test_an_entry_draft_of_a_kind_that_lost_its_handler_cannot_post(shop, monkeypatch):
-    monkeypatch.setitem(posting.HANDLERS, "expense", SimpleNamespace(prepare=standing_expense))
     preview = new_entry(shop, expense(30000))
     monkeypatch.delitem(posting.HANDLERS, "expense")
     with pytest.raises(Problem) as refused:
@@ -133,7 +115,7 @@ def test_an_entry_draft_of_a_kind_that_lost_its_handler_cannot_post(shop, monkey
     assert refused.value.status == 422 and balances(shop)["cash_paisa"] == 100000
 
 
-def test_each_editor_opens_only_drafts_of_its_own_type(shop, expense_handler):
+def test_each_editor_opens_only_drafts_of_its_own_type(shop):
     post(shop, invoice("purchase", [line(shop.product_id, 1, 1000)], 0, party=shop.supplier_id))
     entry = new_entry(shop, expense(30000))
     merchandise = draft(shop, invoice("purchase", [line(shop.product_id, 1, 500)], 500))
@@ -157,11 +139,11 @@ def test_each_editor_opens_only_drafts_of_its_own_type(shop, expense_handler):
     assert approve(shop, payment)["total_paisa"] == 400
 
 
-def test_an_entry_draft_cannot_change_kind_when_edited(shop, expense_handler, monkeypatch):
-    monkeypatch.setitem(posting.HANDLERS, "stock_count", SimpleNamespace(prepare=standing_expense))
+def test_an_entry_draft_cannot_change_kind_when_edited(shop):
     entry = new_entry(shop, expense(30000))
+    other = {"kind": "opening", "tenders": [{"tender": "bank", "amount_paisa": 1}]}
     with pytest.raises(Problem) as refused, shop.session() as (conn, shop_id, actor):
-        edit_entry(conn, shop_id, actor, entry["id"], 1, {"kind": "stock_count", "category": "rent", "amount_paisa": 1})
+        edit_entry(conn, shop_id, actor, entry["id"], 1, other)
     assert refused.value.status == 409
 
 

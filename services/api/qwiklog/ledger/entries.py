@@ -60,7 +60,9 @@ def _save(conn, shop_id, actor_id, draft_id, version, entry):
 def create_entry(conn, shop_id, actor_id, entry):
     _handler(entry)
     lock_shop(conn, shop_id)
-    draft_id = insert_draft(conn, shop_id, actor_id, entry.get("note") or LABELS[entry["kind"]])
+    note = entry.get("note")
+    draft_id = insert_draft(conn, shop_id, actor_id,
+                            note.strip() if isinstance(note, str) and note.strip() else LABELS[entry["kind"]])
     return _save(conn, shop_id, actor_id, draft_id, 1, entry)
 
 

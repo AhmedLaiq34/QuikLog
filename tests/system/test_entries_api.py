@@ -1,21 +1,9 @@
-"""The entry routes over HTTP: the contract for every kind, with a stand-in handler for the unbuilt ones."""
-from types import SimpleNamespace
+"""The entry routes over HTTP: the contract for every kind. Each kind's own rules are tested with its handler."""
 from uuid import uuid4
 
 import pytest
 
-from qwiklog.ledger import posting
-from qwiklog.ledger.balances import available
-from qwiklog.ledger.posting.base import Posting
-
 pytestmark = pytest.mark.anyio
-
-
-def spend(conn, shop_id, body):
-    amount = body["amount_paisa"]
-    issues = [] if amount <= available(conn, shop_id)["cash"] else ["The expense exceeds the cash available."]
-    return issues, Posting(kind="expense", total=amount, paid=amount, journal=(
-        ("operating_expense", amount, None, body["category"]), ("cash", -amount, None, None)))
 
 
 def bodies():
@@ -34,7 +22,7 @@ def bodies():
     }
 
 
-@pytest.mark.parametrize("kind", ["opening", "expense", "sales_return", "purchase_return", "stock_count"])
+@pytest.mark.parametrize("kind", ["sales_return", "purchase_return", "stock_count"])
 async def test_every_kind_without_a_handler_answers_422(client, kind):
     response = await client.post("/api/entries", json=bodies()[kind])
     assert response.status_code == 422 and response.json() == {"detail": "This kind of entry cannot be recorded yet."}
@@ -56,8 +44,7 @@ async def test_malformed_entries_are_refused_by_the_models(client, body):
     assert response.status_code == 422 and isinstance(response.json()["detail"], list)
 
 
-async def test_create_edit_and_confirm_an_entry_over_http(client, monkeypatch):
-    monkeypatch.setitem(posting.HANDLERS, "expense", SimpleNamespace(prepare=spend))
+async def test_create_edit_and_confirm_an_entry_over_http(client):
     body = bodies()["expense"]
     created = await client.post("/api/entries", json=body)
     assert created.status_code == 201, created.text
@@ -67,7 +54,7 @@ async def test_create_edit_and_confirm_an_entry_over_http(client, monkeypatch):
         {"tender": "cash", "before": 100000, "change": -500, "after": 99500}]
     assert preview["effects"]["party"] is None and preview["effects"]["dependents"] == []
     edited = await client.put(f"/api/entries/{preview['id']}", json={
-        "version": 1, "entry": {**body, "amount_paisa": 700}})
+        "version": 1, "entry": {**body, "amount_paisa": 700, "payments": [{"tender": "cash", "amount_paisa": 700}]}})
     assert edited.status_code == 200 and edited.json()["version"] == 2 and edited.json()["total_paisa"] == 700
     key = uuid4().hex
     confirm = f"/api/drafts/{preview['id']}/confirm"
