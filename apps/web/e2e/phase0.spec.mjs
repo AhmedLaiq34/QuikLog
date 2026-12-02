@@ -84,7 +84,7 @@ for (const [name, intercept] of [
     await expect(page.getByText(PURCHASE)).toBeVisible();
     await page.getByRole("button", { name: "Check this approval" }).click();
     await expect(page.getByRole("region", { name: "Posted receipt" })).toBeVisible();
-    expect((await summary(page, shop.owner)).recent).toHaveLength(1);
+    expect((await summary(page, shop.owner)).recent.filter((entry) => entry.kind !== "opening")).toHaveLength(1);
 
     await reloadToEntry(page); // settled: the next reload starts clean
     await expect(page.getByLabel("Entry text")).toBeVisible();
@@ -98,7 +98,7 @@ test("0.3: a refused approval unlocks the draft and leaves nothing to recover", 
   await expect(page.getByRole("button", { name: "Leave draft" })).toBeEnabled();
   await reloadToEntry(page);
   await expect(page.getByLabel("Entry text")).toBeVisible();
-  expect((await summary(page, shop.owner)).recent).toEqual([]);
+  expect((await summary(page, shop.owner)).recent.filter((entry) => entry.kind !== "opening")).toEqual([]);
 });
 
 test("0.3: another shop in the same tab does not see the pending entry", async ({ page, shop, request }) => {

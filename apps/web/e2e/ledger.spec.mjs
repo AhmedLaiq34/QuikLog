@@ -60,7 +60,7 @@ test("a model failure keeps the typed words and posts nothing", async ({ page, s
   await createDraft(page, words);
   await expect(page.getByRole("alert").filter({ hasText: "Groq" })).toBeVisible();
   await expect(page.getByLabel("Entry text")).toHaveValue(words);
-  expect((await summary(page, shop.owner)).recent).toEqual([]);
+  expect((await summary(page, shop.owner)).recent.filter((entry) => entry.kind !== "opening")).toEqual([]);
 });
 
 test("a viewer reads the books but cannot draft an entry or ask", async ({ page, shop }) => {

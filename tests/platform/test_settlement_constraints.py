@@ -34,7 +34,11 @@ def new_shop(disposable_database, monkeypatch):
         with session(token) as (conn, _, _):
             parties = {p["role"]: p["id"] for p in conn.execute("SELECT id, role FROM parties")}
             product = conn.execute("SELECT id FROM products").fetchone()["id"]
-        return Shop(token, shop_id, actor, parties["customer"], parties["supplier"], product)
+        shop = Shop(token, shop_id, actor, parties["customer"], parties["supplier"], product)
+        # A sale needs stock: the database refuses to take more than the shop holds.
+        with session(token) as (conn, _, _):
+            opening_stock(conn, shop)
+        return shop
     return create
 
 
@@ -43,7 +47,7 @@ def shop(new_shop):
     return new_shop()
 
 
-def open_event(conn, shop, kind, party, total, paid):
+def open_event(conn, shop, kind, party, total, paid, due=None):
     draft, event = uuid4(), uuid4()
     conn.execute("INSERT INTO ledger_drafts (shop_id,id,text,actor_id) VALUES (%s,%s,'Entry',%s)",
                  (shop.id, draft, shop.actor))
@@ -54,7 +58,21 @@ def open_event(conn, shop, kind, party, total, paid):
                      kind,party_id,total_paisa,paid_paisa,due_paisa)
                     VALUES (%s,%s,%s,1,%s,'test',%s,%s,%s,%s,%s,%s)""",
                  (shop.id, event, draft, str(uuid4()), shop.actor, kind, party, total, paid,
-                  total - paid))
+                  total - paid if due is None else due))
+    return event
+
+
+def opening_stock(conn, shop, quantity=50, cost=5000):
+    event = open_event(conn, shop, "opening", None, cost, 0, due=0)
+    conn.execute("""INSERT INTO ledger_lines
+                    (shop_id,event_id,line_no,product_id,quantity,unit_price_paisa,gross_paisa,
+                     discount_paisa,net_paisa,stock_delta,stock_value_delta_paisa)
+                    VALUES (%s,%s,1,%s,%s,%s,%s,0,%s,%s,%s)""",
+                 (shop.id, event, shop.product, quantity, cost // quantity, cost, cost, quantity, cost))
+    conn.execute("""INSERT INTO ledger_journal (shop_id,event_id,line_no,account,delta_paisa)
+                    VALUES (%s,%s,1,'inventory',%s), (%s,%s,2,'opening_equity',%s)""",
+                 (shop.id, event, cost, shop.id, event, -cost))
+    seal(conn, event)
     return event
 
 
@@ -141,9 +159,10 @@ def test_valid_settlements_split_and_finish_invoices(shop, document, kind):
         assert {r["invoice_id"]: r["applied"] for r in rows} == {first: 100, second: 20}
         rows = conn.execute("""SELECT account, sum(delta_paisa) AS balance FROM ledger_journal
                                WHERE account IN ('cash','receivable','payable') GROUP BY account""")
+        # The demo shop's PKR 1,000 opening cash is a journal entry now.
         assert {r["account"]: r["balance"] for r in rows} == (
-            {"cash": 120, "receivable": 80} if document == "sale" else
-            {"cash": -120, "payable": -80}
+            {"cash": 100120, "receivable": 80} if document == "sale" else
+            {"cash": 99880, "payable": -80}
         )
 
 
@@ -286,7 +305,7 @@ def test_immediate_cash_constraint_cannot_authorize_an_unfunded_payment(shop):
     before = snapshot(shop)
     with pytest.raises(errors.CheckViolation):
         with session(shop.token) as (conn, _, _):
-            conn.execute("SET CONSTRAINTS ledger_cash_available IMMEDIATE")
+            conn.execute("SET CONSTRAINTS ledger_tender_available IMMEDIATE")
             payment(conn, shop, [(bill, 100001)], kind="supplier_payment", amount=100001)
     assert snapshot(shop) == before
 

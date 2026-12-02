@@ -6,6 +6,7 @@ import {
   ArrowRight,
   BookOpen,
   ChevronRight,
+  ClipboardList,
   Eye,
   EyeOff,
   KeyRound,
@@ -14,14 +15,22 @@ import {
   LogOut,
   MessageCircle,
   ReceiptText,
+  Undo2,
+  BarChart3,
   Store,
   Wallet,
   BookOpenText,
 } from "lucide-react";
+import Adjust, { pendingTask } from "../components/Adjust";
 import Capture from "../components/Capture";
+import OtherEntries from "../components/OtherEntries";
 import Overview from "../components/Overview";
+import Reports from "../components/Reports";
 import Statements from "../components/Statements";
-import { Balances, Catalogue, Questions } from "../components/ShopTools";
+import { ReceiptActions, type Task } from "../components/Receipt";
+import { Balances } from "../components/Balances";
+import { Catalogue } from "../components/Catalogue";
+import { Questions } from "../components/Questions";
 import { api, type Catalog, type Summary } from "../lib/api";
 
 const pages = [
@@ -32,6 +41,12 @@ const pages = [
     icon: LayoutDashboard,
   },
   { id: "capture", name: "New entry", heading: "New entry", icon: ReceiptText },
+  {
+    id: "entries",
+    name: "Other entries",
+    heading: "Other entries",
+    icon: ClipboardList,
+  },
   {
     id: "catalogue",
     name: "Catalogue",
@@ -49,6 +64,18 @@ const pages = [
     name: "Statements",
     heading: "Party statements",
     icon: BookOpenText,
+  },
+  {
+    id: "reports",
+    name: "Reports",
+    heading: "Reports",
+    icon: BarChart3,
+  },
+  {
+    id: "adjust",
+    name: "Returns and corrections",
+    heading: "Returns and corrections",
+    icon: Undo2,
   },
   {
     id: "questions",
@@ -243,6 +270,11 @@ function Workspace({
   const [data, setData] = useState(initial);
   const [view, setView] = useState<View>("overview");
   const [returnToDraft, setReturnToDraft] = useState(false);
+  // What was asked of a posted entry (return items, correct it). The key makes each request a new card.
+  const [task, setTask] = useState<(Task & { key: number }) | null>(() => {
+    const pending = pendingTask();
+    return pending && { ...pending, key: 0 };
+  });
   const [catalogueKind, setCatalogueKind] = useState<"product" | "party">("product");
   const [refreshError, setRefreshError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -277,120 +309,146 @@ function Workspace({
       mainHeading.current?.focus({ preventScroll: true }),
     );
   }
+  function startTask(next: Task) {
+    setTask((current) => ({ ...next, key: (current?.key ?? 0) + 1 }));
+    navigate("adjust");
+  }
   return (
-    <div className="workspace">
-      <a className="skip-link" href="#main">
-        Skip to workspace
-      </a>
-      <aside className="sidebar">
-        <Brand />
-        <div className="side-shop">
-          <span className="shop-symbol">
-            <Store size={20} />
-          </span>
-          <div>
-            <strong>Shop ledger</strong>
-            <small>
-              <i />
-              Connected
-            </small>
-          </div>
-        </div>
-        <p className="nav-label">Workspace</p>
-        <nav aria-label="Workspace">
-          {pages.map(({ id, name, icon: Icon }) => (
-            <button
-              type="button"
-              key={id}
-              aria-current={id === view ? "page" : undefined}
-              className={id === view ? "nav-link active" : "nav-link"}
-              onClick={() => navigate(id)}
-            >
-              <Icon size={18} />
-              <span>{name}</span>
-            </button>
-          ))}
-        </nav>
-        <button className="sign-out" onClick={disconnect}>
-          <LogOut size={17} />
-          Disconnect
-        </button>
-      </aside>
-      <div className="workspace-body">
-        <header className="topbar">
-          <span>
-            <Store size={16} />
-            Workspace <ChevronRight size={13} />{" "}
-            <strong>{selected.name}</strong>
-          </span>
-          <span className="top-currency">
-            PKR <b>·</b> Asia/Karachi
-          </span>
-        </header>
-        <main id="main" className="content">
-          <header className="page-heading">
-            <h1 tabIndex={-1} ref={mainHeading}>
-              {selected.heading}
-            </h1>
-          </header>
-          {refreshError && (
-            <div className="error" role="alert">
-              {refreshError}{" "}
-              <button
-                className="btn quiet"
-                disabled={refreshing}
-                onClick={() => void refresh().catch(() => {})}
-              >
-                Retry refresh
-              </button>
+    <ReceiptActions.Provider value={startTask}>
+      <div className="workspace">
+        <a className="skip-link" href="#main">
+          Skip to workspace
+        </a>
+        <aside className="sidebar">
+          <Brand />
+          <div className="side-shop">
+            <span className="shop-symbol">
+              <Store size={20} />
+            </span>
+            <div>
+              <strong>Shop ledger</strong>
+              <small>
+                <i />
+                Connected
+              </small>
             </div>
-          )}
-          <div hidden={view !== "overview"}>
-            <Overview summary={data.summary} navigate={navigate} />
           </div>
-          <div hidden={view !== "capture"}>
-            <Capture
-              active={view === "capture"}
-              token={data.token}
-              catalog={data.catalog}
-              onOpenCatalogue={() => {
-                setCatalogueKind("product");
-                setReturnToDraft(true);
-                navigate("catalogue");
-              }}
-              onPosted={() => void refresh().catch(() => {})}
-            />
-          </div>
-          <div hidden={view !== "catalogue"}>
-            {returnToDraft && (
-              <button type="button" className="btn secondary" onClick={() => navigate("capture")}>
-                Return to draft
+          <p className="nav-label">Workspace</p>
+          <nav aria-label="Workspace">
+            {pages.map(({ id, name, icon: Icon }) => (
+              <button
+                type="button"
+                key={id}
+                aria-current={id === view ? "page" : undefined}
+                className={id === view ? "nav-link active" : "nav-link"}
+                onClick={() => navigate(id)}
+              >
+                <Icon size={18} />
+                <span>{name}</span>
               </button>
+            ))}
+          </nav>
+          <button className="sign-out" onClick={disconnect}>
+            <LogOut size={17} />
+            Disconnect
+          </button>
+        </aside>
+        <div className="workspace-body">
+          <header className="topbar">
+            <span>
+              <Store size={16} />
+              Workspace <ChevronRight size={13} />{" "}
+              <strong>{selected.name}</strong>
+            </span>
+            <span className="top-currency">
+              PKR <b>·</b> Asia/Karachi
+            </span>
+          </header>
+          <main id="main" className="content">
+            <header className="page-heading">
+              <h1 tabIndex={-1} ref={mainHeading}>
+                {selected.heading}
+              </h1>
+            </header>
+            {refreshError && (
+              <div className="error" role="alert">
+                {refreshError}{" "}
+                <button
+                  className="btn quiet"
+                  disabled={refreshing}
+                  onClick={() => void refresh().catch(() => {})}
+                >
+                  Retry refresh
+                </button>
+              </div>
             )}
-            <Catalogue
-              kind={catalogueKind}
-              setKind={setCatalogueKind}
-              token={data.token}
-              catalog={data.catalog}
-              onChanged={refresh}
-            />
-          </div>
-          <div hidden={view !== "balances"}>
-            <Balances token={data.token} summary={data.summary} />
-          </div>
-          <div hidden={view !== "statements"}>
-            <Statements
-              active={view === "statements"}
-              token={data.token}
-              parties={data.catalog.parties}
-              onChanged={refresh}
-            />
-          </div>
-          <div hidden={view !== "questions"}>
-            <Questions token={data.token} />
-          </div>
-        </main>
+            <div hidden={view !== "overview"}>
+              <Overview summary={data.summary} navigate={navigate} />
+            </div>
+            <div hidden={view !== "capture"}>
+              <Capture
+                active={view === "capture"}
+                token={data.token}
+                catalog={data.catalog}
+                onOpenCatalogue={() => {
+                  setCatalogueKind("product");
+                  setReturnToDraft(true);
+                  navigate("catalogue");
+                }}
+                onPosted={() => void refresh().catch(() => {})}
+              />
+            </div>
+            <div hidden={view !== "entries"}>
+              <OtherEntries
+                token={data.token}
+                catalog={data.catalog}
+                onPosted={() => void refresh().catch(() => {})}
+              />
+            </div>
+            <div hidden={view !== "catalogue"}>
+              {returnToDraft && (
+                <button type="button" className="btn secondary" onClick={() => navigate("capture")}>
+                  Return to draft
+                </button>
+              )}
+              <Catalogue
+                kind={catalogueKind}
+                setKind={setCatalogueKind}
+                token={data.token}
+                catalog={data.catalog}
+                onChanged={refresh}
+              />
+            </div>
+            <div hidden={view !== "balances"}>
+              <Balances token={data.token} summary={data.summary} />
+            </div>
+            <div hidden={view !== "statements"}>
+              <Statements
+                active={view === "statements"}
+                token={data.token}
+                parties={data.catalog.parties}
+                onChanged={refresh}
+              />
+            </div>
+            <div hidden={view !== "reports"}>
+              <Reports token={data.token} active={view === "reports"} />
+            </div>
+            <div hidden={view !== "adjust"}>
+              <Adjust
+                key={task?.key}
+                token={data.token}
+                catalog={data.catalog}
+                task={task}
+                onPosted={() => void refresh().catch(() => {})}
+                onDone={() => setTask(null)}
+              />
+            </div>
+            <div hidden={view !== "questions"}>
+              <Questions token={data.token} />
+            </div>
+          </main>
+        </div>
       </div>
-    </div>
+    </ReceiptActions.Provider>
   );
 }

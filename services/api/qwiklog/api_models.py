@@ -55,18 +55,29 @@ class EditInput(Body):
     payload: dict[str, Any]
 
 
+class ReplacementRef(Body):
+    draft_id: Annotated[UUID, Field(strict=False)]
+    version: int = Field(ge=1)
+
+
 class ConfirmInput(Body):
     version: int = Field(ge=1)
     key: str = Field(min_length=1, max_length=128)
+    replacement: ReplacementRef | None = None  # a reversal is confirmed with the draft that replaces its entry
 
 
 RecordID = Annotated[UUID, Field(strict=False)]
+Day = Annotated[date, Field(strict=False)]
+Tender = Literal["cash", "bank", "wallet"]
+Paisa = Annotated[int, Field(ge=0, le=2**53 - 1)]
+Quantity = Annotated[str, StringConstraints(max_length=20)]
 
 
 class SettlementInput(Body):
     party_id: RecordID
     amount_paisa: int = Field(gt=0, le=2**53 - 1)
     invoice_id: RecordID | None = None
+    tender: Tender = "cash"  # fallback: drafts saved before tenders existed, and callers that do not choose
 
 
 class SettlementEdit(SettlementInput):
@@ -97,6 +108,139 @@ class SettlementAllocation(BaseModel):
     amount_paisa: int
 
 
+class PaymentInput(Body):
+    tender: Tender
+    amount_paisa: Paisa  # zero and repeated tenders are issues on the card, not refusals
+
+
+class EntryBase(Body):
+    reason: Annotated[str, StringConstraints(min_length=1, max_length=500)] | None = None
+    reference_date: Day | None = None
+
+
+class OpeningStock(Body):
+    product_id: RecordID
+    quantity: Quantity
+    cost_paisa: Paisa | None = None  # a line with no cost is an issue on the card
+
+
+class OpeningInput(EntryBase):
+    kind: Literal["opening"]
+    stock: list[OpeningStock] = Field(default_factory=list, max_length=100)
+    tenders: list[PaymentInput] = Field(default_factory=list, max_length=3)
+    party_id: RecordID | None = None
+    amount_paisa: Paisa | None = None
+
+
+class ExpenseInput(EntryBase):
+    kind: Literal["expense"]
+    category: Literal["rent", "utilities", "wages", "transport", "cleaning", "packaging", "repairs",
+                      "fees", "other"]
+    amount_paisa: Paisa
+    payments: list[PaymentInput] | None = Field(default=None, max_length=3)
+    note: ShortText | None = None
+
+
+class SalesReturnLine(Body):
+    original_line_no: int = Field(ge=1)
+    quantity: Quantity
+    condition: Literal["resalable", "damaged"]
+
+
+class SalesReturnInput(EntryBase):
+    kind: Literal["sales_return"]
+    original_event_id: RecordID
+    lines: list[SalesReturnLine] = Field(max_length=100)
+    payments: list[PaymentInput] | None = Field(default=None, max_length=3)
+
+
+class PurchaseReturnLine(Body):
+    original_line_no: int = Field(ge=1)
+    quantity: Quantity
+    credit_paisa: Paisa
+
+
+class PurchaseReturnInput(EntryBase):
+    kind: Literal["purchase_return"]
+    original_event_id: RecordID
+    lines: list[PurchaseReturnLine] = Field(max_length=100)
+    payments: list[PaymentInput] | None = Field(default=None, max_length=3)
+
+
+class StockCountLine(Body):
+    product_id: RecordID
+    counted_quantity: Quantity
+    value_paisa: Paisa | None = None  # the value of a surplus
+
+
+class StockCountInput(EntryBase):
+    kind: Literal["stock_count"]
+    reason: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    lines: list[StockCountLine] = Field(max_length=100)
+
+
+EntryInput = Annotated[
+    OpeningInput | ExpenseInput | SalesReturnInput | PurchaseReturnInput | StockCountInput,
+    Field(discriminator="kind"),
+]
+
+
+class EntryEdit(Body):
+    version: int = Field(ge=1)
+    entry: EntryInput
+
+
+class StockEffect(BaseModel):
+    product_id: UUID
+    name: str
+    unit: str
+    before: str
+    change: str
+    after: str
+    average_value_paisa: int | None = None  # a count's surplus line: the moving-average value, never filled in
+
+
+class TenderEffect(BaseModel):
+    tender: Tender
+    before: int
+    change: int
+    after: int
+
+
+class PartyEffect(BaseModel):
+    id: UUID
+    name: str
+    before: int
+    change: int
+    after: int
+
+
+class Dependent(BaseModel):
+    event_id: UUID
+    kind: str
+    business_date: date
+
+
+class EntryEffects(BaseModel):
+    stock: list[StockEffect]
+    tenders: list[TenderEffect]
+    party: PartyEffect | None
+    credit_paisa: int
+    refund_paisa: int
+    dependents: list[Dependent]
+
+
+class EntryPreview(BaseModel):
+    id: UUID
+    version: int
+    kind: Literal["opening", "expense", "sales_return", "purchase_return", "stock_count", "reversal"]
+    status: Literal["draft"]
+    input: dict[str, Any]
+    issues: list[str]
+    total_paisa: int | None
+    effects: EntryEffects
+
+
 class SettlementPreview(BaseModel):
     id: UUID
     version: int
@@ -104,6 +248,7 @@ class SettlementPreview(BaseModel):
     party_id: UUID
     amount_paisa: int
     invoice_id: UUID | None
+    tender: Tender
     balance_before_paisa: int
     balance_after_paisa: int
     allocations: list[SettlementAllocation]
@@ -113,7 +258,8 @@ class SettlementPreview(BaseModel):
 
 class StatementEntry(BaseModel):
     event_id: UUID
-    kind: Literal["sale", "purchase", "customer_receipt", "supplier_payment"]
+    kind: Literal["sale", "purchase", "customer_receipt", "supplier_payment", "opening",
+                  "sales_return", "purchase_return", "reversal"]
     business_date: date
     delta_paisa: int
     balance_paisa: int
@@ -126,3 +272,14 @@ class PartyStatement(BaseModel):
     role: Literal["customer", "supplier"]
     balance_paisa: int
     entries: list[StatementEntry]
+    next: int | None  # pass as `before` for the entries before these
+
+
+class CorrectionInput(Body):
+    reason: Annotated[str, StringConstraints(min_length=1, max_length=500)]
+    replace: bool
+
+
+class CorrectionPreview(BaseModel):
+    reversal: EntryPreview
+    replacement: dict[str, Any] | None  # the replacement draft as its own kind of card shows it

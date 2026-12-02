@@ -4,24 +4,28 @@ import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { api, eventLabel, money, type Party, type Statement } from "../lib/api";
 import PaymentReview from "./PaymentReview";
-import { ReceiptButton } from "./ShopTools";
+import { ReceiptButton } from "./Receipt";
 
 const selectionKey = "qwiklog.statement-party";
 
 function PartyStatement({
   token,
   partyId,
+  through,
   active,
   onChanged,
   onLocked,
 }: {
   token: string;
   partyId: string;
+  through: string; // business date the statement is read through, or ""
   active: boolean;
   onChanged: () => Promise<void>;
   onLocked: (locked: boolean) => void;
 }) {
   const [statement, setStatement] = useState<Statement | null>(null);
+  // Entries before the newest page, added on request; each page the service sends is oldest first.
+  const [older, setOlder] = useState<{ entries: Statement["entries"]; next: number | null } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const refresh = useRef<(() => Promise<void>) | null>(null);
@@ -38,10 +42,14 @@ function PartyStatement({
       try {
         const next = await api<Statement>(
           token,
-          `/api/parties/${encodeURIComponent(partyId)}/statement`,
+          `/api/parties/${encodeURIComponent(partyId)}/statement` +
+            (through ? `?through=${encodeURIComponent(through)}` : ""),
           { signal: request.signal },
         );
-        if (!request.signal.aborted) setStatement(next);
+        if (!request.signal.aborted) {
+          setStatement(next);
+          setOlder(null);
+        }
       } catch (failure) {
         if (!request.signal.aborted) {
           setError(
@@ -60,7 +68,28 @@ function PartyStatement({
       pending?.abort();
       refresh.current = null;
     };
-  }, [active, partyId, token]);
+  }, [active, partyId, token, through]);
+
+  const next = older ? older.next : (statement?.next ?? null);
+  const entries = [...(older?.entries ?? []), ...(statement?.entries ?? [])];
+
+  async function showEarlier() {
+    if (typeof next !== "number") return;
+    setLoading(true);
+    setError("");
+    try {
+      const page = await api<Statement>(
+        token,
+        `/api/parties/${encodeURIComponent(partyId)}/statement?before=${next}` +
+          (through ? `&through=${encodeURIComponent(through)}` : ""),
+      );
+      setOlder({ entries: [...page.entries, ...(older?.entries ?? [])], next: page.next });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not load earlier entries.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function afterPosting() {
     await Promise.all([refresh.current?.(), onChanged()]);
@@ -108,7 +137,7 @@ function PartyStatement({
                 <dd>{money(statement.balance_paisa)}</dd>
               </div>
             </dl>
-            {statement.entries.length === 0 ? (
+            {entries.length === 0 ? (
               <p className="empty">
                 No credit{" "}
                 {statement.role === "customer" ? "sales" : "purchases"} or
@@ -133,7 +162,7 @@ function PartyStatement({
                     </tr>
                   </thead>
                   <tbody>
-                    {statement.entries.map((entry) => (
+                    {entries.map((entry) => (
                       <tr key={entry.event_id}>
                         <td>
                           <time dateTime={entry.business_date}>
@@ -165,13 +194,20 @@ function PartyStatement({
                 </table>
               </div>
             )}
+            {typeof next === "number" && (
+              <div>
+                <button type="button" className="btn secondary" disabled={loading} onClick={() => void showEarlier()}>
+                  Show earlier entries
+                </button>
+              </div>
+            )}
           </>
         )}
       </section>
       {statement && (
         <PaymentReview
           token={token}
-          statement={statement}
+          statement={{ ...statement, entries }}
           onPosted={afterPosting}
           onLocked={onLocked}
         />
@@ -200,6 +236,7 @@ export default function Statements({
     }
   });
   const [locked, setLocked] = useState(false);
+  const [through, setThrough] = useState("");
   const party = parties.find((item) => item.id === partyId);
 
   function selectParty(id: string) {
@@ -247,11 +284,23 @@ export default function Statements({
             Add a customer or supplier in Catalogue to open their statement.
           </p>
         )}
+        {party && (
+          <label className="field">
+            Statement through (business date)
+            <input
+              type="date"
+              value={through}
+              onChange={(event) => setThrough(event.target.value)}
+              disabled={locked}
+            />
+          </label>
+        )}
       </div>
       {party && (
         <PartyStatement
           key={party.id}
           partyId={party.id}
+          through={through}
           token={token}
           active={active}
           onChanged={onChanged}

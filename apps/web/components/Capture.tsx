@@ -19,7 +19,9 @@ import {
   fromPkr,
   money,
   sendJson,
+  tenderLabel,
   toPkr,
+  type Bundle,
   type Catalog,
   type Draft,
   type Payload,
@@ -28,12 +30,15 @@ import {
   type SpokenQuantity,
 } from "../lib/api";
 import AudioCapture from "./AudioCapture";
+import { confirmRequest, ownReceipt } from "../lib/correction";
+import { StockChange } from "./EntryReview";
+import { ReceiptButton } from "./Receipt";
 
 interface Props {
   token: string;
   catalog: Catalog;
   onPosted: () => void;
-  onOpenCatalogue: () => void;
+  onOpenCatalogue?: () => void; // absent where leaving the draft is not possible, as in a correction
 }
 
 type EditableLine = {
@@ -52,6 +57,8 @@ type EditableFields = {
   party: string;
   partyChoices?: string[];
   cash: string;
+  bank: string;
+  wallet: string;
   discount: string;
   lines: EditableLine[];
   paidSource?: "total"; // the cash was filled in from the total, because the words say cash
@@ -145,11 +152,14 @@ function Offered({
 }
 
 function toFields(payload: Payload): EditableFields {
+  const paid = (tender: string) => payload.payments?.find((p) => p.tender === tender)?.amount_paisa ?? null;
   return {
     kind: payload.kind,
     party: payload.party_id ?? "",
     partyChoices: payload.party_choices,
-    cash: toPkr(payload.paid_paisa),
+    cash: toPkr(payload.payments ? paid("cash") : payload.paid_paisa),
+    bank: toPkr(paid("bank")),
+    wallet: toPkr(paid("wallet")),
     discount: toPkr(payload.discount_paisa),
     lines: payload.lines.map((line) => ({
       product: line.product_id ?? "",
@@ -202,7 +212,7 @@ function errorText(cause: unknown) {
 // Saved before an approval is sent, as payments do, so a reply lost in transit is not a lost draft.
 // One approval can be unresolved at a time: the card is locked until it is settled.
 const checkpoint = "qwiklog.pending-entry";
-type Pending = { draft: Draft; transcript: string };
+type Pending = { draft: Draft; transcript: string; bundle?: Bundle };
 
 function readPending(catalog: Catalog): Pending | null {
   try {
@@ -239,7 +249,7 @@ function Source({ title, value }: { title: string; value: string }) {
   );
 }
 
-function Review({
+export function Review({
   token,
   catalog,
   onPosted,
@@ -248,16 +258,18 @@ function Review({
   transcript,
   onNew,
   recovered,
+  bundle,
 }: Props & {
   initial: Draft;
   transcript: string;
   onNew: () => void;
   recovered: boolean;
+  bundle?: Bundle; // the draft replaces an entry: approving it posts that entry's reversal too
 }) {
   const [draft, setDraft] = useState(initial);
   const [fields, setFields] = useState(() => toFields(initial.payload));
   const [resolved, setResolved] = useState<string[]>([]);
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [receipt, setReceipt] = useState<(Receipt & { reversal_event_id?: string }) | null>(null);
   const [busy, setBusy] = useState<"save" | "post" | null>(null);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -286,11 +298,12 @@ function Review({
     // A total filled in as cash no longer holds once the cash, discount or items change.
     setFields((current) => {
       const retotal = "discount" in patch || "lines" in patch;
+      const split = "bank" in patch || "wallet" in patch;
       return {
         ...current,
-        // The filled-in amount itself is wrong once the total changes, so it is cleared.
-        ...(current.paidSource && retotal && { cash: "" }),
-        ...((retotal || "cash" in patch) && { paidSource: undefined }),
+        // The filled-in amount itself is wrong once the total changes or part is paid another way, so it is cleared.
+        ...(current.paidSource && (retotal || split) && { cash: "" }),
+        ...((retotal || split || "cash" in patch) && { paidSource: undefined }),
         ...patch,
       };
     });
@@ -338,14 +351,25 @@ function Review({
         throw new Error(
           "Enter an invoice discount in PKR, or zero for no discount.",
         );
+      const cash = readPkr(fields.cash, "the cash amount");
+      const bank = readPkr(fields.bank, "the bank amount");
+      const wallet = readPkr(fields.wallet, "the wallet amount");
+      // A bank or wallet row means the payments are sent, and the paid amount is what they add up to.
+      const split = bank !== null || wallet !== null;
+      const payments = split
+        ? ([["cash", cash], ["bank", bank], ["wallet", wallet]] as const).flatMap(([tender, amount_paisa]) =>
+            amount_paisa === null ? [] : [{ tender, amount_paisa }],
+          )
+        : undefined;
       const payload: Payload = {
         kind: fields.kind,
         party_id: fields.party || null,
         party_choices: fields.partyChoices,
-        paid_paisa: readPkr(fields.cash, "the cash amount"),
+        paid_paisa: payments ? payments.reduce((sum, p) => sum + p.amount_paisa, 0) : cash,
+        payments,
         discount_paisa: discount,
         issues: issues.filter((issue) => !resolved.includes(issue)),
-        paid_source: fields.paidSource,
+        paid_source: split ? undefined : fields.paidSource,
         spoken_paid: fields.spokenPaid,
         spoken_discount: fields.spokenDiscount,
         lines: fields.lines.map((line, i) => ({
@@ -396,18 +420,14 @@ function Review({
     let savedForReload = true;
     if (!receipt) {
       try {
-        sessionStorage.setItem(checkpoint, JSON.stringify({ draft, transcript }));
+        sessionStorage.setItem(checkpoint, JSON.stringify({ draft, transcript, bundle }));
       } catch {
         savedForReload = false;
       }
     }
     try {
-      const key = `${draft.id}:${draft.version}`;
-      const result = await api<Receipt>(
-        token,
-        `/api/drafts/${draft.id}/confirm`,
-        sendJson("POST", { version: draft.version, key }),
-      );
+      const { path, body } = confirmRequest(draft, bundle);
+      const result = ownReceipt(await api<Receipt>(token, path, sendJson("POST", body)), bundle);
       if (receipt && receipt.event_id !== result.event_id)
         throw new Error(
           "The receipt has a different event ID. Check the ledger before continuing.",
@@ -457,10 +477,14 @@ function Review({
             <dt>Total</dt>
             <dd>{money(receipt.total_paisa)}</dd>
           </div>
-          <div>
-            <dt>Cash</dt>
-            <dd>{money(draft.payload.paid_paisa)}</dd>
-          </div>
+          {(draft.payload.payments ?? [{ tender: "cash" as const, amount_paisa: draft.payload.paid_paisa ?? 0 }]).map(
+            (p) => (
+              <div key={p.tender}>
+                <dt>{tenderLabel(p.tender)}</dt>
+                <dd>{money(p.amount_paisa)}</dd>
+              </div>
+            ),
+          )}
           <div>
             <dt>Amount due</dt>
             <dd>{money(receipt.due_paisa)}</dd>
@@ -470,6 +494,11 @@ function Review({
           <strong>Ledger event ID</strong>
           <p className="receipt-id">{receipt.event_id}</p>
         </div>
+        {receipt.reversal_event_id && (
+          <p>
+            Reversal of the entry it replaces: <ReceiptButton token={token} eventId={receipt.reversal_event_id} />
+          </p>
+        )}
         <Source
           title={transcript ? "Original transcript" : "Original entry"}
           value={transcript || draft.text}
@@ -677,7 +706,7 @@ function Review({
           );
         })}
         <div className="toolbar">
-          {fields.lines.some((line) => !line.product) && (
+          {onOpenCatalogue && fields.lines.some((line) => !line.product) && (
             <button type="button" className="btn secondary" disabled={frozen} onClick={onOpenCatalogue}>
               Add a missing product to catalogue
             </button>
@@ -741,6 +770,17 @@ function Review({
             />
           )}
         </div>
+        {(["bank", "wallet"] as const).map((tender) => (
+          <label className="field" key={tender}>
+            {tenderLabel(tender)} {fields.kind === "sale" ? "received" : "paid"} (PKR)
+            <input
+              inputMode="decimal"
+              disabled={frozen}
+              value={fields[tender]}
+              onChange={(e) => edit({ [tender]: e.target.value })}
+            />
+          </label>
+        ))}
       </div>
       {issues.length > 0 && (
         <div className="capture-issues notice">
@@ -773,22 +813,25 @@ function Review({
           Save your changes to review the revised total and amount due.
         </p>
       ) : (
-        <dl className="capture-totals">
-          <div>
-            <dt>Invoice total</dt>
-            <dd>{money(draft.total_paisa)}</dd>
-          </div>
-          <div>
-            <dt>
-              {fields.kind === "purchase"
-                ? "Owed to supplier"
-                : fields.kind === "sale"
-                  ? "Due from customer"
-                  : "Amount due"}
-            </dt>
-            <dd>{money(draft.due_paisa)}</dd>
-          </div>
-        </dl>
+        <>
+          <dl className="capture-totals">
+            <div>
+              <dt>Invoice total</dt>
+              <dd>{money(draft.total_paisa)}</dd>
+            </div>
+            <div>
+              <dt>
+                {fields.kind === "purchase"
+                  ? "Owed to supplier"
+                  : fields.kind === "sale"
+                    ? "Due from customer"
+                    : "Amount due"}
+              </dt>
+              <dd>{money(draft.due_paisa)}</dd>
+            </div>
+          </dl>
+          <StockChange stock={draft.effects?.stock ?? []} />
+        </>
       )}
       {info && (
         <p className="notice" role="status">
@@ -902,6 +945,7 @@ export default function Capture({
         transcript={mode === "audio" ? transcript : ""}
         onNew={newEntry}
         recovered={!!pending}
+        bundle={pending?.bundle}
       />
     );
 

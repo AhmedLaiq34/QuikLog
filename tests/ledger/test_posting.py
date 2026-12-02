@@ -73,7 +73,7 @@ def test_partial_credit_reconciles_journal_stock_and_cash(shop):
         events = conn.execute("""
             SELECT event_id, SUM(delta_paisa) AS balance FROM ledger_journal GROUP BY event_id
         """).fetchall()
-        assert len(events) == 3 and all(row["balance"] == 0 for row in events)
+        assert len(events) == 4 and all(row["balance"] == 0 for row in events)
         discrepancies = conn.execute("""
             WITH movements AS (
                 SELECT event_id, SUM(stock_value_delta_paisa) AS amount
@@ -209,7 +209,7 @@ def test_concurrent_retries_receive_one_receipt(shop):
     assert isinstance(first, dict) and first == second
     assert str(first["draft_id"]) == str(purchase["id"])
     stats = balances(shop)
-    assert [str(row["event_id"]) for row in stats["recent"]] == [str(first["event_id"])]
+    assert [str(row["event_id"]) for row in stats["recent"] if row["kind"] != "opening"] == [str(first["event_id"])]
     assert quantity(stats, shop.product_id) == 2 and stats["cash_paisa"] == 80000
 
 
@@ -222,7 +222,7 @@ def test_competing_sales_cannot_issue_the_same_last_unit(shop):
     after = balances(shop)
     assert after["cash_paisa"] == 105000 and after["net_sales_paisa"] == 15000
     assert after["inventory_paisa"] == 0 and after["cogs_paisa"] == 10000
-    assert len(after["recent"]) == 2
+    assert len(after["recent"]) == 3
 
 
 def test_shop_isolation_on_draft_confirmation_and_reporting(shop, new_shop):
@@ -239,7 +239,7 @@ def test_shop_isolation_on_draft_confirmation_and_reporting(shop, new_shop):
                 f"SELECT event_id FROM {view} WHERE event_id IN (%s, %s)", foreign_ids,
             ).fetchall()
             assert rows == []
-    assert balances(other)["recent"] == []
+    assert [row["kind"] for row in balances(other)["recent"]] == ["opening"]
     assert balances(other)["cash_paisa"] == 100000
 
 
@@ -314,6 +314,19 @@ def test_receipt_traces_original_words_and_discount_and_is_shop_scoped(shop, new
         "kind": "purchase", "text": "Owner-corrected entry", "party_name": "Noor",
         "original_transcript": "Original voice entry",
         "total_paisa": 400, "discount_paisa": 50, "due_paisa": 100, "paid_paisa": 300,
+        "reason": None, "reference_date": None, "original_event_id": None, "replaces_event_id": None,
+        "reversed_by": None, "replaced_by": None, "category": None,
+        "payments": [{"tender": "cash", "amount_paisa": 300}],
+        "journal": [
+            {"account": "cash", "delta_paisa": -300, "party_id": None, "category": None},
+            {"account": "payable", "delta_paisa": -100, "party_id": shop.supplier_id, "category": None},
+            {"account": "inventory", "delta_paisa": 222, "party_id": None, "category": None},
+            {"account": "inventory", "delta_paisa": 178, "party_id": None, "category": None},
+        ],
+        "returnable": [
+            {"line_no": 1, "name": "Full Cream Milk 1 L", "unit": "bottle", "quantity": "2.5", "remaining": "2.5"},
+            {"line_no": 2, "name": "Full Cream Milk 1 L", "unit": "bottle", "quantity": "1", "remaining": "1"},
+        ],
         "lines": [
             {"name": "Full Cream Milk 1 L", "unit": "bottle", "quantity": "2.5",
              "unit_price_paisa": 100, "discount_paisa": 28, "net_paisa": 222},

@@ -361,8 +361,7 @@ def draft(text: str, catalog: dict, reading, shortlists: dict, readings: dict, c
     if states_digital_payment(text) and (fact is None or fact.value == 0 or not names_cash(fact.source)
                                          or states_digital_payment(fact.source)):
         # Only money the words themselves call cash may be recorded beside a digital payment.
-        issues.append("Your words mention a digital or bank payment. Only cash can be recorded: "
-                      "enter the cash amount, or 0.")
+        issues.append("Your words mention a digital or bank payment. Enter how much was paid and how.")
     elif fact is None:
         if heard:
             missed("paid", None, heard)
