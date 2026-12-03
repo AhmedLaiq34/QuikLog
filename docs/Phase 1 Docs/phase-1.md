@@ -144,3 +144,12 @@ Owner: update the database to match the code; yes to an empty expense category; 
 - Exported every public table to `.local/backups/qwiklog-before-009-20261203-180111/` (7 shops, 70 unposted drafts, no ledger events). `manage migrate` applied 007, 008, 009. Demo shop: one `opening` event of 100,000 paisa at sequence 0 under the all-zero actor, dated 2026-12-03. `opening_cash_paisa` gone. API `/api/ready` ready; summary cash 100,000.
 - Tests written first and seen to fail (2 web unit, 1 backend), then the changes: `lib/entries.ts`, `OtherEntries.tsx`, `ReturnItems.tsx`, `lib/api.ts`, `posting/returns.py`.
 - Gate: backend 951 passed, ruff clean, pilot identical, web unit 12 passed, `tsc --noEmit` and production build pass, browser tests 43 passed (the first run was cut off when the session ended and was repeated).
+
+## 3 December 2026: pull request 23 merged
+
+At the owner's instruction the documents and the two changes were committed (`32306b2`, `12a858a`), pushed to `docs/phase-1` and merged into `main` by fast-forward as PR 23 at 19:04 Pakistan time, seconds after it opened and without waiting for CI. Both CI runs on `12a858a` then succeeded: pull request 47122520051 and `main` 47122543395.
+
+## 3 December 2026: the next direction for Ask, handed off
+
+The owner described asking the ledger by voice or Roman Urdu through an agent with read-only tools and a knowledge base. Nothing was designed or built. Written: [Ask_Brainstorm_Handoff.md](Ask_Brainstorm_Handoff.md) for a design session, the prompt for that session in `PHASE_PROMPTS/` (git-ignored), and section 2 of [Phase_1_Handoff.md](Phase_1_Handoff.md) for the orchestrator. No product code or build plan change.
+
