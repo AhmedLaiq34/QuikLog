@@ -118,6 +118,10 @@ Deferred constraint triggers on `ledger_events`, one per kind, each checking tha
 
 `payload_hash` for an opening posted by the SQL function (`qwiklog_post_opening_cash`) is the marker `migration-009`, because `confirm()`'s digest is computed over Python's JSON text and a migration cannot reproduce it.
 
+## Supplier credit of zero
+
+Decided by the owner on 3 December 2026. A supplier return line may carry a credit of 0 only with a reason: without one it is an issue ("Line N: with no supplier credit the goods are booked as a loss. Give the reason."). The web card also warns while a line's credit is 0. The check is in `posting/returns.py`; the database does not enforce it.
+
 ## Reversal dates
 
 A reversal counts in reports on the day it is posted, not on the day of the entry it reverses (3.11). If a sale of yesterday is reversed today, yesterday's profit still shows it and today's shows the negative. Over all dates they cancel. A customer statement through yesterday still shows the sale outstanding. `reference_date` is stored and shown on the receipt, and no report or filter uses it. The owner is told this on the correction card and in the README. (P8 finding F4.)
@@ -132,11 +136,10 @@ A reversal counts in reports on the day it is posted, not on the day of the entr
 
 Silent defaults found by the P8 review that do not touch what a posting records, and so are not in the register's accounting rows: a draft without `draft_type` is read as a sale or purchase (`lock_revision`; drafts saved before the upgrade); `insert_draft` leaves out the `replaces_event_id` column when there is none, so it still runs on a pre-009 schema (the upgrade tests); the migrated opening entry takes today's date when the shop has no events; drafts of the new kinds get a fixed text label when the owner wrote no note. Every one of these is also listed in the build plan's register.
 
-The web also has preselected choices, found on 3 December 2026: the expense form starts on the category Rent (`apps/web/lib/entries.ts`), and a new receipt or payment card starts on Cash (`PaymentReview.tsx`). Both are in the build plan's register.
+A new receipt or payment card in the web starts on Cash (`PaymentReview.tsx`); it is in the build plan's register. The expense form preselected Rent until 3 December 2026; it now starts with no category and sends nothing until one is chosen.
 
 ## Open findings from the P8 review
 
-- **Supplier return with a credit of zero** is accepted with no issue: the event total is 0, no tender moves and the whole carrying value goes to `purchase_return_variance` as a loss. The specification says the supplier's credit amount is required. Decision pending with the owner (build plan section 18).
 - **Database checks for returns** bound quantity, net and cost and require exact recovery once the whole quantity is back, as 3.7 says. The proportional rounded share of 3.4 is computed only in Python (40 randomised trials recovered every line exactly). A stricter trigger is possible.
 - Three idempotency-key limits exist: 128 characters in `ConfirmInput` (the only one reached over HTTP), 200 in `confirm()` and the column, and 180 when a replacement is named. A key ending in `:replacement` is refused (F1, fixed).
 

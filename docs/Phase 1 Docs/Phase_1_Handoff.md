@@ -2,15 +2,15 @@
 
 **For:** the project lead orchestrator agent.
 **Date:** 3 December 2026.
-**Product code described:** `main` at `811d2b5`. Documentation updates after it change no product behaviour.
+**Product code described:** `main` at `811d2b5`, plus two small changes of 3 December ([report](Phase_1_Completion_Report.md), section 7a).
 
 Start here. This page says where things stand, what needs a decision and what comes next. The detail is in the other documents in this folder.
 
 ## 1. Where things stand
 
 - **Phase 1 is built and merged** (pull requests 21 and 22). Every acceptance item of build plan section 8 passes.
-- **The shared local database is at migration 006.** 007, 008 and 009 are not applied, and the code on `main` needs them.
-- **Checks at `811d2b5`:** 950 backend, 12 web and 42 browser tests, lint, types, build, dependency scans and the research pilot. CI passed, **after** the merge.
+- **The shared local database is at migration 009**, upgraded on 3 December after a data export. The demo shop's cash is unchanged.
+- **Checks after the 3 December changes:** 951 backend, 12 web and 43 browser tests, lint, types, build and the research pilot. CI on `811d2b5` passed, **after** the merge.
 - **No person has reviewed any of it.**
 - The new kinds of entry are entered through forms. A typed sentence still makes only sales and purchases.
 
@@ -42,23 +42,14 @@ Outside this folder: `QWIKLOG_BUILD_PLAN.md` is the agenda; `refinement/bookkeep
 - Agree a task list with the owner before coding a phase. A task is done only when its exit check has passed.
 - The owner wants plain language with shop examples.
 
-## 4. First thing to do
+## 4. If you upgrade another database
 
-Upgrade the shared database, with the owner's go-ahead:
-
-1. Copy the data. `pg_dump` is not installed here; install it, or accept a table export. An export from 2 December is in `.local/backups/qwiklog-before-009-20261202-2228/`.
-2. `make -C ops local-db`, then `make -C ops init-db`, from the main checkout.
-3. Check each shop's cash against its old opening amount, then start the API and web.
-
-009 drops `shops.opening_cash_paisa`. Going back means restoring a copy.
+Copy the data first (`pg_dump` is not installed on the development machine), then run `migrate` as in [db/README.md](../../db/README.md). 009 drops `shops.opening_cash_paisa`; going back means restoring a copy. The export taken before the shared upgrade is in `.local/backups/qwiklog-before-009-20261203-180111/`.
 
 ## 5. Needs the owner's decision
 
 | Question | Recommendation |
 | --- | --- |
-| Apply migrations 007 to 009 now? | Yes, after a copy. The database held 7 shops and no entries |
-| Zero credit on a supplier return | Warn and require a reason |
-| The expense form starting on Rent | Start empty |
 | Reports by reference date | Leave until a shopkeeper asks |
 | Review of Phase 1 | Try the sugar example from `refinement/bookkeeping.md` in the browser, then read "Check these first" |
 | Delete the merged branches on GitHub | Yes, once you are satisfied; nothing depends on them |
@@ -101,7 +92,7 @@ No test calls Groq. Anything with `--live` spends quota: ask first.
 ## 9. Not verified
 
 - Nothing was reviewed by a person.
-- Migration 009 has run on test databases only, never on the shared one.
+- The upgraded shared database was checked through the API (ready, summary), not used in the browser.
 - The changed digital-payment message was not tried against the live model.
 - The entry graph suite was not re-scored (its saved replies do not exist).
 - Performance on a long history was not measured.

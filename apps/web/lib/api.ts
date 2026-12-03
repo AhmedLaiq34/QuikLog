@@ -181,6 +181,7 @@ export type EntryInput =
       original_event_id: string;
       lines: { original_line_no: number; quantity: string; credit_paisa: number }[];
       payments?: Payment[];
+      reason?: string;
     };
 export interface EntryEffects {
   stock: StockEffect[];

@@ -136,3 +136,11 @@ The successful run on `main` passed every step: authorship guard, lint, dependen
 - The shared `qwiklog` database holds migrations 001 to 006 only: 007, 008 and 009 are all still to be applied. 7 shops, no ledger events.
 - Checks re-run on `main` at `811d2b5` with the local database: 950 backend tests passed, ruff clean, pilot output SHA-256 `bf7b7ce59922467fc88452fdf4420c457e9c1bacd01e506d5791427fbfc54f70` (the Phase 0 baseline), 12 web unit tests, `tsc --noEmit` clean, entry evaluation 30 cases, 25 exact, 233 of 243 fields, 0 wrong values.
 - Phase 1's documents moved together into `docs/Phase 1 Docs/`, and the completion report, handoff, decisions and issues documents written.
+
+## 3 December 2026: shared database upgraded, two changes
+
+Owner: update the database to match the code; yes to an empty expense category; yes to warning and requiring a reason on a zero supplier credit.
+
+- Exported every public table to `.local/backups/qwiklog-before-009-20261203-180111/` (7 shops, 70 unposted drafts, no ledger events). `manage migrate` applied 007, 008, 009. Demo shop: one `opening` event of 100,000 paisa at sequence 0 under the all-zero actor, dated 2026-12-03. `opening_cash_paisa` gone. API `/api/ready` ready; summary cash 100,000.
+- Tests written first and seen to fail (2 web unit, 1 backend), then the changes: `lib/entries.ts`, `OtherEntries.tsx`, `ReturnItems.tsx`, `lib/api.ts`, `posting/returns.py`.
+- Gate: backend 951 passed, ruff clean, pilot identical, web unit 12 passed, `tsc --noEmit` and production build pass, browser tests 43 passed (the first run was cut off when the session ended and was repeated).

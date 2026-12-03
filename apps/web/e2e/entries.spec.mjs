@@ -280,6 +280,7 @@ test("a viewer cannot draft: the service refuses and the forms are disabled", as
   await enter(page);
   await open(page, "Other entries");
   await page.getByLabel("Entry type").selectOption("expense");
+  await page.getByLabel("Category").selectOption("rent");
   await page.getByLabel("Expense amount (PKR)").fill("50");
   await page.getByRole("button", { name: "Preview entry" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "does not permit" })).toBeVisible();
@@ -293,6 +294,7 @@ test("a viewer refused by the real service sees the same", async ({ page, shop }
   await expect(page.getByRole("heading", { name: "Shop overview" })).toBeVisible();
   await open(page, "Other entries");
   await page.getByLabel("Entry type").selectOption("expense");
+  await page.getByLabel("Category").selectOption("rent");
   await page.getByLabel("Expense amount (PKR)").fill("50");
   await page.getByRole("button", { name: "Preview entry" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "does not permit" })).toBeVisible();

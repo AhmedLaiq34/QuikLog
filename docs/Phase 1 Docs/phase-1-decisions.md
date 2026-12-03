@@ -9,7 +9,7 @@ These affect money, your data or your repository.
 | # | In short | Shop example |
 | --- | --- | --- |
 | 1 | PR 21 was merged although no CI run had appeared. It passed afterwards | A problem CI would have caught could have reached `main` |
-| 2 | A supplier return with a credit of zero is still accepted | Typing 0 for the credit books the goods as a loss |
+| 2 | (Settled 3 December) A supplier credit of zero now warns and needs a reason | Type the reason, or the right credit |
 | 3 | A reversal counts on the day it is posted | Yesterday's profit still shows a sale you corrected today |
 | 4 | An entry is not reversed while a later entry moved the same product (D3) | Correcting Monday's milk purchase means reversing the milk sales since |
 | 5 | The data copy before the merge is a CSV export, not a `pg_dump` | It holds the figures but cannot be restored with one command |
@@ -50,13 +50,13 @@ The plan recommended these. The owner approved D1 to D5 by name; these stood.
 | 23 | P9 | Keys ending in `:replacement` are refused | Fix for a 500 the verifier found | |
 | 24 | P9 | Added the build plan's milk return fixture the verifier had missed | It is an acceptance item | |
 | 25 | P9 | The reversal date behaviour is stated on the card, README and ADR, not changed | The plan chose it | Decide a "by reference date" view |
-| 26 | P9 | Zero supplier credit and duplicate opening debt left accepted, recorded as open | The specification allows several opening documents; refusing zero credit is a rule the owner should set | See [Phase_1_Issues.md](Phase_1_Issues.md) |
+| 26 | P9 | Zero supplier credit and duplicate opening debt left accepted, recorded as open. The owner settled zero credit on 3 December | The specification allows several opening documents; refusing zero credit is a rule the owner should set | See [Phase_1_Issues.md](Phase_1_Issues.md) |
 | 27 | Merge | CSV export of all public tables to `.local/backups/`, because `pg_dump` is missing | Some copy before the merge | Install the PostgreSQL client tools |
-| 28 | Merge | Migration 009 not applied to the shared database | It drops a column; the owner's data | `make -C ops init-db` |
+| 28 | Merge | Migration 009 not applied to the shared database at merge time. Applied on 3 December at the owner's instruction | It drops a column; the owner's data | Restore from the export |
 | 29 | Close | Removed 10 worktrees and 34 merged local branches; kept remote branches | Local ones are recoverable from the saved list; remote deletion is outward-facing | `.local/backups/deleted-branches-20261203.txt` |
 | 30 | Close | Dropped seven leftover test databases; kept `qwiklog_base` and `qwiklog_smoke` | The two kept ones are from earlier evaluation work, not Phase 1 | Drop them if no longer needed |
 | 31 | Close | Moved the plan, log, findings and ADR 002 into `docs/Phase 1 Docs/` and updated two code comments | The owner asked for a folder like Phase 0's, which holds ADR 001 | Move back |
-| 32 | Close | The expense form's preselected category is recorded, not changed | The request was cleanup and documents | One line in `apps/web/lib/entries.ts` and the form |
+| 32 | Close | The zero-credit rule applies to each line, not only to a return whose credit is zero in all, and is checked in Python, not the database | Any zero line books that line as a loss; no new migration | `posting/returns.py`; a stricter trigger would be migration 010 |
 
 ## Confusions found while building
 

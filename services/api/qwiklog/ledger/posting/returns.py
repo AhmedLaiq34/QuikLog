@@ -115,6 +115,8 @@ def prepare(conn, shop_id, body):
         if issue:
             issues.append(issue)
             continue
+        if not sale and item["credit_paisa"] == 0 and reason is None:
+            issues.append(f"Line {n}: with no supplier credit the goods are booked as a loss. Give the reason.")
         state = done[original_line["line_no"]]
         cumulative = state["quantity"] + Fraction(quantity)
         if sale:

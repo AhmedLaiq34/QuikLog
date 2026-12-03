@@ -6,6 +6,7 @@ import {
   api,
   ApiError,
   eventLabel,
+  fromPkr,
   sendJson,
   type Bundle,
   type EntryInput,
@@ -121,6 +122,7 @@ export default function ReturnItems({
   const sale = kind === "sales_return";
   const changed = !!previewed && JSON.stringify(previewed) !== JSON.stringify(form);
   const locked = busy || denied || status !== "open";
+  const noCredit = !sale && form.lines.some((line) => line.quantity.trim() !== "" && fromPkr(line.credit) === 0);
 
   async function review(e: FormEvent) {
     e.preventDefault();
@@ -230,6 +232,22 @@ export default function ReturnItems({
                 fields={form.payments}
                 onChange={(payments) => setForm({ ...form, payments })}
               />
+              {!sale && (
+                <label className="field">
+                  Reason (required when a line has no credit)
+                  <input
+                    dir="auto"
+                    maxLength={500}
+                    value={form.reason}
+                    onChange={(e) => setForm({ ...form, reason: e.target.value })}
+                  />
+                </label>
+              )}
+              {noCredit && (
+                <p className="notice" role="status">
+                  A line with no supplier credit is booked as a loss: the goods leave stock and nothing is owed back.
+                </p>
+              )}
             </fieldset>
             <p>
               {sale

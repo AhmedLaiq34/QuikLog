@@ -520,3 +520,12 @@ def test_editing_a_return_draft_recomputes_its_preview(shop):
         second = edit_entry(conn, shop_id, actor, first["id"], 1, fixed)
     assert second["version"] == 2 and second["issues"] == [] and second["total_paisa"] == 15000
     assert approve(shop, second)["total_paisa"] == 15000
+
+
+def test_a_supplier_line_with_no_credit_is_booked_as_a_loss_only_with_a_reason(shop):
+    """2 bought at 10,000 on credit, 1 sent back for nothing: its 10,000 carrying value is a loss."""
+    bill = post(shop, invoice("purchase", [line(shop.product_id, 2, 10000)], 0, party=shop.supplier_id))["event_id"]
+    free = supplier_return(bill, (1, 1, 0))
+    assert refused(shop, free) == ["Line 1: with no supplier credit the goods are booked as a loss. Give the reason."]
+    take(shop, {**free, "reason": "Supplier will not pay for a broken bottle"})
+    assert (balances(shop)["payable_paisa"], balances(shop)["inventory_paisa"]) == (20000, 10000)

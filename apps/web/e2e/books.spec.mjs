@@ -91,8 +91,11 @@ test("an expense paid from cash and bank", async ({ page, shop }) => {
   await postEntry(page, shop.owner, { kind: "opening", tenders: [{ tender: "bank", amount_paisa: 50000 }] });
   await signIn(page, shop.owner);
   await previewOther(page, "expense");
-  await page.getByLabel("Category").selectOption("rent");
+  await expect(page.getByLabel("Category")).toHaveValue("");
   await page.getByLabel("Expense amount (PKR)").fill("40");
+  await page.getByRole("button", { name: "Preview entry" }).click();
+  await expect(page.getByText("Choose the expense category.")).toBeVisible();
+  await page.getByLabel("Category").selectOption("rent");
   await page.getByLabel("Paid in cash (PKR)").fill("25");
   await page.getByLabel("Paid from bank (PKR)").fill("15");
   await page.getByRole("button", { name: "Preview entry" }).click();
@@ -285,6 +288,7 @@ test("a correction blocked by a later entry lists it as a receipt link", async (
 test("an approval of a new kind whose reply was lost is checked after a reload and posts once", async ({ page, shop }) => {
   await signIn(page, shop.owner);
   await previewOther(page, "expense");
+  await page.getByLabel("Category").selectOption("rent");
   await page.getByLabel("Expense amount (PKR)").fill("40");
   await page.getByLabel("Paid in cash (PKR)").fill("40");
   await page.getByRole("button", { name: "Preview entry" }).click();
@@ -357,6 +361,7 @@ test("a viewer reads the reports but cannot draft, return or correct", async ({ 
   await expect(page.locator(".error")).toHaveCount(0);
 
   await previewOther(page, "expense");
+  await page.getByLabel("Category").selectOption("rent");
   await page.getByLabel("Expense amount (PKR)").fill("50");
   await page.getByRole("button", { name: "Preview entry" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "does not permit" })).toBeVisible();
@@ -501,4 +506,22 @@ test("a supplier return takes the credit per line, applied to the bill", async (
   expect(await get(page, shop.owner, "/api/summary")).toMatchObject({ payable_paisa: 80000, inventory_paisa: 80000 });
   const returned = (await recent(page, shop.owner)).find((entry) => entry.kind === "purchase_return");
   expect(await get(page, shop.owner, `/api/events/${returned.event_id}`)).toMatchObject({ original_event_id: bill.event_id, total_paisa: 20000 });
+});
+
+test("a supplier line with no credit warns and needs a reason", async ({ page, shop }) => {
+  await signIn(page, shop.owner);
+  await postSale(page, PURCHASE);
+  const dialog = await openReceipt(page, "Purchase");
+  await dialog.getByRole("button", { name: "Return items" }).click();
+  await page.getByLabel(/^Quantity returned from line 1/).fill("1");
+  await page.getByLabel("Supplier credit for line 1 (PKR)").fill("0");
+  await expect(page.getByText(/is booked as a loss/)).toBeVisible();
+  await page.getByRole("button", { name: "Preview return" }).click();
+  const review = page.getByRole("region", { name: "Entry review" });
+  await expect(review.getByText(/Give the reason/)).toBeVisible();
+  await page.getByLabel(/^Reason/).fill("Supplier will not pay for a broken bottle");
+  await page.getByRole("button", { name: "Refresh preview" }).click();
+  await review.getByRole("button", { name: "Approve revision 2" }).click();
+  await expect(page.getByRole("region", { name: "Posted entry" }).getByRole("heading", { name: "Supplier return recorded" })).toBeVisible();
+  expect(await get(page, shop.owner, "/api/reports/profit")).toMatchObject({ lines: { purchase_return_variance: { paisa: 10000 } } });
 });

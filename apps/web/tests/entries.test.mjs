@@ -37,7 +37,8 @@ test("expense categories are the fixed list", () => {
 });
 
 test("an expense sends only the payment rows that were filled in", () => {
-  assert.deepEqual(expenseInput({ ...emptyExpense, amount: "120.50" }), {
+  assert.throws(() => expenseInput({ ...emptyExpense, amount: "120.50" }), /category/);
+  assert.deepEqual(expenseInput({ ...emptyExpense, category: "rent", amount: "120.50" }), {
     kind: "expense", category: "rent", amount_paisa: 12050,
   });
   assert.deepEqual(
@@ -50,9 +51,9 @@ test("an expense sends only the payment rows that were filled in", () => {
       payments: [{ tender: "cash", amount_paisa: 4000 }, { tender: "wallet", amount_paisa: 6050 }],
     },
   );
-  assert.throws(() => expenseInput({ ...emptyExpense, amount: "" }), /expense amount/);
+  assert.throws(() => expenseInput({ ...emptyExpense, category: "rent", amount: "" }), /expense amount/);
   assert.throws(
-    () => expenseInput({ ...emptyExpense, amount: "5", payments: { ...noTenders, bank: "1.234" } }),
+    () => expenseInput({ ...emptyExpense, category: "rent", amount: "5", payments: { ...noTenders, bank: "1.234" } }),
     /bank amount/,
   );
 });
@@ -126,6 +127,9 @@ test("a supplier return needs the credit of each line, in paisa", () => {
     original_event_id: "bill1",
     lines: [{ original_line_no: 1, quantity: "2", credit_paisa: 15050 }],
   });
+  form.reason = " Supplier will not pay ";
+  assert.equal(returnInput("purchase_return", "bill1", form).reason, "Supplier will not pay");
+  assert.equal(returnFields(returnInput("purchase_return", "bill1", form), [1]).reason, "Supplier will not pay");
   form.lines[0].credit = "";
   assert.throws(() => returnInput("purchase_return", "bill1", form), /supplier's credit for line 1/);
 });

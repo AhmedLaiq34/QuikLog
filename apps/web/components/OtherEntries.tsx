@@ -235,9 +235,10 @@ function ExpenseForm({ form, onChange }: { form: ExpenseFields; onChange: (form:
           <select
             value={form.category}
             onChange={(e) =>
-              onChange({ ...form, category: expenseCategories.find((c) => c === e.target.value) ?? "other" })
+              onChange({ ...form, category: expenseCategories.find((c) => c === e.target.value) ?? "" })
             }
           >
+            <option value="">Choose a category</option>
             {expenseCategories.map((category) => (
               <option key={category} value={category}>
                 {categoryLabel(category)}

@@ -21,7 +21,7 @@ export interface OpeningFields {
   amount: string;
 }
 export interface ExpenseFields {
-  category: ExpenseCategory;
+  category: ExpenseCategory | ""; // nothing is preselected: the owner chooses
   amount: string;
   payments: TenderFields;
   note: string;
@@ -40,6 +40,7 @@ export type EntryFields =
 export interface ReturnFields {
   lines: { lineNo: number; quantity: string; damaged: string; credit: string }[];
   payments: TenderFields;
+  reason: string; // shown for a supplier return, and required when a line has no credit
 }
 
 export const emptyOpening: OpeningFields = {
@@ -50,7 +51,7 @@ export const emptyOpening: OpeningFields = {
   amount: "",
 };
 export const emptyExpense: ExpenseFields = {
-  category: "rent",
+  category: "",
   amount: "",
   payments: noTenders,
   note: "",
@@ -105,6 +106,7 @@ export function openingInput(form: OpeningFields): EntryInput {
 }
 
 export function expenseInput(form: ExpenseFields): EntryInput {
+  if (!form.category) throw new Error("Choose the expense category.");
   const paid = payments(form.payments, "amount");
   return {
     kind: "expense",
@@ -146,6 +148,7 @@ export function emptyReturn(lineNos: number[]): ReturnFields {
   return {
     lines: lineNos.map((lineNo) => ({ lineNo, quantity: "", damaged: "", credit: "" })),
     payments: noTenders,
+    reason: "",
   };
 }
 
@@ -183,6 +186,7 @@ export function returnInput(
       };
     }),
     ...(paid.length && { payments: paid }),
+    ...(form.reason.trim() !== "" && { reason: form.reason.trim() }),
   };
 }
 
@@ -251,5 +255,6 @@ export function returnFields(input: EntryInput, lineNos: number[]): ReturnFields
     }
   }
   form.payments = tenderFields(input.payments);
+  if (input.kind === "purchase_return") form.reason = input.reason ?? "";
   return form;
 }

@@ -1,8 +1,8 @@
 # Phase 1 completion report: Ledger completion
 
 **For:** the project lead orchestrator agent.
-**Status:** Phase 1 is built and merged into `main`, 2 December 2026 (pull request 21). Every acceptance item of build plan section 8 passes. **Migration 009 is not applied to the shared local database.** No person has reviewed the code.
-**Code described:** `main` at `811d2b5`. Baseline before Phase 1: `c86cbd6`.
+**Status:** Phase 1 is built and merged into `main`, 2 December 2026 (pull request 21). Every acceptance item of build plan section 8 passes. The shared local database was upgraded on 3 December, and two small changes followed the merge (section 7a). No person has reviewed the code.
+**Code described:** `main` at `811d2b5` plus the two changes of section 7a. Baseline before Phase 1: `c86cbd6`.
 **Last updated:** 3 December 2026. At `811d2b5`, backend tests, lint, the research pilot, the web unit tests, types and the entry evaluation were re-run for this report. Browser tests and the production build are quoted from CI on the same commit.
 
 Start with [Phase_1_Handoff.md](Phase_1_Handoff.md) for what to do next.
@@ -50,14 +50,11 @@ The entry pipeline (typed sentence to draft) was not changed, except the wording
 
 Ordered by how much it could hurt if missed.
 
-1. **The shared database is behind the code.** The local `qwiklog` database holds migrations 001 to 006. The code on `main` needs 007, 008 and 009. 009 turns `shops.opening_cash_paisa` into an opening event and **drops the column, with no way back except a copy of the data** (section 8.7). It held 7 shops and no ledger events on 3 December.
-2. **PR 21 was merged before any CI had run.** GitHub queued the runs late. They passed afterwards on the merged code (section 11), so nothing is known to be wrong, but the usual gate was not applied.
-3. **Nobody has reviewed Phase 1 as a person.** The lead agent read each diff, a second agent verified acceptance, and an automated review ran once.
-4. **A supplier return with a credit of zero is accepted** and books the whole stock value as a loss. A typing slip does this silently apart from the card's figures. Decision needed.
-5. **The expense form preselects Rent.** An expense approved without touching the list is recorded as rent. Found on 3 December while writing this report; not changed (section 10).
-6. **A reversal counts on the day it is posted.** If yesterday's sale is reversed today, yesterday's profit still includes it. The correction card says so.
-7. **Never exercised by a real user.** No shopkeeper has used the new forms. One real-backend browser pass and the automated browser tests are all the use they have had.
-8. **The new forms show to viewers** who cannot use them: the API does not tell the page the shop role. Posting is refused with 403.
+1. **PR 21 was merged before any CI had run.** GitHub queued the runs late. They passed afterwards on the merged code (section 11), so nothing is known to be wrong, but the usual gate was not applied.
+2. **Nobody has reviewed Phase 1 as a person.** The lead agent read each diff, a second agent verified acceptance, and an automated review ran once.
+3. **A reversal counts on the day it is posted.** If yesterday's sale is reversed today, yesterday's profit still includes it. The correction card says so.
+4. **Never exercised by a real user.** No shopkeeper has used the new forms. One real-backend browser pass and the automated browser tests are all the use they have had.
+5. **The new forms show to viewers** who cannot use them: the API does not tell the page the shop role. Posting is refused with 403.
 
 ---
 
@@ -206,7 +203,18 @@ The code review of the whole diff (`/code-review medium`) found no bug it could 
 
 ## 7a. After close (3 December)
 
-No product behaviour changed. The wrong statement "GitHub started no CI run" was corrected; worktrees, merged local branches and test databases were removed; these documents were written and the Phase 1 files gathered here. Two code comments that point at ADR 002 follow its new path.
+**Documents and cleanup.** The wrong statement "GitHub started no CI run" was corrected; worktrees, merged local branches and test databases were removed; these documents were written and the Phase 1 files gathered here.
+
+**Shared database upgraded**, at the owner's instruction. Every public table was exported first to `.local/backups/qwiklog-before-009-20261203-180111/`. Migrations 007, 008 and 009 were applied. The demo shop's PKR 1,000 became its opening entry (journal: cash +100,000, opening equity −100,000 paisa) and the API reports ready with the same cash. The other six shops had no opening cash. Because that shop had no entries, the registered fallback dated its opening entry 3 December. Counts of shops, parties, products, interpretations and questions are unchanged; drafts and revisions rose by the one opening draft.
+
+**Two changes, at the owner's instruction**, each with a test that failed first:
+
+| Change | Now |
+| --- | --- |
+| The expense form preselected Rent | No category until one is chosen; preview says "Choose the expense category." |
+| A supplier return line with a credit of 0 was accepted silently | The card warns that the goods are booked as a loss, and approval needs a reason. The supplier return card gained a reason field |
+
+Checks after them: 951 backend, 12 web unit and 43 browser tests, ruff, types, production build, pilot output identical.
 
 ---
 
@@ -278,7 +286,7 @@ All amounts are integer paisa; quantities are strings. Every body may carry `rea
 | `opening` | Either `stock: [{product_id, quantity, cost_paisa}]` and `tenders: [{tender, amount_paisa}]`, or `party_id` with `amount_paisa` | 100 stock lines, 3 tenders |
 | `expense` | `category`, `amount_paisa`, `payments`, `note` | `note` up to 160; required for `other` |
 | `sales_return` | `original_event_id`, `lines: [{original_line_no, quantity, condition}]`, `payments` | `condition`: `resalable` or `damaged` |
-| `purchase_return` | `original_event_id`, `lines: [{original_line_no, quantity, credit_paisa}]`, `payments` | Credit at most the line's remaining net cost (D7) |
+| `purchase_return` | `original_event_id`, `lines: [{original_line_no, quantity, credit_paisa}]`, `payments` | Credit at most the line's remaining net cost (D7); a credit of 0 needs `reason` |
 | `stock_count` | `reason`, `lines: [{product_id, counted_quantity, value_paisa}]` | `value_paisa` only on a surplus |
 | Sale and purchase drafts | Optional `payments: [{tender, amount_paisa}]` beside `paid_paisa` | Each tender once; sum equals `paid_paisa` |
 | Receipt and supplier payment | Optional `tender` | Default `cash` |
@@ -321,8 +329,8 @@ The one new money addition in the browser: the sale and purchase card adds up th
 
 No new setting. To upgrade an existing installation:
 
-1. Copy the data first. `pg_dump` is the intended way; it is **not installed** on the development machine and the embedded PostgreSQL does not ship it. A CSV export of every public table from before the merge is in `.local/backups/qwiklog-before-009-20261202-2228/`. It is a data copy, not a restorable dump.
-2. `make -C ops init-db` (provision, migrate, seed). On the shared database this applies 007, 008 and 009.
+1. Copy the data first. `pg_dump` is the intended way; it is **not installed** on the development machine and the embedded PostgreSQL does not ship it. The shared database was upgraded this way on 3 December, with a CSV export taken first (section 7a). An export is a data copy, not a restorable dump.
+2. `make -C ops init-db` (provision, migrate, seed). An installation still at 006 gets 007, 008 and 009.
 3. Check balances, then start the API.
 
 ```bash
@@ -365,7 +373,6 @@ Added by Phase 1. The master is build plan section 3.
 | That event takes today's date when the shop has no events | Migration 009 | The date only orders it |
 | A draft with no `draft_type` is a sale or purchase; `insert_draft` leaves out `replaces_event_id` when there is none | `ledger/drafts.py` | Drafts saved before the upgrade; the pre-009 schema in upgrade tests |
 | A new-kind draft with no note gets a fixed title ("Stock count") | `ledger/entries.py` | A title only |
-| **Found 3 December.** The expense form starts with category **Rent** selected | `apps/web/lib/entries.ts` (`emptyExpense`) | No reason recorded. It decides what is posted if untouched. Recommended: start with no category |
 | **Found 3 December.** A new receipt or payment card starts with **Cash** selected | `apps/web/components/PaymentReview.tsx` | The web side of the tender default. The choice is on the card |
 | **Found 3 December.** Approval recovery without browser storage: the card says to keep the tab open; an unreadable saved approval is ignored | `apps/web/lib/useApproval.ts` | Same behaviour as the registered one for entries and payments, now also in the shared hook |
 | **Found 3 December.** An error with no message shows "Something went wrong. Please try again." or "The request failed." | `apps/web/lib/errorMessage.ts`, `useApproval.ts` | Wording only; the first came from before Phase 1 |
@@ -420,9 +427,9 @@ All in [phase-1-decisions.md](phase-1-decisions.md). The owner approved D1 to D5
 | D6 to D10 (no exchanges; supplier credit capped; refuse a second opening; surplus value typed; stock guard) | Accounting behaviour |
 | Surplus value is a total, not per unit | What the owner types on a count |
 | No money chosen on an expense or return is an issue, not cash | One more tap |
-| Zero supplier credit and a duplicate opening debt left as accepted | Open |
+| Zero supplier credit (settled 3 December) and a duplicate opening debt left as accepted | Duplicate debt is open |
 | Reversal date rule stated, not changed | Reports |
-| Data export in place of `pg_dump`; 009 not applied to the shared database | The upgrade is still to do |
+| Data export in place of `pg_dump`; 009 applied only later, on instruction | The export cannot be restored with one command |
 | Merged although no CI run had appeared | The gate was local only |
 
 ---
@@ -432,7 +439,7 @@ All in [phase-1-decisions.md](phase-1-decisions.md). The owner approved D1 to D5
 | Plan said | What happened |
 | --- | --- |
 | Push at gate 2 and later only if told | Work was pushed to a branch when the owner asked after wave 2. The lead pushed one log update after that without a clear instruction, and said so |
-| Owner takes a `pg_dump` before merging | No `pg_dump` available; a CSV export was taken. 009 not applied, so nothing has been dropped |
+| Owner takes a `pg_dump` before merging | No `pg_dump` available; a CSV export was taken. 009 was applied on 3 December, after a second export |
 | Full gate includes CI | Merged before CI ran; it passed afterwards |
 | Documents in `docs/decisions/` and `docs/implementation/phases/` | Gathered into `docs/Phase 1 Docs/` on 3 December, as the owner asked, like Phase 0. So `docs/decisions/` holds ADR 004 on |
 | Tests first | The database and parts of P2 had tests written after the code, then checked by breaking the code |
@@ -472,9 +479,6 @@ Behaviour to expect, not open defects:
 
 | Item | Who |
 | --- | --- |
-| Apply 007 to 009 to the shared database, after copying it | Owner |
-| Zero supplier credit: refuse or warn | Owner |
-| Expense form: no preselected category | Owner, then a one-line change and its test |
 | Reports by reference date, or leave the rule | Owner |
 | Tell the page the shop role, and hide what a viewer cannot do | Phase 2 |
 | Duplicate opening debt per party: allow or refuse | Owner |
