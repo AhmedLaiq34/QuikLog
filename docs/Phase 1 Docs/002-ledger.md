@@ -1,7 +1,7 @@
 # ADR 002: Ledger completion (Phase 1)
 
 Status: accepted by the owner on 2 December 2026 (D1 to D5 approved as written; D6 to D10 stand as recommended). Built and merged into `main` on 2 December 2026 (PR 21: migration 009, posting handlers, reports, corrections, web). Implements build plan section 8 against the rules in [`refinement/bookkeeping.md`](../../refinement/bookkeeping.md). If this record and that specification disagree on accounting, the specification wins and the owner is asked.
-The task plan is [phase-1-ledger.md](../implementation/phases/phase-1-ledger.md); this record keeps the decisions and the design so they outlive it.
+The task plan is [phase-1-ledger.md](phase-1-ledger.md); this record keeps the decisions and the design so they outlive it.
 
 ## Decision
 
@@ -131,6 +131,8 @@ A reversal counts in reports on the day it is posted, not on the day of the entr
 | Opening cash from before 009 is recorded under the all-zero actor | Migration 009 | No person approved it |
 
 Silent defaults found by the P8 review that do not touch what a posting records, and so are not in the register's accounting rows: a draft without `draft_type` is read as a sale or purchase (`lock_revision`; drafts saved before the upgrade); `insert_draft` leaves out the `replaces_event_id` column when there is none, so it still runs on a pre-009 schema (the upgrade tests); the migrated opening entry takes today's date when the shop has no events; drafts of the new kinds get a fixed text label when the owner wrote no note. Every one of these is also listed in the build plan's register.
+
+The web also has preselected choices, found on 3 December 2026: the expense form starts on the category Rent (`apps/web/lib/entries.ts`), and a new receipt or payment card starts on Cash (`PaymentReview.tsx`). Both are in the build plan's register.
 
 ## Open findings from the P8 review
 

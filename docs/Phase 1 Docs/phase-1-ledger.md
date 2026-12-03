@@ -1,9 +1,11 @@
 # Phase 1 implementation plan: ledger completion
 
+> **Historical, moved 3 December 2026.** This is the task plan as approved and followed on 2 December 2026. The paths inside it are the ones used then: the plan, log, findings and ADR 002 are now together in this folder (`docs/Phase 1 Docs/`). For what was built, read the [completion report](Phase_1_Completion_Report.md).
+
 **Status:** approved by the owner on 2 December 2026, including all of D1 to D5 as recommended (D6 to D10 are the recommendations in section 2 and were not objected to). Nothing is built.
 **Written:** 2 December 2026, against `main` at `fe04eda`.
 **For:** the lead agent of a new session (Sonnet) and the subagents it starts.
-**Implements:** [build plan](../../../QWIKLOG_BUILD_PLAN.md) section 8. **Rules of the books:** [`refinement/bookkeeping.md`](../../../refinement/bookkeeping.md). If this plan and that specification disagree on accounting, stop and ask the owner.
+**Implements:** [build plan](../../QWIKLOG_BUILD_PLAN.md) section 8. **Rules of the books:** [`refinement/bookkeeping.md`](../../refinement/bookkeeping.md). If this plan and that specification disagree on accounting, stop and ask the owner.
 
 ---
 

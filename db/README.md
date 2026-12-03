@@ -31,7 +31,7 @@ On an existing installation, run `python -m qwiklog.platform.manage migrate` wit
 
 Take a copy of the database first (`pg_dump`), then run `migrate` with the migrator DSN before starting the updated API. Migration 009 cannot be undone without that copy.
 
-- It adds the opening, expense, sales return, purchase return, stock count and reversal event kinds, the bank and wallet tenders and the other new accounts, and one database check for each kind (what each kind may post, that its journal and stock lines agree, and that returns, reversals and replacements follow the rules in [ADR 002](../docs/decisions/002-ledger.md)). It also stops any tender or product going below zero.
+- It adds the opening, expense, sales return, purchase return, stock count and reversal event kinds, the bank and wallet tenders and the other new accounts, and one database check for each kind (what each kind may post, that its journal and stock lines agree, and that returns, reversals and replacements follow the rules in [ADR 002](../docs/Phase%201%20Docs/002-ledger.md)). It also stops any tender or product going below zero.
 - Each shop's `shops.opening_cash_paisa` becomes an `opening` event, and the column is dropped. The event has posting sequence 0, so it comes before everything else the shop has posted. Its business date is the shop's earliest entry, or today if it has none. No person approved it, so it is recorded under the all-zero actor ID with the words "Opening cash" and the payload hash `migration-009`. A shop with no opening cash gets no event. Cash, stock, party statements and the trial balance are unchanged.
 - A draft saved before the upgrade can still be approved afterwards.
 

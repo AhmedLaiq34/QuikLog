@@ -182,6 +182,7 @@ The pilot scores 12 development families in four language forms across three ret
 | [docs/proposals](docs/proposals) | Initial and refined proposals, plus supervisor feedback |
 | [docs/course/assignment-3](docs/course/assignment-3) | Official assignment brief and evaluation rubric |
 | [docs/assessment](docs/assessment) | Milestone readiness guide and narrated project overview |
+| [docs/Phase 1 Docs](docs/Phase%201%20Docs/Phase_1_Handoff.md) | Ledger completion: handoff, completion report, ADR 002, decisions and open issues |
 | [docs/implementation](docs/implementation/PLAN.md) | Implementation plan, team ownership, acceptance criteria and later release work |
 
 The [refined proposal](docs/proposals/Qwiklog_Refined_Proposal.md) defines the full product. Later milestones include natural-language capture of the new entry kinds, owner-made expense categories, Telegram linking and the held-out research study. The [master log](docs/implementation/LOG.md) links the team logs and records what has been verified.

@@ -1,6 +1,6 @@
 # Phase 1, task P8: acceptance findings
 
-Verifier's report, 2 December 2026. Branch `phase-1/p8-acceptance` (from `phase-1/ledger`). No product code was changed. Tests added: `tests/system/test_phase1_acceptance.py` and `tests/ledger/test_invariants.py`.
+Verifier's report, 2 December 2026. What happened to each finding afterwards is in [Phase_1_Issues.md](Phase_1_Issues.md). Branch `phase-1/p8-acceptance` (from `phase-1/ledger`). No product code was changed. Tests added: `tests/system/test_phase1_acceptance.py` and `tests/ledger/test_invariants.py`.
 
 ## Summary
 

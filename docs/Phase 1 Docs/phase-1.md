@@ -1,6 +1,6 @@
-# Phase 1 log
+# Phase 1: Ledger completion, dated log
 
-Newest entries last. Real numbers only.
+Newest entries last. Real numbers only. Start with the [completion report](Phase_1_Completion_Report.md); the task plan is [phase-1-ledger.md](phase-1-ledger.md).
 
 ## 2 December 2026: P0 baseline
 
@@ -16,7 +16,7 @@ Newest entries last. Real numbers only.
 | Web typecheck, build | pass |
 | Browser tests (`e2e`) | 20 passed |
 
-Owner's decisions D1 to D5 recorded in [ADR 002](../../decisions/002-ledger.md).
+Owner's decisions D1 to D5 recorded in [ADR 002](002-ledger.md).
 
 ## 2 December 2026: wave 1 merged (W1, P1)
 
@@ -113,4 +113,26 @@ Owner's go-ahead to push, open the pull request and merge. Branch pushed and PR 
 
 ## 2 December 2026: merged
 
-PR 21 merged into `main` as `158c5b8` at the owner's instruction. GitHub started no CI run for the pull request (not after closing and reopening it, and not after a further push) or for the merge commit, although Actions is enabled; the cause is not known (a minutes or billing limit is possible). Every command CI runs, except its dependency vulnerability scans (no dependency was added), passed locally on the branch before the merge. Migration 009 is not applied to the shared local `qwiklog` database; applying it needs `make -C ops init-db` from an up-to-date `main` checkout (the main checkout was 17 commits behind and has an uncommitted edit to the plan; update it first).
+PR 21 merged into `main` as `158c5b8` at the owner's instruction (22:41 Pakistan time). At that moment no CI run had appeared for the pull request, not after closing and reopening it and not after a further push. Every command CI runs, except its dependency vulnerability scans (no dependency was added), had passed locally on the branch. Migration 009 was not applied to the shared local `qwiklog` database.
+
+## 2 December 2026: CI ran after the merge (correction)
+
+The entry above was first written as "GitHub started no CI run". That was wrong: the runs were queued late. GitHub's records:
+
+| Run | Commit | Created (Pakistan time) | Result |
+| --- | --- | --- | --- |
+| 46934377996, push to `main` | `158c5b8` (merge of PR 21) | 22:43, after the merge | Cancelled, superseded |
+| 46934566132, push to `main` | `811d2b5` (merge of PR 22) | 22:46 | **Success** |
+| 46934908106, pull request | `afb314c` | 22:52, after the merge | Cancelled, superseded |
+| 46935084632, pull request | `1a9274d` | 22:55, after the merge | **Success** |
+
+The successful run on `main` passed every step: authorship guard, lint, dependency vulnerability scans (none found), roles and schema, 950 backend tests, pilot unchanged, web tests, build and types, 42 browser tests. So the merged code is checked by CI, but **PR 21 was merged before any CI had run**. Why the runs were delayed is not known.
+
+## 3 December 2026: cleanup and documents
+
+- Ten worktrees and 34 merged local branches removed (branch names and commits saved in `.local/backups/deleted-branches-20261203.txt`). Remote branches were not deleted.
+- The worktrees' gateway quota stores moved to `.local/backups/worktree-stores/`. Seven leftover test databases dropped.
+- The main checkout fast-forwarded to `811d2b5`. Its uncommitted plan edit was identical to `origin/main`.
+- The shared `qwiklog` database holds migrations 001 to 006 only: 007, 008 and 009 are all still to be applied. 7 shops, no ledger events.
+- Checks re-run on `main` at `811d2b5` with the local database: 950 backend tests passed, ruff clean, pilot output SHA-256 `bf7b7ce59922467fc88452fdf4420c457e9c1bacd01e506d5791427fbfc54f70` (the Phase 0 baseline), 12 web unit tests, `tsc --noEmit` clean, entry evaluation 30 cases, 25 exact, 233 of 243 fields, 0 wrong values.
+- Phase 1's documents moved together into `docs/Phase 1 Docs/`, and the completion report, handoff, decisions and issues documents written.

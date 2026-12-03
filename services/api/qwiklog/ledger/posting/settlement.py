@@ -15,7 +15,7 @@ def payment_preview(conn, shop_id, body):
     amount = body.get("amount_paisa")
     if type(amount) is not int or not 0 < amount <= MAX_PAISA:
         raise Problem(422, "Enter a positive amount in whole paisa.")
-    # Fallback (docs/decisions/002-ledger.md): no tender means cash, as for drafts saved before tenders.
+    # Fallback (docs/Phase 1 Docs/002-ledger.md): no tender means cash, as for drafts saved before tenders.
     tender = body.get("tender", "cash")
     if tender not in TENDERS:
         raise Problem(422, "Choose cash, bank or wallet.")

@@ -81,7 +81,7 @@ def round_paisa(exact: Fraction) -> int:
 def payments(value, paid, source):
     """The tender legs of a sale or purchase, as (tender, amount) pairs, or None with the issues.
 
-    Fallback (docs/decisions/002-ledger.md): with no list, everything paid is cash. The entry graph
+    Fallback (docs/Phase 1 Docs/002-ledger.md): with no list, everything paid is cash. The entry graph
     reports cash only, and drafts saved before tenders existed have no list."""
     if value is None:
         return [], ([("cash", paid)] if paid else [])
