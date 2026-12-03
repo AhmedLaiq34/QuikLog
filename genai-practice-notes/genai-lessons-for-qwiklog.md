@@ -1,3 +1,5 @@
+> **Partly stale, marked 3 December 2026.** Written 30 November 2026. For Ask, its advice to keep a single structured call and to leave out vector search (sections 2 and 6) is overtaken: Ask is now a read-only tool agent with a help knowledge base searched by a local embedding model, chosen on measured evidence. See [ADR 006](../docs/decisions/006-ask-agent.md) and the [Ask pipeline report](../docs/research/ask-pipeline-report.md). The lecture summaries still stand.
+
 # Generative AI lessons for Qwiklog
 
 What eight course lecture decks teach that matters for building Qwiklog and for the text-to-SQL study. Written 30 November 2026 against commit `2b47224`.
