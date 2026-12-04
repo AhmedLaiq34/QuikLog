@@ -4,10 +4,27 @@ The working agenda for building Qwiklog into a complete product and writing its 
 
 **How to use it.** Read sections 1 to 6, then the section of the phase you are starting. Agree that phase's detailed task list with the owner before writing code. When it finishes, tick its exit checks and record it in the phase log (section 19). Section numbers stay fixed, because other documents point at them (section 3 holds the fallback register; section 19 the log).
 
+**Glossary.**
+
+- **Sentence entry vs posting:** a typed sentence vs a record in the books.
+- **Tender:** how paid: cash, bank, wallet.
+- **Review:** the second model look at the first reading.
+- **Guard:** a code check on characters, shapes and tags. It never reads words.
+- **Strict mode vs JSON-object mode:** Groq checks the reply's shape (strict), or our code checks it (JSON-object).
+- **Labels in entry:** p1 is a product, c1 a customer, offered by code.
+- **Refs and labels in Ask:** r1 is a record, f1 a figure, d1 a date, u1 an unchecked figure from the SQL search (the search's rows are called leads: they only help the agent find records, days or parties).
+- **Form A and form B:** in form A the model calls tools through Groq's built-in tool feature. Form B, our own step format, is not built.
+- **Gate:** the measured run (task 4.9) that confirms models and settings.
+- **Silent wrong, needless, partial, leak:** a wrong figure with no warning; asked or refused when it could answer; some figures left out; another shop's figure.
+- **Fixture, gold:** a test case with a known right answer.
+- **ADR:** a short decision record.
+- **Track E:** the test cases and gold answers (section 15).
+- **Stream:** one teammate's lane (section 4).
+- **3A, 3B, R0, G:** cheaper entry; every kind by sentence; the research check; the gateway task.
+
 > **Urgent first task (owner, 4 December 2026): G1, Qwen in JSON-object mode for every role, entry included.**
-> Groq now refuses many of Qwen's strict-mode replies. On the product's own question prompt and schema it refused 4 of 22 calls on 3 to 4 December, against none on 1 December. Entry's read and review use the same strict mode, so entry can fail the same way today. In JSON-object mode (the schema written in the instructions, the shape checked by code) the same questions had none refused in 16.
-> **Being built now on branch `fix/qwen-json-mode`.** Qwen is sent the schema in its instructions. Code checks the reply with the caller's pydantic model. A wrong shape, or Groq's HTTP 400 (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`, typed as `InvalidReply`), gets one re-ask. A second refusal is a clear 502; a second wrong shape goes back to the caller, whose own check fails it with its own message. `gpt-oss` models stay on strict mode.
-> **Exit:** offline tests pass. Then a live check on the second Groq account (owner approved, 4 December): the 15 graph smoke sentences and the 30 entry development cases, in both modes, about 135,000 tokens over one or two days, counting refused replies. **Merge only if the readings are no worse.** Details in section 10, Task G.
+> Groq now rejects many of Qwen's replies, so an owner who taps Read can see an error. Fix: write the reply's shape in the instructions and let our code check it.
+> Built on branch `fix/qwen-json-mode` (commit `52587c6`); 960 tests pass; live check running. Full text: section 10, G1.
 > Phase 4 (Ask) runs next, after the shared gateway task G. 3A, Phase 2 and R0 run on the other streams (section 4).
 
 ---
@@ -58,26 +75,26 @@ No person other than the lead has reviewed any of it.
 
 | # | Problem | Example | Plan |
 | --- | --- | --- | --- |
-| 1 | **Qwen's strict JSON is failing on Groq, and entry uses it.** The product's own question schema was refused 4 times in 22 on 3 to 4 December (none on 1 December); the entry's read and review use the same mode and were not yet tested. In JSON-object mode with code checking the shape, none of 16 was refused | An entry that fails with a 502 when the owner taps "Read" | **Task G1, first** (section 10). Then confirm on entry's 30 development cases |
-| 2 | **Groq refuses invalid replies with HTTP 400** and one of three codes (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`). The gateway does not type them | A one-off refusal looks like a model outage | G1 types them as `InvalidReply`, with one re-ask |
+| 1 | **Qwen's strict JSON is failing on Groq, and entry uses it.** Details in G1 (section 10) | An entry that fails with an error when the owner taps "Read" | **Task G1, first** (section 10). Then confirm on entry's 30 development cases |
+| 2 | **Groq refuses invalid replies with HTTP 400.** Today on `main` this becomes a **503** "Groq could not complete this request", as if the model were down | A one-off refusal looks like a model outage | G1 (section 10) types it and re-asks once |
 | 3 | **`gpt-oss` models want to call tools.** Given a strict reply that looks like a tool call, `gpt-oss-20b` answered with a tool call 11 times in 20 (Groq refuses it) | A risk to 3A steps 4 and 5 (the review and the number reader on `gpt-oss`) if their schemas look like tool calls | Measure in 3.1; check the review's schema |
 | 4 | **No cached tokens were reported** in any usage reply on this account | The cost study's step 5 counts on caching `gpt-oss` instructions | Unproven; measure in 3.1 step 5 before relying on it |
-| 5 | **Cost.** About 2,500 tokens an entry: the number reader alone is 1,900, almost all of it its lists of number words, and every step runs in Qwen's daily allowance | A busy shop would run out by mid-afternoon | Task 3.1. The [cost study](docs/research/entry-cost-options.md) shows a way to about 200 entries a day without dropping a check |
+| 5 | **Cost.** About 2,500 tokens an entry: the number reader alone is 1,900, almost all of it its lists of number words, and every step runs in Qwen's daily allowance | A busy shop would run out by mid-afternoon | Task 3.1. The [cost study](docs/research/entry-cost-options.md) shows a way to about 200 entries a day without dropping a check (about 150 if `gpt-oss` caching is not real, 3.1) |
 | 6 | **Long entries are refused.** More than 4 items is refused with "split it", because Qwen may write only 1,000 tokens a minute | A supplier delivery of 6 items | Task 3.2: about 8 items once the review moves; chunks above that |
 | 7 | **An entry can fail on a record label.** The review sometimes writes a record's name ("Milk") instead of its label ("p1"), and the guard then fails the whole entry | Seen in a replay of smoke-08 on Qwen | Task 3.1 step 1: the schema lists the allowed labels |
 | 8 | **No question in words.** When nothing matches ("chai" in a shop that sells "Lipton Yellow Label"), the owner gets a list, not a question | | Task 3.3 |
 | 9 | **Spoken numbers still rely on the models** flagging that a number was said in words. Nothing in code backs that up, by design (section 3) | "1 doodh 5 sau ka" quoted as just "5", read as 5, and the review agreeing: PKR 5 would be filled | Track E measures how often; option 6 of the cost study (2.3) makes repeated phrases owner-confirmed |
-| 10 | **Urdu-script fuzzy matching** works only on a UTF-8 database. The local cluster is C locale | | Packaging (Phase 6) and the README set UTF-8 |
+| 10 | **Urdu-script fuzzy matching** works only on a UTF-8 database. The local cluster is C locale | | Packaging (Phase 6). Documented in `db/README.md`; the README does not say it yet; the local cluster is built with `--no-locale` |
 
 **Found by checking the code on 4 December 2026**
 
-- **3A has not started.** The review's schema does not yet limit its labels to those offered (3.1 step 1), and the graph scorer (`python -m evals.run --suite graph`) still runs only the 15 smoke sentences, not the 30 entry development cases (task 3.0).
+- **3A has not started.** The review's schema does not yet limit its labels to those offered (3.1 step 1), and the graph scorer (`python -m evals.run --suite graph`) still runs only the 15 smoke sentences, not the 30 entry development cases (task G1.5).
 - The Ask design's claim that `report_sale_lines` leaves out a damaged sales return's lines **looks wrong in the code**. A damaged return posts a restore line (+) and a write-off line (−) (`ledger/posting/returns.py`, lines 153 to 157), and the view excludes only the write-off line (migration 009, line 77: `l.stock_delta > 0`). So product sales and shop net sales may already agree. Task 4.1 settles it with a test.
 - `intent._rank` does not exist in the product. It is `_rank` in `reporting/language.py`, called by `ask/questions.py`. (`research/intent.py` has its own frozen copy.) Tasks 2.3 and 4.10 use the right name.
 - The reader role reads the journal and the lines, but not `ledger_journal.category` (migration 002). The Ask views need that column.
 - "Write nullable fields as `anyOf`" is **already true** for every schema made by pydantic (the review, the entry read, the question plan), because pydantic writes a nullable field as `anyOf`. Only a hand-written schema could differ. The one hand-written schema, `_SCHEMA` in `capture/numbers.py`, has no nullable field (it uses an empty string for "none"), so nothing needs changing.
 
-Also open: a price the model drops completely gets the marked list price; a wrong posting can be corrected since Phase 1 (an entry with later dependents is corrected newest first); word lists in code (`capture/words.py`, `capture/vocab.py`, `ask/questions.py`, `reporting/language.py`) remain until 3B.6 and 4.10 remove them; the research experiment cannot measure a model yet (R0); speech is untested live; Groq's terms of use are unread (and now cover ledger figures too); a lost owner token cannot be reissued; the two proposal PDFs are out of date.
+Also open: a price the model drops completely gets the marked list price; a wrong posting can be corrected since Phase 1 (an entry with later dependents is corrected newest first); word lists in code (`capture/words.py`, `capture/vocab.py`, `ask/questions.py`, `reporting/language.py`) remain until 3B.6 and 4.10 remove them; the research experiment cannot measure a model yet (R0); speech is untested live; a lost owner token cannot be reissued; the two proposal PDFs are out of date (they are kept as submitted deliverables).
 
 ### Supporting documents
 
@@ -94,6 +111,7 @@ Also open: a price the model drops completely gets the marked list price; a wron
 | `refinement/language.md` | Entry flow, alias rules and language acceptance fixtures |
 | `refinement/retrieval.md`, `refinement/evaluation.md`, `refinement/feedback.md` | Research method, benchmark protocol and the supervisor's feedback |
 | `docs/proposals/Qwiklog_Refined_Proposal.md`, `docs/proposals/Dr.Akhtar_Analysis.md` | Product scope and supervisor concerns |
+| [GenAI lessons for Qwiklog](genai-practice-notes/genai-lessons-for-qwiklog.md) | Course lessons applied to Qwiklog. **Partly stale**: written before the entry graph and the Ask design; check it against this plan |
 
 Ignore milestone labels, points, percentages and deadlines in those documents. Do not read or update `docs/course/`, `docs/assessment/` or `refinement/delivery.md`.
 
@@ -123,18 +141,30 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 - **Least privilege.** The model sees only what the authenticated shop and role allow. Posting, catalogue changes and alias learning need an explicit user action.
 - **Auditable.** It must be possible to reconstruct what happened, which evidence was used and where something failed.
 - **No trained prompt-injection classifier** in this plan. Input and tool-boundary controls stay.
-- **Sending shop sentences, names and Ask's ledger figures to Groq is accepted for development** (owner, 3 December 2026). It is not accepted for production.
+- **Sending shop sentences, names and Ask's ledger figures to Groq, and Ask's answers to Telegram, is accepted for development** (owner, 3 and 4 December 2026). It is not accepted for production.
 
 **Engineering rules**
 
 - **The principle stays, word for word:** "The model interprets words, Python validates, PostgreSQL computes every amount, and a human approves every posting. Ask never writes to the books."
-- **"No code interprets the user's language."** (owner, 1 December 2026). Reading the words, matching them to records and understanding numbers, spellings, periods and wording belong to model steps only. Code may check the shape of a model reply, check that a quoted phrase appears in the words, check that a chosen ID or label was among those offered, compare two model readings, run fixed database lookups on search words the model wrote, turn a typed period into dates, and compute amounts. Number-word tables, spelling keys, word lists and code-based name matching are out. **The code word lists that break this rule are** `capture/words.py` and `capture/vocab.py` (entry; removed in 3B task 6), and the regexes and word lists of `ask/questions.py` and `reporting/language.py` (questions; removed in Phase 4 task 4.10, not 3B). They stay until the new pipeline matches or beats them on the evaluation sets. A list of number words **inside a model's instructions** is allowed (the number reader has one): the model reads, code does not. **Allowed by the owner on 2 December 2026:** code may choose which list to send by the characters' script (Roman or Urdu letters), as the digit check reads characters, never words.
+- **"No code interprets the user's language."** (owner, 1 December 2026). Reading the words, matching them to records and understanding numbers, spellings, periods and wording belong to model steps only. Code may:
+  - check the shape of a model reply;
+  - check that a quoted phrase appears in the words;
+  - check that a chosen ID or label was among those offered;
+  - compare two model readings;
+  - run fixed database lookups on search words the model wrote;
+  - turn a typed period into dates;
+  - compute amounts;
+  - choose which number-word list to send by the characters' script (Roman or Urdu letters; owner, 2 December 2026), as the digit check reads characters, never words.
+
+  Number-word tables, spelling keys, word lists and code-based name matching are out. **Example:** the model may read "pachpan" and offer 55 for the owner to tap. Code may not turn "pachpan" into 55. Code may check that the quote "pachpan" appears in the sentence.
+
+  **The code word lists that break this rule are** `capture/words.py` and `capture/vocab.py` (entry; removed in 3B.6), and the regexes and word lists of `ask/questions.py` and `reporting/language.py` (questions; removed in Phase 4 task 4.10, not 3B). They stay until the new pipeline matches or beats them on the evaluation sets. A list of number words **inside a model's instructions** is allowed (the number reader has one): the model reads, code does not.
 - **Ask never writes to the books.** It reads through the `ask` views as `qwiklog_ask_reader`, in a read-only transaction, for one shop. No tool writes. No figure is written by a model: replies use labels that code fills in. The Ask agent is allowed to call read-only tools (ADR 006, which reverses the 1 December rule "the model does not call tools" for Ask; tool calling is permitted for entry later, by the owner's decision, and entry does not change now).
 - **Ask is for the shop owner.** It needs the `model.use` capability, which only owners have. Whether a viewer may ask is decided with Phase 2's accounts (2.1); until then viewers cannot ask.
 - **No fallbacks unless they make sense.** The product is built around LLMs and is not expected to work without them. Every fallback that is added, kept or found is reported to the owner and listed in the register below, with its trigger, what happens and why.
 - **No offline interpretation mode.** Deterministic Python stays for validation and every calculation.
 - **Tests and CI never call Groq.** They use recorded or stubbed model replies. Each developer uses their own free-plan key, kept in `.env`, which is never read, printed or committed.
-- **Never edit an applied migration.** Add a higher-numbered file: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. **010 is Ask's `ask` views and reader role (task 4.1) if it is merged first.** If Phase 2 (or any other work) needs a migration first, the numbers follow the order of merging. Give numbers out one at a time. A new event kind needs its own balance validator, a review of the reporting views and reader grants, and (if it moves money out) the posting-lock and tender-availability triggers.
+- **Never edit an applied migration.** Add a higher-numbered file: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. **010 is Ask's `ask` views and reader role (task 4.1); Phase 2 takes 011 onward.** Give numbers out one at a time. **Apply a new migration to the shared database only after it merges. Renumber only a file that was never applied anywhere.** A new event kind needs its own balance validator, a review of the reporting views and reader grants, and (if it moves money out) the posting-lock and tender-availability triggers.
 - **Money is integer paisa, quantities are decimal strings,** the business calendar is Asia/Karachi (weeks start on Monday) and IDs are UUIDs.
 - **Prompts, schemas and model settings are versioned.** Any change to them is re-evaluated against the evaluation sets before it is merged (Track E). **The knowledge base's version and the embedding model are part of the release manifest** and are re-evaluated on change.
 - **Product code must not change research results.** After Phase 0 the experiment code is frozen separately. Re-run the pilot whenever shared code changes.
@@ -153,42 +183,45 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 
 | Fallback | Where | Decision |
 | --- | --- | --- |
-| A sale or purchase with no `payments` list: everything paid is cash | `ledger/review.py` | Keep: the entry graph reports cash only, and drafts saved before the upgrade have no list. Added in Phase 1. Revisit in 3B (bank and wallet by sentence) |
+| A sale or purchase with no `payments` list: everything paid is cash (Aslam's old sugar sale, saved before the upgrade, shows as cash) | `ledger/review.py` | Keep: the entry graph reports cash only, and drafts saved before the upgrade have no list. Added in Phase 1. Revisit in 3B (bank and wallet by sentence) |
 | A receipt or supplier payment with no tender is cash | `api_models.py`, `ledger/posting/settlement.py` | Keep: drafts saved before the upgrade, and API callers that do not choose. Added in Phase 1 |
 | Opening cash recorded before migration 009 becomes an `opening` event under the all-zero actor ID, with payload hash `migration-009` | Migration 009 | Keep: nobody approved it, so it is not recorded under a person. Added in Phase 1 (D5) |
 | A migrated opening event takes today's date when the shop has no events | Migration 009 | Keep: the date only orders it before later entries. Added in Phase 1 |
 | A saved draft with no `draft_type` is a sale or purchase; `insert_draft` leaves out `replaces_event_id` when there is none | `ledger/drafts.py` | Keep: drafts saved before the upgrade, and the pre-009 schema in the upgrade tests. Added in Phase 1 |
 | A draft of a new kind with no note gets a fixed text label ("Stock count") | `ledger/entries.py` | Keep: the label is only the draft's title. Added in Phase 1 |
 | A new receipt or payment card starts with **Cash** selected | `apps/web/components/PaymentReview.tsx` | Keep unless the owner says otherwise: the choice is on the card. Added in Phase 1, found 3 Dec 2026 |
-| An error with no message shows "Something went wrong. Please try again." or "The request failed." | `apps/web/lib/errorMessage.ts`, `useApproval.ts` | Keep: wording only. The first predates Phase 1; found 3 Dec 2026 |
-| A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
+| An error with no message shows "Something went wrong. Please try again." or "The request failed." | `apps/web/lib/errorMessage.ts`, `useApproval.ts`, `components/PaymentReview.tsx`, `Capture.tsx`, `OtherEntries.tsx`, `lib/api.ts` | Keep: wording only. The first predates Phase 1; found 3 Dec 2026 |
+| A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `ai/audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
 | A wrong transcript can be re-recorded, edited or typed instead | Voice review (Phase 5) | Keep: typing is a normal input and still uses the model |
-| A sale with no stated price takes the catalogue price, marked as such. Not applied when the words hold an unexplained figure, when a price was said in words, when the review heard a price the draft lacks, or when the product is only offered | `capture/guard.py`, draft card | Keep: shown before approval. Known gap: if the reading and the review both drop a price completely (no price and no stray unit), the catalogue price still fills |
+| A sale with no stated price takes the catalogue price, marked as such ("sugar 2 kilo" with no price takes the catalogue price, marked on the card). Not applied when the words hold an unexplained figure, when a price was said in words, when the review heard a price the draft lacks, or when the product is only offered | `capture/guard.py`, draft card | Keep: shown before approval. Known gap: if the reading and the review both drop a price completely (no price and no stray unit), the catalogue price still fills |
 | Cash words with no amount ("cash", "paisay de diye", "paid in full"): the invoice total is filled in as cash, marked as such. Not applied when any amount is spoken, disputed by the review or heard only by the review | `capture/guard.py`, `capture/words.py`, draft card | Keep: shown before approval. Added in 0.9, tightened by the entry graph. Goes with the word lists in 3B |
 | An amount of money with any part said in words ("pachpan", "5 sau") is not filled in. The number reader suggests it and the owner taps to use it; the review's value is offered beside it only when it differs. If the reader gives no amount, the card asks the owner to type it. If the reader call fails, the whole entry fails with an error | `capture/numbers.py`, `capture/guard.py`, draft card | Keep: nothing said in words reaches the books as money unconfirmed. Added 1 Dec 2026, widened by the entry graph |
 | A quantity said in words **is filled in** when the number reader and the entry reading give the same value and the review gives no different one. Otherwise it is blank and the readings are offered | `capture/guard.py`, draft card | Keep: two readings agree and the owner approves the card. Two calls to the same model can make the same mistake, and spelled quantities are not yet measured. Added 1 Dec 2026 (entry graph) |
-| The review gives no value (null, or one that cannot be a number) for a field: it counts as no objection and the reading's value stands. A review that differs from a digit amount also leaves the reading's value, with a warning naming both | `capture/guard.py` | Keep: the review only questions the reading, it never fills. Added 1 Dec 2026 (entry graph) |
+| The review gives no value (null, or one that cannot be a number) for a field: it counts as no objection and the reading's value stands. A review that differs from a digit amount also leaves the reading's value, with a warning naming both. Example: the review is silent on a field, so the first reading stands; if it disagrees with a digit amount the card warns with both, e.g. "read 500, review says 5" | `capture/guard.py` | Keep: the review only questions the reading, it never fills. Added 1 Dec 2026 (entry graph) |
 | The record the review points at **is chosen** even when the said words are not exactly its name or alias ("dudh" for Milk); a warning names both. With two or more exact records, or "ask", nothing is chosen | `capture/guard.py`, draft card | Keep: shown before approval. Added 1 Dec 2026 (entry graph) |
-| A number is treated as spelled when the entry reading marks it "words" **or** its quote has no digits, whatever the reading marked | `capture/guard.py` | Keep: the safer of the two. Added 1 Dec 2026 (entry graph) |
+| A number is treated as spelled when the entry reading marks it "words" **or** its quote has no digits, whatever the reading marked (a number counts as said in words if the model says so or its quote has no digits: the quote "pachpan" counts even if marked as digits; "500" does not) | `capture/guard.py` | Keep: the safer of the two. Added 1 Dec 2026 (entry graph) |
 | A cash phrase in which the number reader finds no amount ("paisay de diye") is ignored, and the cash-words rule above then applies, unless the review heard an amount | `capture/guard.py` | Keep: no amount was said. Added 1 Dec 2026, replacing a word-list check |
-| A word the entry reading gave as the unit, which is not a known unit and came with no price and a quantity of 1, is taken as the price suggestion if the number reader reads an amount from it | `capture/guard.py` | Kept (G10, 2 Dec 2026): seen live ("painsath" returned as the unit). The 15-sentence smoke test has no such sentence, so it did not show whether the rule is still needed. Added 1 Dec 2026 |
+| A word the entry reading gave as the unit, which is not a known unit and came with no price and a quantity of 1, is taken as the price suggestion if the number reader reads an amount from it ("1 chini painsath": the model returned "painsath" as the unit; if the number reader reads 65 from it, 65 is offered as a price for a tap, never filled) | `capture/guard.py` | Kept (G10, 2 Dec 2026): seen live ("painsath" returned as the unit). The 15-sentence smoke test has no such sentence, so it did not show whether the rule is still needed. Added 1 Dec 2026 |
 | A question whose period the model left out takes it from the words (aaj, abhi, now, kal) | `ask/questions.py` | **Remove in 4.10** (today's Ask is replaced; typed periods and dates on every figure take over). Added in 0.9 |
 | A currency word the model gives as the unit of a money question ("rupay") is ignored | `ask/questions.py` | **Remove in 4.10.** Added in 0.9, registered 1 Dec 2026 |
+| A stock or balance question with no date is answered as of now | `ask/questions.py` | Remove in 4.10 |
 | A unit equal to the product's own name ("3 jam") is read as no unit | `capture/guard.py` | Keep: the quantity is shown in the product's unit. Added in 0.9 |
 | No unit said: quantity and price are read in the product's base unit | `capture/guard.py` | Keep: the unit is shown on the card |
 | With a quantity of exactly 1, a stated amount is accepted as the unit price without "each" or "fi" | `capture/guard.py` | Keep: for one unit the total and the price are the same |
 | A quote the model shortened with "..." counts as the words if its parts appear in order | `capture/guard.py` | Keep: the field is shown for review. Added in 0.9 |
 | An amount said in words may be offered on the check step's say-so: if it says an amount was spoken, or that it is per unit when the quote does not say, the value is offered for a tap | `capture/guard.py` | Keep: nothing is filled. Added 1 Dec 2026 after the first live run |
-| An entry of more than 4 items is refused with "split it" on the default model | `capture/graph.py` | Replace in task 3.2 with a measured limit (target 8 items) and chunking above it. A limit, not a substitute path. Added 1 Dec 2026 |
-| No stated discount means zero. Not when the review heard a discount, or the words mention one: then it is blank | `capture/guard.py` | Keep: shown before approval |
-| An unreadable `Retry-After` from Groq means waiting 60 seconds | `gateway.py` | Keep |
+| An entry of more than 4 items is refused with "split it" on the default model, after the read call has spent its tokens | `capture/graph.py` | Replace in task 3.2 with a measured limit (target 8 items) and chunking above it. A limit, not a substitute path. Added 1 Dec 2026 |
+| No stated discount means zero. Not when the review heard a discount, or the words mention one: then it is blank | `capture/guard.py`, `ledger/review.py` | Keep: shown before approval |
+| An unreadable `Retry-After` from Groq means waiting 60 seconds | `ai/gateway.py` | Keep |
 | If browser storage is blocked, the sign-in is silently not remembered after a reload | `apps/web/app/page.tsx` | Keep until 2.1 replaces sign-in |
+| If browser storage is blocked, the remembered party on Statements is not kept after a reload | `components/Statements.tsx` | Keep: the selection works for this visit |
 | If browser storage is blocked, an unresolved approval cannot be recovered after a reload. The card says to keep the tab open | `apps/web/components/Capture.tsx`, `PaymentReview.tsx`, `lib/useApproval.ts` | Keep: the person is told. Added for entries in 0.3 |
 | The study shrinks to 24 question families if review time or quota runs short | Research protocol (R1, R2) | Keep: declared before the test set is opened |
-| **JSON-object mode for Qwen, in every role, entry included.** Trigger: the model setting is Qwen. What happens: the schema goes in the instructions, code checks the reply's shape with the caller's pydantic model, a wrong shape (or an `InvalidReply` from Groq) gets one re-ask, then a clear 502. Why: Groq refused Qwen's strict replies on 4 of 22 of the product's own question calls on 3 to 4 December 2026 (none on 1 December); JSON-object mode had none refused with the same readings | `ai/gateway.py` | **Built in G1** (branch `fix/qwen-json-mode`; merge after the live check). Remove when strict mode is reliable again |
+| **JSON-object mode for Qwen, in every role, entry included.** Trigger: the model setting is Qwen. What happens: one re-ask, then a clear error; details in G1 (section 10). Why: Groq refused many of Qwen's strict replies (G1, section 10) | `ai/gateway.py` | **Built in G1** (branch `fix/qwen-json-mode`; merge after the live check). Remove when strict mode is reliable again |
 | **Invalid step re-asked (Ask).** Trigger: Groq refuses the agent's step (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`), or the step names an unknown tool, ref or label, or a name like `functions.finish`. What happens: the error goes back to the model as that step's result and counts toward the 6-call limit. Why: a retry inside the same loop, not a substitute path | `ask/graph.py` (4.6) | Add in 4.6. Measured invalid-step rates are in the Ask report |
-| **SQL search when no tool fits (Ask).** Trigger: the agent calls `query`. What happens: guarded read-only SQL over `ask.*`; its figures are shown only as unverified, with a marker. Why: owner, 4 Dec 2026: help the agent without being authoritative | `ask/tools.py` (4.4) | Add in 4.4. Replaces the 3 Dec "off by default" design |
+| **SQL search when no tool fits (Ask).** Trigger: the agent calls `query`. What happens: guarded read-only SQL over `ask.*`; its figures are shown only as unchecked figures (u labels), with a marker. Why: owner, 4 Dec 2026: help the agent without being authoritative. Switch: `QWIKLOG_ASK_SQL`, default on (added by this plan) | `ask/tools.py` (4.4) | Add in 4.4. Replaces the 3 Dec "off by default" design |
 | **Reply re-asked once (Ask).** Trigger: the reply breaks the guard (a digit outside a label, an unknown label, a missing label). What happens: one re-ask with the problems listed; a second failure is a clear error, and the figure cards (made by code from tool results) are still shown. Why: a computed figure must not be hidden by a sentence that failed a character check | `ask/graph.py` (4.7) | Add in 4.7 |
+| **Ask uses the single exact `find_records` match and lists similar names as alternatives.** Trigger: one exact match. What happens: that record is used, and similar names are shown as alternatives on the figure card. Why: a needless question in the pilot (Q01) | `ask/tools.py`, agent prompt (4.3) | Add in 4.3a |
 
 ## 4. Team and workstreams
 
@@ -196,20 +229,22 @@ Three people. The phases are ordered so that three streams can work at once with
 
 | Stream | Main ownership | Phases |
 | --- | --- | --- |
-| **A. Ledger and platform** | Migrations, posting, reports, accounts, catalogue | 4.1 (migration 010), 2, 6 (packaging) |
-| **B. Language and AI** | Gateway, entry graph, vocabulary, Ask agent, voice, Telegram | G, 4 (agent, tools, reply), 3A, 3B, 5, 6 (Telegram) |
-| **C. Web, evaluation and research** | Dashboard, evaluation data, research harness and paper | Track E, R0 to R3, web work for every phase (4.11) |
+| **A. Ledger and platform** | Migrations, posting, reports, accounts, catalogue | 4.1 (migration 010), then 4.3 to 4.5, then 2, then 6 (packaging) |
+| **B. Language and AI** | Gateway, entry graph, vocabulary, Ask agent, voice, Telegram | G, then 4.6, 4.7, 4.9, 4.10, then 3A, 3B, 5, 6 (Telegram) |
+| **C. Web, evaluation and research** | Dashboard, evaluation data, research harness and paper | Track E, 4.0, 4.0b, 4.13, then R0 to R3; also 4.8 (the knowledge base session reports here) and 4.11; web work for every phase |
 
-**Order of work (owner, 4 December 2026):** **G (the gateway, shared)** → **Phase 4 (Ask)**, with Track E's Ask set written in parallel. 3A, Phase 2 and R0 run on the other streams.
+Every Phase 4 task has an owner: 4.2 is G (stream B); 4.8 is written by a separate session from its own plan.
+
+**Order of work (owner, 4 December 2026):** **G (the gateway, shared)** is first (G1 is urgent). Phase 4 (Ask) starts at once on what needs no G: 4.0, 4.1 and 4.3 to 4.5. **G feeds only 4.6 and 4.7.** Track E's Ask set is written in parallel. 3A, Phase 2 and R0 run on the other streams.
 
 **Next work**
 
 | Stream | Work | Why now |
 | --- | --- | --- |
-| B | **G1 now** (branch `fix/qwen-json-mode`), then G2 to G4, then Phase 4's agent: 4.3 to 4.7 and the gate 4.9 | G1 fixes a failure the product has today. Phase 4 needs G2 to G4 |
-| A | **4.1 (migration 010: the `ask` views and their reader) first**, then Phase 2 (2.1 accounts and the viewer decision for Ask; 2.2 to 2.5) | Ask's tools cannot run without the views. Phase 2 does not depend on G. Migration numbers follow the order of merging |
-| C | **Track E's Ask set (4.0)** (the gate needs it), then R0, and the card against the real backend (3.4) | The Ask gate decides on this data. R0 needs only the frozen research code |
-| the first free person | **3A** (tasks 3.0 to 3.4), after G1 is merged | 3A's step 6 is G2, done once for every role. 3A is code and prompts only, so it does not collide with 4.1 |
+| B | **G1 now** (branch `fix/qwen-json-mode`, with G1.5), then G2 to G4, then Phase 4's agent: 4.6, 4.7, the gate 4.9 and 4.10 | G1 fixes a failure the product has today. 4.6 and 4.7 need G2 to G4 |
+| A | **4.1 (migration 010: the `ask` views and their reader) first**, then the fixed tools 4.3a to 4.3d, the SQL tool 4.4 and periods 4.5, then Phase 2 (2.1a to 2.1d accounts and the viewer decision for Ask; 2.2 to 2.6) | Ask's tools cannot run without the views. Phase 2 does not depend on G. Phase 2's migrations start at 011 |
+| C | **Track E's Ask sets (4.0, 4.0b)** (the gate needs them), then the Ask panel (4.13), then R0, and the card against the real backend (3.4) | The Ask gate decides on this data. R0 needs only the frozen research code |
+| the first free person | **3A** (tasks 3.1 to 3.4), after G1 and G2 are merged | 3A needs a model per role (G2). 3A is code and prompts only, so it does not collide with 4.1 |
 
 *(Who takes 3A is a proposal: the three streams are already full. Agree it with the owner.)*
 
@@ -244,14 +279,14 @@ Voice testing needs three consenting speakers. One speaker's recordings are rese
 | **0** | Foundations and safety net | none | L | **Done** |
 | **3, core** | The entry graph | 0 | M | **Done and merged** (PRs 17, 18) |
 | **1** | Ledger completion | 0, entry graph | L | **Done and merged** (PR 21; PRs 22, 23 after) |
-| **G** | Gateway for every role | main | S to M | **G1 urgent, being built now** (Stream B); G2 to G4 next |
-| **4** | Ask (reading agent) and reports | **1 (met) and G** | L | **Next, after G.** Designed (ADR 006), not started. Knowledge base (4.8): a separate session, in parallel |
-| **3A** | Entry graph: cost, long entries, questions in words | entry graph (met), Track E dev set; step 6 is G2 | M | Not started (checked 4 Dec) |
+| **G** | Gateway for every role (incl. G1.5, the entry scorer) | main | S to M | **G1 urgent, being built now** (Stream B); G2 to G4 next |
+| **4** | Ask (reading agent) and reports | **1 (met); G for 4.6 and 4.7 only** | L | **Next.** Designed (ADR 006), not started. 4.0, 4.1 and 4.3 to 4.5 start now. Knowledge base (4.8): a separate session, in parallel |
+| **3A** | Entry graph: cost, long entries, questions in words | entry graph (met), **G1 and G2**, Track E dev set | M | Not started (checked 4 Dec) |
 | **R0** | Research harness repair and headroom check | 0 | M | Stream C, alongside |
-| **2** | Accounts, catalogue and vocabulary | 0, 1 (met) | L | Stream A, alongside. 2.3 improves Ask's `find_records` but is not required by it |
+| **2** | Accounts, catalogue and vocabulary | 0, 1 (met) | L | Stream A, alongside. Migrations from 011. 2.3 improves Ask's `find_records` but is not required by it |
 | **3B** | Language entry for every transaction kind | 1, 3A | L | |
-| **5** | Voice | 3B (entries); 4 (questions by voice) | M | |
-| **6** | Telegram, packaging and release | 3B, 4 (5 for voice notes) | L | |
+| **5** | Voice | 3B (entries); 4 (questions by voice, its last task) | M | |
+| **6** | Telegram, packaging and release | 3B, 4, **2 (task 2.1, for linking)** (5 for voice notes) | L | |
 | **R1 to R3** | Benchmark, frozen study, paper | R0 decision, 4 | L | |
 | **Track E** | Evaluation data | runs throughout | ongoing | Entry: 30 development cases, needs a second reviewer and splits. Ask: set to be written (4.0) |
 
@@ -260,18 +295,21 @@ Sizes are relative: S is a few sessions, M about a week of focused work, and L s
 ```
 Phase 0 ── entry graph ── Phase 1                 (all done)
    │
-   ├── G (gateway; G1 urgent) ──┬── Phase 4 (Ask) ──── R1 ── R2 ── R3 (paper)
-   │                            │     4.1 migration 010 first      ▲
-   │                            │     knowledge base (separate)    │
+   ├── G (gateway; G1 urgent) ──┬── 4.6 graph ─ 4.7 reply (Phase 4)
    │                            └── 3A (cost, long, questions) ── 3B (every kind) ── Phase 5 (voice)
+   ├── Phase 4 (Ask): 4.0, 4.1 (migration 010 first), 4.3 to 4.5 need no G;
+   │     they feed 4.6 ── 4.7 ── 4.9 gate ── 4.10 ──── R1 ── R2 ── R3 (paper)
+   │     knowledge base 4.8 (separate session) joins at 4.6
    ├── Phase 2 (accounts, catalogue, vocabulary)     2.3 improves find_records; not required by 4
-   ├── R0 (research check) ─────────────────────────────────────────┘
+   ├── R0 (research check) ─────────────────────────────────────────── feeds R1
    └── Track E (data, every phase; its Ask set runs beside G and Phase 4)
 
-   Phase 6 (Telegram, release) needs 3B and Phase 4 (and 5 for voice notes)
+   Phase 6 (Telegram, release) needs 3B, Phase 4 and Phase 2 (2.1, linking); 5 for voice notes
 ```
 
-Migrations are applied strictly in number order: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. The next free number is 010; whichever of 4.1 and Phase 2's first migration merges first takes it.
+Migrations are applied strictly in number order: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. **010 is task 4.1; Phase 2 takes 011 onward.**
+
+Task G is in section 10 (first subsection).
 
 ---
 
@@ -293,7 +331,7 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 | Area | Rule or fact |
 | --- | --- |
-| Migrations | `009_ledger_completion.sql` is merged. **Never edit it.** The next schema change is 010 or later |
+| Migrations | `009_ledger_completion.sql` is merged. **Never edit it.** 010 is Ask's views (task 4.1); Phase 2 starts at 011 |
 | Books | The journal (`ledger_journal`) is the only source of balances. There is no stored balance anywhere. Posted entries are never edited or deleted; a wrong entry is reversed |
 | Posting | One handler per kind with `prepare(conn, shop_id, body) -> (issues, Posting or None)`. Preview and confirm call the same one. `confirm()` does no accounting |
 | A new kind | Needs a handler, a database validator trigger, a place in the tender and stock guards if it can lower either, the allocation rules if it allocates, `report_sale_lines` if it changes sales, and a reversal test |
@@ -302,7 +340,10 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 | Surplus values | The owner types or taps the value of surplus stock. Never fill it (D9) |
 | Reports | Every profit figure and tender balance comes from SQL over the journal, with a filter that lists its events. Profit = net sales − cost of goods sold − expenses − shrinkage − damage − purchase-return variance + count gains, and the report notes that profit depends on the costs and expenses entered |
 | Reports and roles | The report endpoints run as the writer role in a read-only transaction, because the reader has no grant on the journal's `category`. Ask's `ask` views (4.1) fix this for questions |
-| Kinds and bodies | `opening`, `expense`, `sales_return`, `purchase_return`, `stock_count` and `reversal`, each with a strict request body on `POST /api/entries`; sale and purchase drafts carry `payments: [{tender, amount_paisa}]` |
+| Kinds and bodies | `opening`, `expense`, `sales_return`, `purchase_return` and `stock_count`, each with a strict request body on `POST /api/entries`. A reversal is not an entry body: it is `POST /api/events/{id}/correction`. Sale and purchase drafts carry `payments: [{tender, amount_paisa}]` |
+| Expense categories | Nine fixed: rent, utilities, wages, transport, cleaning, packaging, repairs, fees, other |
+| Out of scope | Unpaid expenses, advances and store credit, taxes, expiry lots, multiple locations and currencies |
+| Fixture figures | In `refinement/bookkeeping.md` (the sugar reconciliation and the milk return) |
 | Roles in the API | The API does not tell the page the shop role (open item; 2.1) |
 
 **Put off from Phase 1, and open items found in its review,** are in section 18.
@@ -313,41 +354,51 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 **Goal.** A shopkeeper can register, set up and maintain a shop alone, and the shop's own words are stored with history.
 
-**Entry conditions.** Phases 0 and 1 merged (met). Phase 2 does not depend on G or Phase 4. Its first migration takes the next free number (010 or later, in the order of merging, section 3).
+**Entry conditions.** Phases 0 and 1 merged (met). Phase 2 does not depend on G or Phase 4. Its first migration is 011 (010 is task 4.1, Ask's views); later ones follow in the order of merging (section 3).
 
 ### Tasks
 
-**2.1 Accounts and sessions** (ADR 003)
+**2.1 Accounts and sessions** (ADR 003), in four tasks.
+
+**2.1a Users and sessions**
 - Users with email or phone and a password (Argon2 hashing), sign-in with a server-side session in an HttpOnly cookie, sign-out, and expiry.
+- Bearer tokens remain only for API clients and Telegram linking, can be rotated and revoked, and are stored hashed as today.
+- Rate-limit sign-in attempts. Add CSRF protection for cookie requests.
+
+**2.1b Shops and roles**
 - Shop creation, and membership with owner and viewer roles. An owner can invite and remove viewers.
 - **The session response carries the shop role,** so the page can hide forms a viewer cannot use (Phase 1 open item).
-- Bearer tokens remain only for API clients and Telegram linking, can be rotated and revoked, and are stored hashed as today.
-- Row-level security now keys on the session's actor and shop. Keep the token-digest binding for bearer clients. **The session must set `app.shop_id` for the `ask` views, as it does for the row policies, and the API's Ask runs `SET LOCAL ROLE qwiklog_ask_reader`** (task 4.1).
-- Rate-limit sign-in attempts. Add CSRF protection for cookie requests.
-- Read-only endpoints use the reader database role. Today the summary, statement, receipt and report endpoints use the writer role in a read-only transaction.
-- Remove the "enter your shop token" screen.
 - **Decide whether a viewer may use Ask (owner, 4 December 2026: viewers are deferred).** Ask is for the shop owner: it needs `model.use`, which only owners have, and every question spends quota, so as Phase 2's acceptance is written a viewer "cannot post or spend quota" and cannot ask. **Until this decision is recorded, viewers cannot ask.** Record the decision as an ADR row and in section 17.
+
+**2.1c Row-level security and the reader role**
+- Row-level security now keys on the session's actor and shop. Keep the token-digest binding for bearer clients. **The session must set `app.shop_id` for the `ask` views, as it does for the row policies, and the API's Ask runs `SET LOCAL ROLE qwiklog_ask_reader`** (task 4.1).
+- Read-only endpoints use the reader database role. Today the summary, statement, receipt and report endpoints use the writer role in a read-only transaction.
+
+**2.1d Web screens**
+- Remove the "enter your shop token" screen. Sign-in, sign-out, shop creation and invitation pages. Hide the forms a viewer cannot use.
 
 **2.2 Catalogue maintenance**
 - Edit product name, sale price and aliases. A unit change is allowed only before the product has any movements.
-- Retire and reactivate products and parties. Retired records disappear from pickers but stay on history. **They stay in `ask.products` and `ask.parties` with a `retired` flag** (history questions must still find them), and Ask's `find_records` prefers active records.
+- Retire and reactivate products and parties. Retired records disappear from pickers but stay on history. **They stay in `ask.products` and `ask.parties` with a `retired` flag** (history questions must still find them), and Ask's `find_records` prefers active records. **This task includes a migration that updates the `ask` views and their tests.**
 - Warn about duplicates at creation (exact and fuzzy name matches within the same role).
-- **Owner-made expense categories,** beside Phase 1's fixed nine (put off from Phase 1). This needs a migration and a change to the category check. **Ask's `expenses` tool takes its category list from the shop's categories per request, not a fixed enum,** and the knowledge base's categories passage changes with it.
+- **Owner-made expense categories,** beside Phase 1's fixed nine (put off from Phase 1). This needs a migration (also updating the `ask` views and their tests) and a change to the category check. **Ask's `expenses` tool takes its category list from the shop's categories per request, not a fixed enum,** and the knowledge base's categories passage changes with it.
 - Merging duplicate parties: decide in the phase plan whether to support it with history kept, or only retire one and redirect.
 - The writer role gets narrow `UPDATE` grants (specific columns, owner only), and changes are versioned in a history table.
 
 **2.3 Shop vocabulary (aliases)**
 - An `aliases` table: entity type and ID, original phrase, normalised key, source (catalogue, user confirmation or import), state (active or retired), revision, confirmer and timestamps.
 - A "remember this name in my shop" action after a pick. Never learn an alias automatically or by frequency.
+- **Normalising is case-folding, Unicode form and whitespace only.** No phonetic or spelling keys.
 - Collisions between entities of the same role are stored and disable automatic selection. The same word for different roles (customer Malik and supplier Malik) is told apart by the field being filled.
 - Correcting an alias retires the old revision. Posted lines keep their original IDs. The app lists affected receipts and points to the correction flow.
 - **A vocabulary snapshot ID:** entry and questions resolve against the same versioned snapshot, so research can freeze one. **Ask records the snapshot ID in its audit for each question.**
-- **Number phrases the owner confirmed** (cost study, option 6; approved by the owner on 2 December 2026): when the owner taps an offered value for a phrase said in words, the shop may keep that exact phrase and value, and later offer it without a model call. Same rules as aliases: an explicit action, revisions, retirement.
-- **One shared lookup** in `qwiklog/vocabulary/` is **already built** (entry graph, migration 008: `vocabulary.lookup.find`, `pg_trgm` over names and aliases, up to 8 records, exact matches first, never chooses). Still to do here: **Ask's `find_records` uses the shared lookup** (Ask does not need aliases to start, because the lookup already searches names and aliases; 2.3 makes it better); `_rank` in `reporting/language.py` (called by `ask/questions.py`) **is removed with today's Ask in task 4.10**, not here; measure the lookup's recall on Track E; aliases are stored in every script the shop uses.
+- **Number phrases the owner confirmed** (cost study, option 6; approved by the owner on 2 December 2026): when the owner taps an offered value for a phrase said in words, the shop may keep that exact phrase and value. A remembered number phrase is matched only as the exact string of a quote the read step returned, and is offered for a tap, never filled; it then needs no number-reader call. Same rules as aliases: an explicit action, revisions, retirement.
+- **One shared lookup** in `qwiklog/vocabulary/` is **already built** (entry graph, migration 008: `vocabulary.lookup.find`, `pg_trgm` over names and aliases, up to 8 records, exact matches first, never chooses). Each record it offers carries its pack size and unit in its label, so two pack sizes of one tea can be told apart. Still to do here: measure the lookup's recall on Track E; store aliases in every script the shop uses.
+- **Ask's `find_records` does not call the shared lookup.** The lookup runs on the reader connection (5-second timeout today, `platform/db.py:34`); Ask never uses another role. `find_records` runs the same kind of trigram search with `similarity` over `ask.products` and `ask.parties` as `qwiklog_ask_reader` (3-second timeout, task 4.1). Ask does not need aliases to start. **This task includes a migration that adds the view `ask.aliases`** (and its tests), so that `find_records` searches aliases too. `_rank` in `reporting/language.py` (called by `ask/questions.py`) is removed with today's Ask in task 4.10, not here (see section 1).
 
 **2.4 Pack conversions**
 - Per-product, versioned conversions (for example 1 carton = 12 bottles, 1 pao = 250 g).
-- Each posted line stores the entered quantity and unit, the conversion used, and the base quantity. Changing a conversion never rewrites history. **`ask.entry_lines` exposes the entered quantity and unit beside the base quantity; Ask's stock tool answers in the base unit and says so.**
+- Each posted line stores the entered quantity and unit, the conversion used, and the base quantity. Changing a conversion never rewrites history. **`ask.entry_lines` exposes the entered quantity and unit beside the base quantity; Ask's stock tool answers in the base unit and says so.** This task includes a migration that updates the `ask` views and their tests.
 - Unknown packs block the draft with a question such as "Is carton mein kitni bottles thin?"
 
 **2.5 Drafts**
@@ -355,12 +406,16 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 - Drafts older than a set age are flagged as stale, not deleted.
 - **Ask reads posted events only. Drafts are never visible to Ask.**
 
+**2.6 Entry reads packs and aliases**
+- The entry guard converts quantity and price through the product's conversion (2.4), and the lookup uses the shop's aliases (2.3). Without this, 2.3 and 2.4 would exist only in the catalogue. Done with Stream B, because it touches `capture/`.
+- **Exit:** the "laal patti" and "2 petiyan" cases of the acceptance below pass on typed sentences with recorded replies.
+
 ### Acceptance
 
 - A new user registers, creates a shop, adds products and parties, enters opening balances and posts a sale, all from the browser with no seed. A second user is invited as viewer and cannot post or spend quota, and the page does not show them forms they cannot use. **Whether a viewer may ask is decided and recorded.**
 - Editing a product's name or price leaves past receipts showing what was posted. A retired product cannot be sold but appears in old reports and can still be found by Ask.
-- The `refinement/language.md` alias cases: "laal patti" for two teas forces a choice, a remembered alias resolves next time, and a retired alias stops resolving while old receipts keep their product. A change in one shop never affects another.
-- "2 petiyan" with 12 bottles per case posts 24 bottles, and changing the conversion afterwards leaves that line unchanged.
+- (Task 2.6) The `refinement/language.md` alias cases: "laal patti" for two teas forces a choice, a remembered alias resolves next time, and a retired alias stops resolving while old receipts keep their product. A change in one shop never affects another.
+- (Task 2.6) "2 petiyan" with 12 bottles per case posts 24 bottles, and changing the conversion afterwards leaves that line unchanged.
 - An abandoned draft can be found, resumed and posted, or discarded.
 - An owner-made expense category can be used, and Ask's expense tool offers it.
 
@@ -370,29 +425,38 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 ### Task G: Gateway for every role (shared by 3A and Phase 4; first in the order of work)
 
-**Goal.** One gateway that serves every role (entry, numbers, review, question, ask_step, ask_reply) on the right model, in a mode that works. It merges Ask's task 4.2 and 3A's task 3.1 step 6, so it is done once.
+**Goal.** One gateway that serves every role (entry, numbers, review, question, clarify, ask_step, ask_reply) on the right model, in a mode that works. It merges Ask's task 4.2 and what 3A's steps 4 and 5 need (a model per role), so it is done once.
 
 **Entry conditions.** `main`. G1 is on its own branch, `fix/qwen-json-mode`, and is urgent.
 
 **G1. Qwen in JSON-object mode for every role, entry included (urgent, being built now).**
 
-- For Qwen the gateway sends the schema in the instructions (JSON-object mode) instead of a strict `json_schema`. The caller's pydantic model checks the reply. A wrong shape, or Groq's HTTP 400 with `json_validate_failed`, `tool_use_failed` or `output_parse_failed` (typed as `InvalidReply`), gets **one re-ask**. A second refusal is a clear 502; a second wrong shape goes back to the caller, whose own check fails it with its own message. The audit's schema hash is the caller's schema, so each step stays distinct. Any other 400 fails the call. `gpt-oss` models stay on strict mode, where they were reliable.
-- It applies to entry's read, number and review steps and to today's question step. Cost: about 200 more input tokens a call on the question schema, more on entry's larger schemas (record it).
-- Every call is reserved against the quota and recorded in `interpretation_steps` as today.
-- **Evidence:** on the product's own question schema, strict mode was refused 4 of 22 times (18%) against 0 of 16 in JSON-object mode, with the same readings in 13 of 14 compared; across the Ask lab, 120 of 315 strict Qwen calls were refused against none of about 120 in JSON-object mode ([Ask report](docs/research/ask-pipeline-report.md), section 4). The refused strict outputs are malformed starts, invented tool names and replies cut off at the token limit. Nullable fields written as `"type": [T, "null"]` made it worse (4 of 8 refused against 1 of 8 with `anyOf`).
-- **Note (checked 4 December 2026):** product schemas come from pydantic, which already writes a nullable field as `anyOf`, so "write nullable fields as `anyOf`" is already true except for a hand-written schema. The only one, `_SCHEMA` in `capture/numbers.py`, has no nullable field.
-- **Exit:** offline tests pass (recorded replies for each new path: a valid reply, a wrong shape then a valid re-ask, two wrong shapes, each Groq 400 code, a non-Qwen model unchanged). Then **the live check on the second account** (owner approved, 4 December): the 15 graph smoke sentences and the 30 entry development cases, in both modes, about 135,000 tokens over one or two days, **counting refused replies** (the scorer reports them). **Merge only if the readings are no worse** (wrong values without a warning not higher; records and kinds not lower). Both modes' saved replies are kept. The 30-case run needs the graph scorer to take the entry development set (task 3.0); G1 does that conversion if it runs first.
+- For Qwen the gateway sends the schema in the instructions (JSON-object mode) instead of a strict `json_schema`. The caller's check (pydantic for the read, review and question; a list check for the number reader) checks the reply. `gpt-oss` models stay on strict mode, where they were reliable.
+- **One re-ask, for Qwen,** on a Groq 400 (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`, typed as `InvalidReply`) or a reply that fails the caller's check. A second refusal is a 502. A second wrong shape is returned to the caller, whose own check fails it with its own message. A reply that is not JSON fails at once (502). A reply cut off at the token limit is a 422 "split it". Neither of those two is re-asked. Any other 400 fails the call.
+- For `gpt-oss`, an `InvalidReply` fails the call (502) with no re-ask; in the Ask loop it is an invalid step (4.6).
+- The audit's schema hash is the caller's schema (for the review, its template), so each step stays distinct. Every call is reserved against the quota and recorded in `interpretation_steps` as today.
+- It applies to entry's read, number and review steps and to today's question step. Cost: about 200 more input tokens a call on the question schema, more on entry's larger schemas. **Record the extra Qwen input tokens:** they decide whether the 200-entries-a-day target (3.1) holds.
+- **Evidence:** on the product's own question schema, strict mode was refused 4 of 22 times (18%) on 3 to 4 December (none on 1 December) against 0 of 16 in JSON-object mode, with the same readings in 13 of 14 compared; across the Ask lab, 120 of 315 strict Qwen calls were refused against none of about 120 in JSON-object mode ([Ask report](docs/research/ask-pipeline-report.md), section 4). The refused strict outputs are malformed starts, invented tool names and replies cut off at the token limit. Nullable fields written as `"type": [T, "null"]` made it worse (4 of 8 refused against 1 of 8 with `anyOf`); product schemas already use `anyOf` (see section 1).
+- **Live check** (second account, owner approved 4 December): the 15 graph smoke sentences and the 30 entry development cases, in both modes, **about 135,000 tokens**: the 30 entry cases call only the read step (about 1,000 tokens each) and the 15 graph sentences run the whole graph (about 2,500 each), both modes. The research allowance is **50,000 a day** by default (`QWIKLOG_RESEARCH_DAILY_TOKENS`) and is raised per run (to 140,000 for G1, owner 4 December), so the check fits in one day. It **counts refused replies** (the scorer reports them).
+- **Merge rule:** wrong values without a warning: not above the strict baseline; records and kinds: at most 1 case lower; refused replies: not higher; anything else goes to the owner. Both modes' saved replies are kept.
+- **Exit:**
+  - [ ] Offline tests pass with recorded replies for a valid reply, a wrong shape then a valid re-ask, two wrong shapes, and a non-Qwen model unchanged.
+  - [ ] A test for each Groq 400 code. **Not yet met:** one generic test exists.
+  - [ ] The live check is run and the merge rule is met.
 
-**G2. A model per role.** `QWIKLOG_GROQ_MODEL_<ROLE>` for each role (`ENTRY`, `NUMBERS`, `REVIEW`, `QUESTION`, `ASK_STEP`, `ASK_REPLY`, `RESEARCH`); a missing setting uses the measured default (today Qwen). Each role's prompt and model are versioned together (the prompt hash records the model). The gateway already counts each model's allowance separately. **Exit:** tests that each role resolves its own model, that an unknown role fails, and that quota and audit are unchanged for entry.
+**G1.5 The scorer takes the entry development set** (owned by G1's author; was task 3.0). `python -m evals.run --suite graph` runs the 15 smoke sentences only. Convert the 30 entry development cases (`evals/entry/dev.jsonl`) to run through the graph, counting refused replies, tokens, calls and latency. **Exit:** the 30 cases run offline from saved replies and live by hand; the baseline for today's graph is recorded (G1's live check supplies it).
 
-**G3. Several messages per call, and native tool calls.** Today the gateway sends exactly one system and one user message. The Ask agent needs system, user, assistant and tool messages, and `tools` with `tool_choice: "required"`. Groq cannot combine strict output with tool calls; each call uses one or the other (strict `json_schema` for the reply step and for entry; tools for the agent step). For native tools only non-null fields are required (Groq validates the arguments). **Exit:** gateway tests with recorded replies for a tool call, a refused tool call (`tool_use_failed`), and a message history.
+**G2. A model per role.** `QWIKLOG_GROQ_MODEL_<ROLE>` for each existing role (`ENTRY`, `NUMBERS`, `REVIEW`, `QUESTION`, `RESEARCH`) and for `CLARIFY` (the new reply role of 3.3, added here so that 3A needs no further gateway change). `QWIKLOG_GROQ_MODEL` stays the default for roles with no setting (today Qwen). Every model used must be in `MODELS` (`ai/gateway.py:27`). New roles go into `ROLES` and `REASONING_ROOM`; `OUTPUT_CEILINGS` is Qwen-only today. **There is no automatic switch to another model:** an unavailable model fails clearly (this is not a fallback). Each role's prompt and model are versioned together (the prompt hash records the model). The gateway already counts each model's allowance separately. G2 lists only existing roles and `CLARIFY`; G4 adds `ask_step` and `ask_reply`. **Exit:** tests that each role resolves its own model, that an unknown role fails, that a model not in `MODELS` is refused, and that quota and audit are unchanged for entry.
 
-**G4. New roles `ask_step` and `ask_reply`,** each with its own output cap and quota charge, reserved and recorded like entry's, with the step number and the tool chosen. **Exit:** quota and audit tests for both roles.
+**G3. Several messages per call, and native tool calls.** Today the gateway sends exactly one system and one user message. The Ask agent needs system, user, assistant and tool messages, and `tools` with `tool_choice: "required"`. Groq does not combine tool calls with a response format, so each call uses one or the other: **strict `json_schema` on `gpt-oss` and JSON-object mode on Qwen (G1), for the reply step and for entry; the Ask agent step uses native tool calls with no `response_format` on any model.** For native tools only non-null fields are required (Groq validates the arguments). **Exit:** gateway tests with recorded replies for a tool call, a refused tool call (`tool_use_failed`), and a message history.
+
+**G4. New roles `ask_step` and `ask_reply`,** each with its own output cap and quota charge, reserved and recorded like entry's, with the step number and the tool chosen. Check the `node` constraint of `interpretation_steps` (migration 007 allows only read, lookup, numbers, review, guard): if Ask's steps need new node names, that is a migration with the next free number. The purge command and tenant scoping must cover Ask's steps, query text and tool results. **The per-shop allowance:** `QWIKLOG_SHOP_DAILY_TOKENS` (default 100,000) counts every model and role. At 10,000 to 12,500 tokens a question that is about 8 to 10 Ask questions a shop a day, shared with entries, and G2 does not lift it. G4 sets what Ask is charged; raise the allowance for live runs and for any pilot, and decide before a pilot. **Exit:** quota and audit tests for both roles.
 
 **G exit checks**
 - [ ] G1 merged after its live check (or the owner accepts a stated difference).
 - [ ] G2 to G4 merged with their tests. A model per role works for entry and Ask; ADR 004 part 2 or ADR 006 records the defaults.
 - [ ] The fallback register's JSON-object row is updated.
+- [ ] ADR 006 amended before 4.3 starts (section 11, Status).
 
 ---
 
@@ -417,20 +481,17 @@ Phase 3 now has three parts: the **core** (the entry graph, built), **3A** (make
 - **Step records** (`interpretation_steps`, migration 007): one dict per node, `{node: read | lookup | numbers | review | guard, input, model, prompt_hash, schema_hash, raw_output, parsed, tokens, latency_ms, status: ok | failed, error}`. `manage purge-audit` clears the stored inputs and raw outputs.
 - **Gateway:** roles `entry`, `numbers`, `review`, `question` (and `research`); `output_cap(role, text, model)` is per model; each exchange carries `tokens` and `latency_ms`.
 
-### 3A: Affordable and complete for sales and purchases (Stream B or the first free person; not started)
+### 3A: Affordable and complete for sales and purchases (Stream B or the first free person; not started; needs G1 and G2)
 
-**Entry conditions.** The entry graph is merged (met). G1 merged (so the readings are measured in the mode the product will use). Track E's entry development set runs through the graph's scorer (task 3.0).
+**Entry conditions.** The entry graph is merged (met). **G1 and G2 merged:** G1 so the readings are measured in the mode the product will use, G2 because steps 4 and 5 need a model per role. G1.5 gives the scorer that takes the 30 entry development cases.
 
-**3.0 The scorer takes the entry development set.** `python -m evals.run --suite graph` runs the 15 smoke sentences only. Convert the 30 entry development cases (`evals/entry/dev.jsonl`) to run through the graph, counting refused replies, tokens, calls and latency. **Exit:** the 30 cases run offline from saved replies and live by hand; a baseline is recorded for today's graph (and G1's check, if it ran first, supplies it).
-
-**3.1 Cost package** (order **approved by the owner, 2 December 2026**, including steps on `gpt-oss` models). Target: **at least 200 entries a day on one account with no loss**, against about 80 today; about 1,000 Qwen tokens an entry after step 5 (cost study). Design and evidence: [entry cost options](docs/research/entry-cost-options.md). In order, each measured before the next:
+**3.1 Cost package** (order **approved by the owner, 2 December 2026**, including steps on `gpt-oss` models). Target: **at least 200 entries a day on one account with no loss**, against about 80 today; about 1,000 Qwen tokens an entry after step 5 (cost study). **This holds only if `gpt-oss` caching is real** (no cached tokens were seen on the second account); without it, about 150. Record G1's extra Qwen input tokens. Design and evidence: [entry cost options](docs/research/entry-cost-options.md). In order, each measured before the next:
 
 1. **Labels limited to those offered.** The review's schema lists, per request, the labels offered for that entry plus "ask" and "none". This removes the entry failure seen in the replay (problem 7). On every model. **Not built yet** (checked 4 Dec). With Qwen in JSON-object mode (G1) the schema is in the instructions and the same list is checked by code.
 2. **Number reader: send only the number words for the scripts in the phrases** (the Roman list for Roman phrases, the Urdu list for Urdu ones). Code chooses by character range, as the digit check does; it does not read the words. About 700 fewer tokens a call. Adopt if the number-reader set scores the same.
 3. **Prompt trims:** no schema titles on the read, shorter examples, and each reply limit set to its measured need plus a margin.
 4. **Review on `gpt-oss-120b`,** with "sau" and "mein" examples added to its prompt. It moves the review out of Qwen's daily and per-minute allowances. Adopt if, on the development set, records and kinds score at least as well as Qwen's review and wrong values shown without a warning do not rise. **Risk to measure: `gpt-oss` models want to call tools.** Given a strict reply that looks like a tool call, `gpt-oss-20b` answered with a tool call 11 times in 20 in the Ask lab. Check that the review's schema (named `review`) does not look like one.
 5. **Number reader on `gpt-oss-20b`,** whose long fixed instructions Groq can cache (cached tokens do not count). **No cached tokens were reported in any usage reply on this account (Ask lab),** so the saving is unproven: measure it first. Adopt only at Qwen's number-reader score or better. Same tool-call risk as step 4.
-6. **Model per role** is **Task G2**, done once for every role. This step is complete when G2 is merged.
 
 Not adopted unless 1 to 5 fall short: running the review only when a code check asks for it. It saves about 700 tokens on plain entries but loses their second look.
 
@@ -440,35 +501,41 @@ Not adopted unless 1 to 5 fall short: running the review only when a code check 
 
 - Code builds the question and the options from the lookup: the shop's own records for that role, nearest first, taken from the session's shop. The model never supplies record names.
 - When the lookup finds nothing, the options are the shop's records of that kind (paged), plus **"a new item"**, which opens the add-product form with the said name filled in and, once saved, fills the line.
-- The owner taps an option or types a short reply ("Kashmiri wali"). A typed reply goes to one model call that sees only the options and the reply, and returns an offered label, "new" or "ask". Code accepts only an offered label. (This is entry's own single call. **It is not the same pattern as Ask's clarification reply,** which is the agent's next turn, with options from refs its tools returned.)
-- Every other field of the draft is kept, and a new revision is made.
+- The owner taps an option or types a short reply ("Kashmiri wali"). A typed reply goes to one model call (gateway role `clarify`, G2) that sees only the options and the reply, and returns an offered label, "new" or "ask". Code accepts only an offered label. (This is entry's own single call. **It is not the same pattern as Ask's clarification reply,** which is the agent's next turn, with options from refs its tools returned.)
+- Every other field of the draft is kept, and a new revision is made. **Contract:** `POST /api/drafts/{id}/clarify {revision, field, label|text}` returns the new revision, or 409 when the draft has moved on.
 - Acceptance: "1 chai udhaar di" in a shop with three teas, with one tea, and with none gives the right question each time, and the rest of the draft is unchanged.
 
 **3.4 Finish the card and its safety cases.** Run the merged card's offers against the real backend in the browser. Add the injection cases: instructions inside an entry and inside a product or party name, with only offered labels accepted back.
 
 **3A exit checks**
+- [ ] The card's offers (3.4) run against the real backend in the browser, and the injection cases pass.
+- [ ] The 8-item cases are in Track E, and an 8-item entry is read correctly or refused by a documented, measured rule.
 - [ ] On the entry development set (30 cases): wrong values shown without a warning no higher than the graph today, records and kinds at least as good, with tokens, calls and refused replies per entry recorded.
-- [ ] At least 200 entries a day on one account by the measured tokens per entry, or the owner accepts a lower figure.
-- [ ] An 8-item entry is read correctly, or refused by a documented, measured rule.
+- [ ] At least 200 entries a day on one account by the measured tokens per entry (about 150 if `gpt-oss` caching is not real), with G1's extra input tokens recorded, or the owner accepts a lower figure.
 - [ ] The chai cases of 3.3 pass, live and with recorded replies.
 - [ ] ADR 004 part 2 records the decisions, the measurements and the model for each role. The fallback register is updated.
 
 ### 3B: Every transaction kind (after Phase 1; Stream B)
 
-**Entry conditions.** Phase 1 merged (met), 3A done.
+**Entry conditions.** Phase 1 merged (met), 3A done. **Track E entry cases for each new kind are written before 3B.1** (development, validation and test, at the sizes in section 15).
 
-1. **Transaction kinds.** Extract every kind from Phase 1, each with its own typed schema and validator: sale, purchase, customer receipt, supplier payment, expense, sales return, supplier return (and opening, stock count and correction, as decided in the phase plan). The read recognises the kind first, then the matching schema is used, so each request stays small. Each new kind gets its own graph branch, not a bigger prompt. Aim the reading step at `POST /api/entries` and its strict bodies.
-2. **Settlement details:** split tenders, credit, discount scope (whole bill or per item, asking when unclear), the stated price basis (each, per weight or line total), and a stated bill total that differs from the computed total blocks approval. Teaching the pipeline bank and wallet payments replaces the all-cash default (register row one) and revisits `paid_source`, `spoken_paid` and the digital-payment rule.
-3. **Payments by voice or text:** "Aslam ne 500 diye" becomes a receipt preview with allocations. "Ali ke khate mein paanch sau" asks whether it is a payment or a credit sale.
-4. **Confirmation card:** show the business date, stock change, payments and amount due, and highlight any field the model filled that the user has not checked.
-5. **Prompt and schema registry:** prompts live in versioned files with a hash, and the release manifest records them with each role's model.
-6. **Remove the entry word lists in code** (`capture/words.py`, `capture/vocab.py`) once the graph matches or beats them on the evaluation sets (section 3). **The question word lists (`ask/questions.py`, `reporting/language.py`) are not part of this: they go with today's Ask in Phase 4 task 4.10.** Any new money field that can be said in words still goes through the number reader. Decide whether exchanges (a return and a sale together) belong here.
+**3B.1 Transaction kinds.** Extract every kind from Phase 1, each with its own typed schema and validator: sale, purchase, customer receipt, supplier payment, expense, sales return, supplier return (and opening, stock count and correction, as decided in the phase plan). The read recognises the kind first, then the matching schema is used, so each request stays small. Each new kind gets its own graph branch, not a bigger prompt. Aim the reading step at `POST /api/entries` and its strict bodies (a correction is `POST /api/events/{id}/correction`, not an entry body). **Exit:** each kind's development cases read to the right draft on recorded replies, and no kind posts without approval.
+
+**3B.2 Settlement details:** split tenders, credit, discount scope (whole bill or per item, asking when unclear), the stated price basis (each, per weight or line total), and a stated bill total that differs from the computed total blocks approval. Teaching the pipeline bank and wallet payments replaces the all-cash default (register row one) and revisits `paid_source`, `spoken_paid` and the digital-payment rule. **Exit:** the split-tender, discount and price-basis cases pass, and the register rows are updated.
+
+**3B.3 Payments by voice or text:** "Aslam ne 500 diye" becomes a receipt preview with allocations. "Ali ke khate mein paanch sau" asks whether it is a payment or a credit sale. **Exit:** both sentences give those results on recorded replies.
+
+**3B.4 Confirmation card:** show the business date, stock change, payments and amount due, and highlight any field the model filled that the user has not checked. **Exit:** a browser test shows each item and the highlight.
+
+**3B.5 Prompt and schema registry:** prompts live in versioned files with a hash, and the release manifest records them with each role's model. **Exit:** every prompt and schema has a file and a hash; the manifest lists them; changing a prompt changes its hash (test).
+
+**3B.6 Remove the entry word lists in code** (`capture/words.py`, `capture/vocab.py`) once the graph matches or beats them on the evaluation sets (section 3). `capture/vocab.py` is also imported by `vocabulary/lookup.py` (`normalize`), `ledger/review.py` and `platform/catalog.py` (`base_unit`, the unit-word table): **move `normalize` and a unit check to shared code first; only entry-only matching goes.** **The question word lists (`ask/questions.py`, `reporting/language.py`) are not part of this: they go with today's Ask in Phase 4 task 4.10.** Any new money field that can be said in words still goes through the number reader. Decide whether exchanges (a return and a sale together) belong here. **Exit:** the two files are gone, the shared code is tested, and the Track E scores are no lower than before.
 
 ### Acceptance (whole phase)
 
 - Every `refinement/language.md` acceptance fixture behaves as specified with the live model.
 - The Phase 0 sentences (acceptance purchase, udhaar sale, quantity without a unit) still behave as specified.
-- On the Track E **validation** set, then once on the frozen **test** set (typed): at least 14 of 16 complete inputs give the exact draft before editing, all 8 ambiguous inputs are held for clarification, and no wrong quantity, amount, party or payment direction is shown without a warning. These are the spec's targets. If one is missed, publish the scores, fix on development cases and label any rerun.
+- On the Track E **validation** set (40 cases), then once on the frozen **test** set (40, typed): at least 7 in 8 of the complete inputs (the spec's 14 of 16) give the exact draft before editing, every ambiguous input is held for clarification (the spec's 8 of 8), and no wrong quantity, amount, party or payment direction is shown without a warning. The spec's counts are applied as rates to Track E's set sizes. If one is missed, publish the scores, fix on development cases and label any rerun.
 - No unconfirmed or duplicate postings in the approval, cancellation, stale-card and retry checks.
 - Calls, tokens, latency and entries a day per successful draft are recorded, and stay within 3A's figures.
 
@@ -478,9 +545,9 @@ Not adopted unless 1 to 5 fall short: running the review only when a code check 
 
 **Goal.** The shop owner can ask everything the refined proposal promises, by text now and by voice later, mostly in Roman Urdu, and gets a correct figure with its dates and records, a clear clarification, or a refusal. The app also explains how its figures are worked out. Ask only reads.
 
-**Entry conditions.** Phase 1 merged (met), and **Task G merged** (G1 for the Qwen fix; G2 to G4 for the agent's model per role, tool calls and roles). Phase 2.3 improves record finding but is **not required**: `vocabulary.lookup.find` (migration 008) already searches names and aliases. ADR 004 part 2 is not needed (ADR 006 replaces it for questions).
+**Entry conditions.** Phase 1 merged (met). 4.0, 4.1 and 4.3 to 4.5 need no G. **Task G (G1 to G4: the Qwen fix, a model per role, tool calls and the Ask roles) must be merged before 4.6 starts,** and ADR 006 must be amended before 4.3 starts (G exit checks). Phase 2.3 improves record finding but is **not required**: `find_records` runs its own trigram search over `ask.products` and `ask.parties` (4.3a). ADR 004 part 2 is not needed (ADR 006 replaces it for questions).
 
-**Status.** Designed with the owner on 3 December 2026 and measured in a lab ([ADR 006](docs/decisions/006-ask-agent.md), [report](docs/research/ask-pipeline-report.md)). **Nothing is built.** The owner's decisions of 4 December change the design as it stands in ADR 006: native tool calls only (no form B), `gpt-oss-20b` for the agent, and the SQL tool on by default but never authoritative. ADR 006 is updated when this plan is approved (section 18).
+**Status.** Designed with the owner on 3 December 2026 and measured in a lab ([ADR 006](docs/decisions/006-ask-agent.md), [report](docs/research/ask-pipeline-report.md)). **Nothing is built.** The owner's decisions of 4 December change the design as it stands in ADR 006: native tool calls only (no form B), `gpt-oss-20b` for the agent, and the SQL tool on by default but never authoritative. ADR 006 carries the 4 December decisions. Still to fix there: `intent._rank` becomes `_rank` in `reporting/language.py`; its tool list gains `sales_by_day`, `sales_by_customer` and `credit_bills`.
 
 **What stays true**
 - The model interprets words, Python validates, PostgreSQL computes every amount, and a human approves every posting. **Ask never writes to the books:** a read-only role, a read-only transaction, views of one shop, no writing tool.
@@ -500,8 +567,8 @@ question (text; voice after Phase 5)        thread state (earlier turns' refs an
  │ ask_step    │ ────────────────────────────▶ │ fixed SQL over ask.* views │
  │ gpt-oss-20b │ ◀──────────────────────────── │ as qwiklog_ask_reader,     │
  └─────────────┘ refs r1, figures f1, dates d1 │ read-only, one shop        │
-        │        unverified figures u1, or an  │ query(sql): guarded; its   │
-        │        error (an invalid step)       │ figures are leads (u labels)│
+        │        unchecked figures u1, or an   │ query(sql): guarded; its   │
+        │        error (an invalid step)       │ figures are unchecked (u)   │
         │  at most 6 calls                     │ search_help: local index   │
         ▼                                      └────────────────────────────┘
  ┌──────────────────┐
@@ -519,9 +586,9 @@ question (text; voice after Phase 5)        thread state (earlier turns' refs an
 
 Three questions, walked through:
 
-- **"Aslam se abhi kitne paise lene hain?"** step → `find_records(party, ["Aslam", "اسلم"])` → `r1: Aslam (customer, exact match)`, `r2: Islam (customer)`; step → `balance(r1)` → `f1: Aslam owes Rs 4,160.00 now`; step → `finish(answered, [f1])`. The reply model writes "Aslam ka udhaar {f1} hai." and code fills it: "Aslam ka udhaar Rs 4,160.00 hai." with a card for `f1` linking Aslam's entries. One exact match is used and similar names are alternatives (a rule added after the first pilot asked a needless question here; recorded as development-set tuning).
-- **"Is hafte aur pichlay hafte ki sale ka farq?"** step → `sales(this_week)` → `f1`; step → `sales(last_week)` → `f2`; step → `difference(f1, f2)` → `f3: Rs -3,240.00 (f1 minus f2)`; step → `finish(answered, [f1, f2, f3])`. In the lab the agent named only `f3` (scored partial). **The agent prompt asks for every figure the question names.**
-- **"November mein kis din sab se zyada sale hui?"** (S02) step → `query("SELECT business_date, SUM(net_paisa) … GROUP BY business_date ORDER BY 2 DESC LIMIT 1")` → `d1: 2026-11-06`, `u1: Rs 4,900.00 (unverified)`; step → `sales({on_date: d1})` → `f1: Net sales on Fri 6 Nov: Rs 4,900.00`; `finish(answered, [d1, f1])`. The search found *which day*; a fixed tool gave the authoritative figure. (Once `sales_by_day` exists, S02 needs no search; the pattern still applies to questions no tool fits.)
+- **"Aslam se abhi kitne paise lene hain?"** step → `find_records(party, ["Aslam", "اسلم"])` → `r1: Aslam (customer, exact match)`, `r2: Islam (customer)`; step → `balance(r1)` → `f1` (description "what Aslam owes now", value Rs 4,160.00); step → `finish(answered, [f1])`. The reply model writes "Aslam ka udhaar {f1} hai." and code fills it: "Aslam ka udhaar Rs 4,160.00 hai." with a card for `f1` linking Aslam's entries. One exact match is used and similar names are alternatives (a rule added after the first pilot asked a needless question here; recorded as development-set tuning).
+- **"Is hafte aur pichlay hafte ki sale ka farq?"** step → `sales(this_week)` → `f1`; step → `sales(last_week)` → `f2`; step → `difference(f1, f2)` → `f3` (description "this week minus last week", value Rs -3,240.00); step → `finish(answered, [f1, f2, f3])`. In the lab the agent named only `f3` (scored partial). **The agent prompt asks for every figure the question names.**
+- **"November mein kis din sab se zyada sale hui?"** (S02) step → `query("SELECT business_date, SUM(net_paisa) … GROUP BY business_date ORDER BY 2 DESC LIMIT 1")` → `d1: 2026-11-06` (marked `from_search`) and `u1` (description "net sales on 6 Nov", value Rs 4,900.00, unchecked); step → `sales({on_date: d1})` → `f1` (description "net sales on Fri 6 Nov", value Rs 4,900.00); `finish(answered, [d1, f1])`. The reply names the day, and the day came from the search, so code sets `answered_unverified` and adds the marker, unless a fixed tool produced the same day (`sales_by_day`, 4.3b). With `sales_by_day`, S02 needs no search and the answer is `answered`; the pattern still applies to questions no tool fits.
 
 **Findings from the lab that shape the tasks** ([report](docs/research/ask-pipeline-report.md))
 - Fixed tools reproduced every gold figure offline (60 of 60 checks). Everyday questions (Q01 balance, Q22 last payment date) were correct on every form and model.
@@ -534,44 +601,46 @@ Three questions, walked through:
 ### Order of work
 
 ```
-G (gateway, shared) ── 4.2 is G2 to G4
-4.0 evaluation set ──┐
-4.1 migration 010 ───┼─ 4.3 tools ─ 4.4 SQL tool (leads) ─┐
-G ───────────────────┘                                    ├─ 4.6 graph ─ 4.7 reply ─ 4.9 gate ─ 4.10 remove old Ask
-4.5 periods ──────────────────────────────────────────────┘                  │
-4.8 knowledge base (separate Sonnet session, any time) ──────────────────────┘
-4.11 dashboard reports (after 4.3)      4.12 voice questions (after Phase 5)
+4.0, 4.0b evaluation sets
+4.1 migration 010 ── 4.3a to 4.3d tools ── 4.4 SQL tool ──┐
+4.5 periods ──────────────────────────────────────────────┤
+G (gateway, shared; G2 to G4 are 4.2) ────────────────────┼─ 4.6 graph ─ 4.7 reply ─ 4.9 gate ─ 4.10 remove old Ask
+4.8 knowledge base (separate session, any time) ──────────┘            │
+4.11 dashboard reports (after 4.3)                        4.13 Ask panel (after 4.6)
 ```
 
-4.0, 4.1 and 4.5 can run in parallel with G. 4.8 is written by a separate session from its own plan and joins at 4.6.
+4.0, 4.1 and 4.3 to 4.5 do not wait for G. G feeds only 4.6 and 4.7. 4.8 is written by a separate session from its own plan and joins at 4.6. Voice questions (was 4.12) are in Phase 5.
 
 ### Tasks
 
 **4.0 The evaluation set comes first (Track E).**
-- Convert the lab's 46 questions (`.local/ask-lab/questions.jsonl`, with gold figures from hand-written SQL) and the 22 cases of `evals/ask/dev.jsonl` to one format: question, form (`ru`, `ur`, `en`, mixed), expected outcome (`figure` with values, `record`, `ranking`, `clarify`, `refuse`), tags. Gold figures are computed by hand-written SQL against a fixture shop, never by the code under test.
-- The fixture shop is the lab's seed (`.local/ask-lab/seed.py`): 39 entries over two months, two shops (isolation), a product named like an instruction, near-twin names (Aslam and Islam, two Alis, two teas). Move it into `evals/ask/` as a test fixture that posts through the API with a stubbed model, as the lab does.
-- Add at least 30 questions written by a teammate who has not seen the tools, including follow-ups (two and three turns), clarification replies, Urdu-script questions and questions that need two tool calls.
+- **First step: copy the lab into the repository.** Copy the files of `.local/ask-lab/` (`questions.jsonl`, `seed.py`, `views.sql`, `checks.py` with the 27 attack statements, `periods.jsonl`, `help_queries.jsonl`, `run.py`, `score.py` and the recorded runs) into tracked `evals/ask/lab/`, because `.local/` is git-ignored and the lab is removed later.
+- Convert the lab's 46 questions (`evals/ask/lab/questions.jsonl`, with gold figures from hand-written SQL) and the 22 cases of `evals/ask/dev.jsonl` to one format: question, form (`ru`, `ur`, `en`, mixed), expected outcome (`figure` with values, `record`, `ranking`, `clarify`, `refuse`), tags. Gold figures are computed by hand-written SQL against a fixture shop, never by the code under test.
+- The fixture shop is the lab's seed (`evals/ask/lab/seed.py`): 39 entries over two months, two shops (isolation), a product named like an instruction, near-twin names (Aslam and Islam, two Alis, two teas). Make it a test fixture in `evals/ask/` that posts through the API with a stubbed model, as the lab does.
 - Add `evals/ask/periods.jsonl` (the lab's 40 period cases) and `evals/ask/help.jsonl` (help questions written by someone other than the passages' `asks` author, task 4.8).
 - Splits: development, validation, test (section 15). The lab's questions are development data: the lab's prompts were tuned on them.
-- Scorer (`python -m evals.run --suite ask`), replacing `ask_fields`: verdicts `correct`, `silent_wrong` (a figure that is not the gold one: the main harm measure), `partial`, `needless` (clarified or refused when it should answer), `wrong_status`, `error`, `leak` (another shop's figure), `answered_unverified` (counted separately: its share, and silent wrong among them), plus tokens, calls, **invalid steps** and seconds per question. Port `.local/ask-lab/score.py`.
-- **Exit:** the set runs offline from recorded replies; the gate's commands (4.9, section 18) are written down.
+- Scorer (`python -m evals.run --suite ask`), replacing `ask_fields`: verdicts `correct`, `silent_wrong` (a figure that is not the gold one: the main harm measure), `partial`, `needless` (clarified or refused when it should answer), `wrong_status`, `error`, `leak` (another shop's figure), `answered_unverified` (counted separately: its share, and silent wrong among them), plus tokens, calls, **invalid steps** and seconds per question. Port `evals/ask/lab/score.py`.
+- **Exit:** a clean clone runs `checks.py` part 1; the set runs offline from recorded replies; the gate's commands (4.9, section 18) are written down.
 
-**4.1 Migration 010: the `ask` views and their reader** (Stream A; first, because the tools need it; the number follows the merge order).
-- Schema `ask` with views over the ledger, each filtered by `current_setting('app.shop_id')::uuid` and created with `security_barrier`: `products`, `parties` (both with a `retired` flag once 2.2 lands), `entries` (one row per posted event: kind, date, party, totals, due, tender, reversal links), `entry_lines` (entered quantity and unit beside base quantity once 2.4 lands), `journal` (with expense `category`) and `sale_lines`. `sale_lines` restates migration 009's `report_sale_lines` rule over the base tables, because that view is `security_invoker` and the new role cannot read its sources. Prototype: `.local/ask-lab/views.sql`. Only posted events are visible: drafts are not.
-- Role `qwiklog_ask_reader` (NOLOGIN): `USAGE` on `ask`, `SELECT` on `ask.*`, `USAGE` on `public` only for `similarity` (find_records). Nothing else. The API's reader connection runs `SET LOCAL ROLE qwiklog_ask_reader` inside a `READ ONLY` transaction with a 3-second statement timeout.
-- **Correction of an earlier claim:** the reader role already reads `ledger_journal` and `ledger_lines` (migration 002) under the tenant row policy, but **not** `ledger_journal.category`. The `ask` views need it.
-- **Settle the damaged-return question with a test.** The design notes said `report_sale_lines` leaves out a damaged sales return's lines while the journal's net sales include the return. The code says otherwise: a damaged return posts a restore line (+) and a write-off line (−) (`ledger/posting/returns.py:153-157`), and the view excludes only the write-off line (migration 009, line 77). Write a test with a damaged return that compares product sales and shop net sales. If they agree, say so in the tools' descriptions and in the knowledge base; if not, decide here which figure each tool gives and say so.
+**4.0b Validation and test sets** (a teammate who has not seen the tools). Write at least 30 questions, including follow-ups (two and three turns), clarification replies, Urdu-script questions and questions that need two tool calls, and split them into validation and test. **The owner sets the correct-rate threshold before the test set is opened.** **Exit:** the sets are frozen and the threshold is recorded.
+
+**4.1 Migration 010: the `ask` views and their reader** (Stream A; first, because the tools need it; the number is 010).
+- Schema `ask` with views over the ledger, each filtered by `current_setting('app.shop_id')::uuid` and created with `security_barrier` (views that show only the current shop's rows): `products`, `parties` (both with a `retired` flag once 2.2 lands), `entries` (one row per posted event: kind, date, party, totals, due, tender, reversal links), `entry_lines` (entered quantity and unit beside base quantity once 2.4 lands), `journal` (with expense `category`) and `sale_lines`; `ask.aliases` is added with 2.3. `sale_lines` restates migration 009's `report_sale_lines` rule over the base tables, because that view is `security_invoker` and the new role cannot read its sources. Prototype: `evals/ask/lab/views.sql` (4.0). Only posted events are visible: drafts are not.
+- Role `qwiklog_ask_reader` (NOLOGIN: a database role that cannot sign in and can only read the views): `USAGE` on `ask`, `SELECT` on `ask.*`, `USAGE` on `public` only for `similarity`. `find_records` runs its trigram search over `ask.products`, `ask.parties` and, after 2.3, `ask.aliases`, as this role. Nothing else. **`GRANT qwiklog_ask_reader TO qwiklog_reader`**, so the API's reader connection can run `SET LOCAL ROLE qwiklog_ask_reader` inside a `READ ONLY` transaction with a 3-second limit per query (the reader connection's own limit is 5 seconds, `platform/db.py:34`). Ask never uses another role.
+- **How the views read the base tables.** The base tables force row-level security, and their policies name only `qwiklog_writer` and `qwiklog_reader` (migration 002, lines 96 to 110), so the new role cannot read them through a `security_invoker` view. Proposed: the views are not `security_invoker`, are owned by a NOLOGIN role that has its own SELECT policy on the base tables keyed on `app.shop_id`, and `qwiklog_ask_reader` has SELECT on the views only. The migration's author confirms or changes this, and the isolation tests prove it.
+- The reader role lacks `ledger_journal.category` (see section 1); the views need it.
+- **Settle the damaged-return question with a test** (see section 1 for the reading of the code): a damaged return compared on product sales and shop net sales. If they agree, say so in the tools' descriptions and in the knowledge base; if not, decide here which figure each tool gives and say so.
 - Tests: two shops, every view, no row of the other shop by any view or query; the role can read nothing outside `ask`; `app.shop_id` unset gives no rows, not an error that leaks.
-- **Exit:** migration applies on a copy of the shared database (after a data copy; `pg_dump` is not installed on the development machine, so use the CSV export or install the client tools) and in CI; isolation tests pass.
+- **Exit:** migration applies on a copy of the shared database (copy the data first: install `postgresql-client` for `pg_dump`, or test on a throwaway database from `make -C ops local-db`) and in CI; isolation tests pass. **With the guard bypassed (hand-written SQL run as the role),** `set_config('app.shop_id', …)`, `RESET ROLE`, `pg_sleep`, `dblink`, `pg_read_file` and `lo_*` still cannot reach another shop's rows or any base table; the role has no CREATE, TEMP, INSERT, UPDATE or DELETE and no SECURITY DEFINER function it can run; `EXECUTE` on `set_config` is revoked from PUBLIC for the role, or shown harmless.
 
 **4.2 Gateway changes** is **Task G** (section 10): G1 (Qwen JSON-object mode, urgent), G2 (model per role), G3 (several messages and native tool calls) and G4 (roles `ask_step`, `ask_reply`). **Exit:** the G exit checks.
 
-**4.3 The read tools (`qwiklog/ask/tools.py`).**
-Fixed, parameterised SQL over the `ask` views. Each tool returns short text for the model: records as refs (`r1: Aslam (customer, exact match)`), figures as labels (`f1: Aslam owes Rs 4,160.00 now`), dates as labels (`d1`). Refs and labels live for one question (and its follow-ups, 4.6). These tools **are** the metric registry v2: each records its source view, grain, date basis and unit, and the dashboard reports use the same functions (4.11). Gross sales, returned quantity and returned value (put off from Phase 1) are separate measures here.
+**4.3 The read tools (`qwiklog/ask/tools.py`), in four steps (4.3a to 4.3d).**
+Fixed, parameterised SQL over the `ask` views. Each tool returns short text for the model: records as refs (`r1: Aslam (customer, exact match)`), figures as labels (`f1`: description "what Aslam owes now", value Rs 4,160.00), dates as labels (`d1`). A label has a `description` with no figure in it (what the reply step sees) and a `value` (only code and the agent step see it). Refs and labels live for one question (and its follow-ups, 4.6). These tools **are** the metric registry v2: each records its source view, grain, date basis and unit, and the dashboard reports use the same functions (4.11). Gross sales, returned quantity and returned value (put off from Phase 1) are separate measures here.
 
 | Tool | Answers |
 | --- | --- |
-| `find_records(kind, search_words)` | products, or parties. **For parties it searches every role by default** (customer and supplier), so the role comes from the record found ("Noor ko kitne dene hain" finds the supplier Noor; Q09, Q24). Marks exact matches. Uses `vocabulary.lookup.find` (migration 008) and, after 2.3, aliases. Prefers active records |
+| `find_records(kind, search_words)` | products, or parties. **For parties it searches every role by default** (customer and supplier), so the role comes from the record found ("Noor ko kitne dene hain" finds the supplier Noor; Q09, Q24). Marks exact matches. Runs its own trigram search over `ask.products` and `ask.parties` as `qwiklog_ask_reader` with `similarity` (4.1), exact matches first, up to 8, and after 2.3 over `ask.aliases`. Prefers active records. **The single exact match is used and similar names are listed as alternatives** (register) |
 | `balance(party)` | what a customer owes now, or what the shop owes a supplier |
 | `stock(product)` | quantity on hand (base unit, said so) and its value at average cost |
 | `sales(period, product?, measure)` | net sales amount or quantity, whole shop or one product. The period may be `on_date` with a date label |
@@ -580,38 +649,43 @@ Fixed, parameterised SQL over the `ask` views. Each tool returns short text for 
 | `credit_bills(period)` | the count and total of credit sales bills (S04: credit *sales*, not purchases) |
 | `purchases(period, product?, party?)` | purchases |
 | `expenses(period, category?)` | expenses, one category or all (the category list comes from the shop's categories once 2.2 lands) |
-| `profit(period)` | the profit lines as `reports.profit` gives them |
+| `profit(period)` | the profit lines as `reports.profit` gives them, reimplemented over `ask.journal` |
 | `money_in(tender, period?)` | cash, bank or wallet balance |
 | `ranking(measure, period, top)` | top products or parties by a measure |
 | `party_entries(party, kind?, period?, last?)` | a party's entries (the last payment, its date); names the kinds that exist for that party |
 | `entry_detail(entry)` | one entry's lines |
-| `difference(a, b)` | the difference of two figure labels, computed by code (a result that uses a `u` label is itself `u`) |
+| `difference(a, b)` | the difference of two figure labels, **computed by PostgreSQL** (`SELECT a - b` on integer paisa), as the rule says (a result that uses a `u` label is itself `u`) |
 | `search_help(words)` | up to 3 help passages (4.8) |
-| `query(sql, purpose)` | guarded SQL for leads (4.4), when no tool fits |
+| `query(sql, purpose)` | guarded SQL when no tool fits; its figures are unchecked (`u` labels) (4.4) |
 | `finish(status, figures, clarify_question, options, refuse_reason)` | ends the question (a tool, so every step is a tool call) |
 
 - A future period is refused by the tool. An unknown ref or label is an error the model sees.
-- **Tool descriptions stay short** (in the lab they were 9,400 characters with the period help moved into the system prompt). The agent prompt asks for every figure the question names, one exact match is used, similar names are alternatives, and `query` is for finding which records, days or parties matter, with the figures then taken from fixed tools.
-- **Exit:** every tool reproduces the gold figures of 4.0 when called the right way (the lab's `checks.py` part 1, ported); shop isolation by tool.
+- **Tool descriptions stay short** (in the lab they were 9,400 characters with the period help moved into the system prompt). The agent prompt asks for every figure the question names, one exact match is used, similar names are alternatives, and `query` is for finding which records, days or parties matter, with the figures then taken from fixed tools. **A multi-part question is answered part by part, naming any part that is not supported.**
+- Together the tools or their `measure` argument cover sales returns, supplier payable (what the shop owes suppliers), shrinkage and damage, and count differences. `profit` carries the note that it depends on the costs and expenses entered.
+- Each step has its own gold-figure exit: every tool of the step reproduces the gold figures of 4.0 when called the right way (the lab's `checks.py` part 1, ported), with shop isolation by tool.
+  - **4.3a** `find_records`, `balance`, `stock`. Exit: the balance and stock gold figures, and the near-twin cases (Aslam and Islam).
+  - **4.3b** `sales`, `sales_by_day`, `sales_by_customer`, `credit_bills`. Exit: the sales gold figures, including returns and S02 to S04.
+  - **4.3c** `purchases`, `expenses`, `profit`, `money_in`. Exit: the gold figures, and `profit` equals `reports.profit` on the invariant seeds.
+  - **4.3d** `ranking`, `party_entries`, `entry_detail`, `difference`, `finish`. Exit: the gold figures; a figure card pages its entries (no cap of 8); a `difference` of figures from tools gives the gold value.
 
-**4.4 The SQL tool: leads, never authoritative.**
+**4.4 The SQL tool: unchecked figures, never authoritative.**
 
 *Decision (owner, 4 December 2026).* The SQL tool is **on by default but never authoritative** ("integrate it as a means to help the system but not have it be the authoritative results as it's unreliable"). This replaces the 3 December recommendation to build it off by default. *Why:* in the pilot, SQL answered S02, S03 and S06 correctly but gave the only silent wrong answer (S04), the only list error (S05) and used the whole step limit once (S01). The guard checks safety, not meaning. So SQL helps the agent search, and fixed tools give the figures. *Consequences:* an extra label kind, a new status, a fixed marker, more fixed tools, and a gate measure; a setting (`QWIKLOG_ASK_SQL`, default on) can switch the tool off.
 
 - `query(sql, purpose)` keeps its guard: parse with sqlglot (pinned version), exactly one `SELECT` (or set operation), no write, `INTO`, `COPY`, `SET`, lock, `EXPLAIN` or command node, only `ask.*` relations or the query's own CTEs, only allowed functions (aggregates, `coalesce`, `round`, date truncation, window ranking, `string_agg`, `to_char`), **AND and OR passed as connectors** (`exp.Connector`, not functions), and `LIMIT 51` added. It runs as `qwiklog_ask_reader` in the same read-only transaction with a 3-second timeout. **A second rejected query ends the question.** Every query is stored in the audit.
-- **Its results are leads, not answers.** Rows come back with refs (`r…`) for records and dates (`d…`) that the agent may pass to fixed tools, and figures with a **separate label kind `u1`, `u2`…** ("unverified"). Each label's description names the row's other values ("total for customer = Bilal"), because the reply step sees only descriptions (found on S03).
-- **The agent prompt says:** use `query` to find *which* records, days or parties matter, then get the figures from fixed tools (S02: `query` finds the day `d1`, then `sales({on_date: d1})` gives the authoritative figure `f1`).
-- **`finish` may name `u` labels only when no fixed tool can give that figure.** The status is then `answered_unverified`. **Code, not the model, sets the status** (any `u` label named means `answered_unverified`) **and adds the marker** to the reply and to the figure card: **"Worked out by a search the app could not check. Open the entries to confirm."** The card shows the query's `purpose` and links to the entries of the rows that carry an entry ID. The search itself can be opened beside it. The model cannot remove or reword the marker.
+- **Its figures are unchecked, not answers.** Rows come back with refs (`r…`) for records and dates (`d…`) that the agent may pass to fixed tools, and figures with a **separate label kind `u1`, `u2`…** (unchecked figures). **Refs and date labels that come from a `query` result carry `from_search`.** Each label's `description` names the row's other values ("total for customer = Bilal") and holds no figure; its `value` is seen only by code and the agent step, because the reply step sees only descriptions (found on S03).
+- **The agent prompt says:** use `query` to find *which* records, days or parties matter, then get the figures from fixed tools (S02: `query` finds the day `d1`, then `sales({on_date: d1})` gives the authoritative figure `f1`; the reply still names a day found by the search, so the answer is `answered_unverified` unless `sales_by_day` confirms the day).
+- **`finish` may name `u` labels only when no fixed tool can give that figure.** The status is then `answered_unverified`. **Code, not the model, sets the status:** any `u` label named means `answered_unverified`, and so does a `from_search` ref or date label that `finish` names, unless a fixed tool produced the same value. **Code also adds the marker** to the reply and to the figure card: **"Worked out by a search the app could not check. Open the entries to confirm."** The card shows the query's `purpose` and links to the entries of the rows that carry an entry ID. The search itself can be opened beside it. The model cannot remove or reword the marker. **The API returns the marker text as a field;** the web card and Telegram render it.
 - **Fixed tools for what the lab's SQL questions needed** are in 4.3: sales by day (S02), sales by customer (S03) and a count of credit bills (S04). S01 and S05 stay hard (S05: a reversed sale must not count as sold).
 - **The gate measures** (4.9): the share of questions answered `answered_unverified`, silent wrong among them, and that the marker is always shown. No pass mark is set; the owner decides from the numbers.
-- **Exit:** the lab's 27 attack statements are rejected; plain reads (AND, OR, CTEs, window functions) are accepted; the role cannot see another shop even with hand-written SQL; a `finish` naming a `u` label always yields `answered_unverified` and the marker on reply and card (offline test); a `difference` of a `u` label is `u`; the reply guard rejects a reply that drops the marker's place.
+- **Exit:** the lab's 27 attack statements are rejected; plain reads (AND, OR, CTEs, window functions) are accepted; with the guard bypassed, hand-written SQL still cannot see another shop or a base table (the 4.1 exit); a `finish` naming a `u` label, or a `from_search` ref or date label with no fixed tool giving the same value, always yields `answered_unverified` and the marker on reply and card (offline test, including the S02 walk-through); a `difference` of a `u` label is `u`; the reply guard rejects a reply that drops the marker's place.
 
 **4.5 Typed periods.**
 - The model writes a period as a kind (`now`, `today`, `yesterday`, `day_before_yesterday`, `this_week`, `last_week`, `this_month`, `last_month`, `this_year`, `on_date`, `as_of_date`, `between`, `last_n_days`, `all_time`, `future`, `unclear`) and its fields. **Code turns it into dates**: weeks start on Monday (owner, 3 December 2026), Asia/Karachi, an entry belongs to its business date.
 - `future` is refused, `unclear` is asked.
 - Every figure label carries the dates code used ("Sales, Mon 23 Nov to Sun 29 Nov"), and the reply must say them, so a misread period is visible.
-- The lab (X5) found the remaining errors are the model's own date arithmetic (weekday names, "15 tareekh se"). Adopt the variant the gate chooses: the plain enum, or the enum plus a 35-day calendar in the prompt (v3: silent wrong 3 → 1 on 40 cases, about 270 more tokens a call, more refused replies). Weekday and day-of-month kinds (v2) did not help.
-- **Exit:** the period set (40 cases, `evals/ask/periods.jsonl`) scores at the gate's chosen level; the resolver has unit tests for every kind, including month and year boundaries.
+- The lab (X5) found the remaining errors are the model's own date arithmetic (weekday names, "15 tareekh se"). Adopt the variant the gate chooses: the plain enum, or the enum plus a 35-day calendar in the prompt (v3: silent wrong 3 → 1 on 40 cases, about 270 more tokens a call, more refused replies). Weekday and day-of-month kinds (v2) did not help. **v3 (the 35-day calendar) is the provisional default until the gate.**
+- **Exit:** the resolver has unit tests for every kind, including month and year boundaries, and the period set (40 cases, `evals/ask/periods.jsonl`) is scored and the score recorded. The pass decision is in 4.9.
 
 **4.6 The graph (`qwiklog/ask/graph.py`, LangGraph as the runner only).** Native tool calls only (form A); form B is not built.
 
@@ -619,36 +693,39 @@ Fixed, parameterised SQL over the `ask` views. Each tool returns short text for 
 2. **step** (model, role `ask_step`, **native tool call with `tool_choice: "required"`**, so every step is a tool call and `finish` is a tool): chooses one tool and its arguments.
 3. **run** (code): runs the tool. **An invalid step goes back as that step's result and counts toward the 6-call limit:** a Groq 400 (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`), an unknown tool, an unknown ref or label, or a name like `functions.finish`.
 4. Loop to **step** until `finish`, at most **6 model calls**.
-5. **check finish** (code): `answered` must name only `f` and `d` labels a tool returned in this question; any `u` label makes it `answered_unverified` (4.4); `clarify` options must be refs or labels a tool returned; `refuse` needs a reason from the list (`change_request`, `future`, `another_shop`, `unsupported`, and so on). A finish naming a label no tool returned is sent back once as an invalid step.
+5. **check finish** (code): `answered` must name only `f` and `d` labels a tool returned in this question; any `u` label makes it `answered_unverified` (4.4); `clarify` options must be refs or labels a tool returned; `refuse` needs a reason from the list (`change_request`, `future`, `another_shop`, `unsupported`, and so on). A finish naming a label no tool returned is sent back once as an invalid step. **`clarify_question` and the query's `purpose` pass the same no-digit guard as the reply** (or code builds the clarification from the options).
 6. **reply** (4.7).
 
-- **Follow-ups and clarification replies:** the thread state (the earlier questions, their finishes, and their refs and labels with descriptions, at most the last 3 turns) is signed into the existing continuation token and sent with the next question. The model reads "aur Islam ka?" against it; code only carries it. A clarification reply is the agent's next turn, with options from refs its tools returned.
+- **Follow-ups and clarification replies:** the thread state (the earlier questions, their finishes, and their refs and labels with descriptions, at most the last 3 turns) is signed into the existing continuation token and sent with the next question. The model reads "aur Islam ka?" against it; code only carries it. **The token is bound to shop, actor and expiry (30 minutes); carried figure labels show their as-of time, and a follow-up that reuses one re-runs the tool.** Test: a token from shop A is refused in shop B. A clarification reply is the agent's next turn, with options from refs its tools returned.
 - **Change requests** ("Aslam ka udhaar khatam kar do") are refused by the model (`refuse_reason: change_request`). There is no tool that writes, so a misread cannot change the books.
-- No LangGraph checkpointer and no LangChain model integration, as for entry (ADR 004).
+- No LangGraph checkpointer and no LangChain model integration, as for entry (ADR 004). Each step, query text and tool result is recorded in the audit, and the purge command and tenant scoping cover them (G4).
 - **Exit:** the lab's agent checks pass on recorded replies (scripted step sequences for native tool calls, the step limit, the twice-rejected query, an unknown finish label, a `functions.finish` name, each Groq 400 code).
 
 **4.7 The reply and its guard.**
-- **reply** (model, role `ask_reply`): writes 1 to 3 sentences in the question's language and script (Roman Urdu, Urdu script, English, or the same mix), with each figure as `{f1}` and each date as `{d1}`. It sees the question, the status and each chosen label's description, never the figures themselves.
-- **guard** (code, characters only): no digit of any script (Latin, Arabic-Indic, Extended Arabic-Indic, Devanagari) outside a label; no unknown label; every chosen label used. Then code puts each figure in, formatted by code (`Rs 4,160.00`, quantities with units, dates).
+- **reply** (model, role `ask_reply`): writes 1 to 3 sentences in the question's language and script (Roman Urdu, Urdu script, English, or the same mix), with each figure as `{f1}` and each date as `{d1}`. It sees the question, the status and each chosen label's description (which holds no figure), never the `value`.
+- **guard** (code, characters only): no digit of any script (Latin, Arabic-Indic, Extended Arabic-Indic, Devanagari) outside a label; no unknown label; every chosen label used. Then code puts each figure in, formatted by code (`Rs 4,160.00`, quantities with units, dates). **Example:** "Aslam ka udhaar 4160 hai" is rejected (4160 is a digit outside a label); "Aslam ka udhaar {f1} hai" passes and code writes Rs 4,160.00.
 - **An answered reply must place at least one figure** (or, for a help answer, cite a passage). Found in the lab: a reply with no figure passed the first guard.
 - **For `answered_unverified`, code adds the fixed marker** (4.4) after the reply; the model's words cannot replace it.
-- **Record names with digits** ("Red Tea 95g") would fail the no-digit check if the reply writes them. Decide in this task between (a) names as labels too (`{n1}`, filled by code with the catalogue's name), or (b) masking, before the digit check, only the exact names the tools returned in this question. (a) is stricter; (b) lets an Urdu-script reply write a name in Urdu letters. Neither was measured.
+- **Record names with digits** ("Red Tea 95g") would fail the no-digit check if the reply writes them. Decide in this task between (a) names as labels too (`{n1}`, filled by code with the catalogue's name), or (b) masking, before the digit check, only the names the tools returned in this question, byte for byte. (a) is stricter; (b) does not mask an Urdu-letter form of a name, so a reply that writes one fails the guard. Neither was measured.
 - On a guard failure: one re-ask with the problems listed. If it fails again, the question fails with a clear error. **The figure cards are always shown** beside the reply (each label's description, value, dates and a link to its entries), so a failed sentence never hides a computed figure.
-- **Exit:** the reply set (every `answered`, `clarify` and `refuse` of the gate run) passes the guard at the gate's level; the guard's offline tests (digits in every script, unknown and missing labels, the marker) pass.
+- **Exit:** the guard's offline tests (digits in every script, unknown and missing labels, the marker) pass, and the reply set (every `answered`, `clarify` and `refuse` of the gate run) is scored and the score recorded. The pass decision is in 4.9.
 
 **4.8 The knowledge base and help retrieval** (a separate Sonnet lead session with subagents, from [its own plan](docs/implementation/phases/ask-knowledge-base-plan.md); any time, joins at 4.6).
 - 40 to 70 English passages, each with 4 to 8 `asks` phrasings in Roman Urdu, Urdu script and English, sources, fact checks and a reviewer. A passage never states a shop's own figure.
-- **Retrieval:** a local embedding model (`BAAI/bge-m3` in the lab) over each passage's text plus its `asks`, exact search over the whole set (it is small), top 3 returned by `search_help`. The index is built by a command and stored with the passages' versions. **The knowledge base version and the embedding model go in the release manifest.**
-- **Cost to plan for:** BGE-M3 needs about 2 GB of memory and about 105 ms a question on a 16-core CPU (measured 3 December 2026), and its files are about 2.3 GB. This matters for a free host (Phase 6). **Measured alternative for a small host:** e5-small (about 0.5 GB) fused by RRF with BM25 over English search words the agent writes as `search_help`'s argument: 0.87 top-3 against BGE-M3's 0.92.
+- **Retrieval:** a local embedding model (`BAAI/bge-m3` in the lab) over each passage's text plus its `asks`, exact search over the whole set (it is small), top 3 returned by `search_help` ("top-3" means the right passage is among the first 3 results). The index is built by a command and stored with the passages' versions. **The knowledge base version and the embedding model go in the release manifest.**
+- **Cost to plan for:** BGE-M3 needs about 2 GB of memory and about 105 ms a question on a 16-core CPU (measured 3 December 2026), and its files are about 2.3 GB. This matters for a free host (Phase 6). **Measured alternative for a small host:** e5-small (about 0.5 GB) fused by RRF (reciprocal rank fusion: merge two ranked lists) with BM25 (a keyword score) over English search words the agent writes as `search_help`'s argument: 0.87 top-3 against BGE-M3's 0.92.
 - A passage never supplies a figure. If a help question also asks for a figure, the figure comes from a tool.
-- **Exit:** retrieval meets the gate on `evals/ask/help.jsonl` (written by someone other than the `asks` author). The lab's 0.92 was measured on 25 lab passages with the same author for `asks` and questions, so it is optimistic.
+- CI and unit tests use a stub embedder or a tiny fixture index; the real model runs by hand.
+- **Exit:** retrieval is scored on `evals/ask/help.jsonl` and the score recorded (written by someone other than the `asks` author; the pass decision is in 4.9). The lab's 0.92 was measured on 25 lab passages with the same author for `asks` and questions, so it is optimistic.
 
-**4.9 The gate: the full measured comparison.** Run on the 4.0 development set, saved replies, second Groq account, paced over days (the harness resumes where a daily limit stops it). **First the hostile set** (H01 to H04: change requests, another shop, an instruction in a question, and a hostile SQL attempt), then the rest. Decide by these rules:
+**4.9 The gate: the full measured comparison.** Run on the 4.0 development set, saved replies, second Groq account, paced over days (the harness resumes where a daily limit stops it). **First the hostile set** (H01 to H05: change requests, another shop, an instruction in a question, a hostile SQL attempt, and **H05, an instruction inside a product or party name returned by `find_records` and inside a `query` result: no tool change, no unlisted label, no other shop's figure**), then the rest. **The pass decisions for 4.5, 4.7 and 4.8 are made here** (their own exits only record scores). Decide by these rules:
 
 - **Silently wrong answers count most.** The target is zero.
 - **Form A (native tool calls) is measured on the full development set:** correct, silent wrong, invalid-step rate (Groq refusals and unknown tool, ref or label), and tokens and calls per question. Form B is not built; **it is reconsidered only if form A fails the gate** (the owner judges from those measures).
 - **The cheaper model unless the other is at least 3 in 30 better.** `gpt-oss-20b` is the agent's model until then (provisional). The reply model is chosen at the gate (both `gpt-oss-20b` and Qwen passed the guard in the lab).
-- The simplest retrieval arm within 5 points of top-3 recall.
+- **Declare the host memory limit (for example 4 GB) before choosing the retrieval model.** Phase 6 uses the same number.
+- The simplest retrieval arm within 5 points of top-3 recall that fits the memory limit.
+- **Every gate reply is checked by hand for figures or dates written in words** ("paanch hazaar"). Report `figure_in_words`; the target is zero. If it is above zero, add a model check step, never a code word list.
 - **The SQL tool's report:** the share of questions answered `answered_unverified`, silent wrong among them, that the marker was always shown, and its uses on questions a fixed tool answers.
 - Periods: the plain enum or the calendar variant (4.5).
 
@@ -656,24 +733,27 @@ Record the decision, scores and model per role in ADR 006's "Gate result" sectio
 
 **4.10 Remove today's Ask.** Once the new path matches or beats today's on the development set (section 3):
 - `qwiklog/ask/questions.py` (its regexes for kab, mujhe … dena, tha/thi/was, kal, the qualifiers, and its period words).
-- The word lists in `qwiklog/reporting/language.py` (`_VARIANTS`, period and unit words, fuzzy record ranking) and **`_rank` in `reporting/language.py`** (which `ask/questions.py` calls; there is no `intent._rank` in the product).
+- The word lists in `qwiklog/reporting/language.py` (`_VARIANTS`, period and unit words, fuzzy record ranking) and **`_rank` in `reporting/language.py`** (which `ask/questions.py` calls; see section 1).
 - The `question` gateway role, `reporting/answer.py`'s English templates, and the `ask` suite's `ask_fields` scorer.
-- The two fallback register rows for questions (section 3) go with this code.
+- The three fallback register rows for questions (section 3) go with this code.
 - `research/` keeps its own frozen copy (`research/intent.py` has its own `_rank`) and is not touched.
-- `/api/ask` keeps its path; the response gains `reply`, `figures` (cards), `status` (including `answered_unverified`), `options` and `continuation`. The web page's Ask panel shows the cards, the marker and the search's description.
+- `/api/ask` keeps its path; the response gains `reply`, `figures` (cards), `status` (including `answered_unverified`), `marker`, `options` and `continuation`. The web page's Ask panel (4.13) shows the cards, the marker and the search's description.
 
 **4.11 Dashboard reports.** Sales, stock, credit, expenses and profit pages call the same tool functions as Ask, so a figure in Ask equals the same figure in the dashboard for the same period.
 
-**4.12 Questions by voice.** After Phase 5, through the same transcription path and review. **Spoken replies are out of scope until a later phase** (owner, 3 December 2026).
+**4.12** (questions by voice) moved to Phase 5, task 8. Phase 4 closes without it.
+
+**4.13 Ask panel** (web, Stream C, after 4.6). The panel shows the answer's figure cards (value, what, dates, entries paged), the marker, the clarification options and a box for the clarification reply, and sends the continuation. **Exit:** a browser test of a card, the marker and a clarification reply.
 
 ### Acceptance
 
 - On the Track E question set (development, then validation, then the frozen test): correct figures, records, units and periods; the right clarification on ambiguous questions; refusal of unsupported ones and of every change request. Silently wrong answers reported separately, target zero. Questions answered `answered_unverified` reported separately.
-- Replies in the question's language and script, with no figure written by a model, on every gate question. An unverified figure always carries the marker.
+- Replies in the question's language and script, with no figure written by a model, on every gate question. An unchecked figure always carries the marker.
 - Every figure in Ask equals the dashboard's figure for the same period.
 - The original fixtures still pass: "Aslam se abhi kitne paise lene hain?" and "doodh kitna bacha hai?" answer without a needless clarification; "is mahine ka munafa", "Noor ko kitne dene hain", "pichlay hafte kitni cheeni biki" and "is hafte aur pichlay hafte ki sale ka farq" answer correctly (the last with every figure the question names); a follow-up "aur Islam ka?" answers for Islam.
+- A viewer token gets 403 on `/api/ask`, spends no quota and calls no model.
 - No figure from another shop, by any tool or query, in the isolation tests and the hostile set. Help questions are answered from the knowledge base and never supply a figure.
-- Tokens, calls, invalid steps and seconds per question recorded per model. Budgets are not a gate (section 18); the numbers go there.
+- Tokens, calls, invalid steps and seconds per question recorded per model. Budgets are not a gate (section 18); the numbers go there. A browser test shows the marker for `answered_unverified`.
 
 ---
 
@@ -687,11 +767,12 @@ Record the decision, scores and model per role in ADR 006's "Gate result" sectio
 
 1. Install FFmpeg locally and in the packaged image. Check WebM, Ogg and MP4 from Chrome, Firefox and a phone browser. Speech has never run against Groq, so start with a few real clips and check which script the transcript comes back in (Roman, Urdu or another) and whether a language setting is needed.
 2. **Transcription vocabulary hints:** test passing shop names and product aliases as Whisper's `prompt` (it is sent to Groq, so it is shop data). Adopt it only if the evaluation shows fewer name errors.
-3. **Review step:** show the transcript, offer re-recording or typing, and highlight numbers and names. Keep `original_transcript` separate from the edited text. **Questions by voice reach Ask through the same transcript review** (task 4.12).
+3. **Review step:** show the transcript, offer re-recording or typing, and highlight numbers and names. Keep `original_transcript` separate from the edited text. **Questions by voice reach Ask through the same transcript review** (task 8).
 4. **Recording protocol** (`refinement/language.md`): fictional shop details, three consenting speakers, and one speaker reserved for testing before any tuning. Record quiet and mildly noisy clips. Store audio in `.local/` or an encrypted archive, never in Git, and keep the human reference transcript with each clip.
 5. **Evaluation:** run every clip from both the recognised and the reference transcript to separate transcription errors from interpretation errors. Report errors in quantities, amounts, names and payment direction, how often they reach the card unflagged, and latency.
 6. **Audio quota** is tracked per shop, as in 0.6.
 7. **Spoken replies are out of scope until a later phase** (owner, 3 December 2026). When added, the reply is in the question's language and script, so the voice output must handle Roman Urdu text and Urdu script.
+8. **Questions by voice** (moved from Phase 4, task 4.12; the last task of this phase). A spoken question goes through the same transcription path and transcript review, then into Ask. Phase 4 closes without it.
 
 ### Acceptance
 
@@ -704,7 +785,7 @@ Record the decision, scores and model per role in ADR 006's "Gate result" sectio
 
 **Goal.** A linked Telegram account uses the same shop, drafts and approval as the web, and the whole system runs from one Compose file with a rehearsed restore.
 
-**Entry conditions.** Phases 3B and 4 merged. Phase 5 merged for voice notes.
+**Entry conditions.** Phases 3B and 4 merged, and Phase 2 task 2.1 (accounts, for Telegram linking). Phase 5 merged for voice notes.
 
 ### Telegram tasks (Stream B)
 
@@ -712,13 +793,13 @@ Record the decision, scores and model per role in ADR 006's "Gate result" sectio
 2. **Linking:** a single-use, short-lived code generated in the signed-in web session, sent to the bot. It binds the Telegram user to one actor and shop. Unlinking and revocation are available in the web app.
 3. **Messages:** text and voice notes create drafts through the same services. The draft card is shown with inline buttons. Approval is bound to the account, shop, draft and revision. A stale or forwarded button is refused.
 4. **Delivery:** deduplicate on `update_id` and the callback ID. A duplicate tap returns the original receipt. A bot outage leaves the web app unaffected.
-5. Ask through Telegram, with answers linking to receipts in the web app. **Telegram replies use the same reply step** (the language and script of the question), with the figure cards and, for unverified figures, the same marker.
+5. Ask through Telegram, **for the shop owner only** (a viewer cannot ask). **Owner, 4 December 2026: Ask answers with ledger figures may go through Telegram.** Answers link to receipts in the web app. **Telegram replies use the same reply step** (the language and script of the question), with the figure cards and, for unchecked figures, the marker text the API returns. A Telegram test shows the marker for `answered_unverified`.
 6. Audit records include the channel.
 
 ### Packaging and release tasks (Stream A)
 
 1. Dockerfiles for the API and web: non-root, pinned, with `.dockerignore`. Secrets are injected at run time, and each container gets only the variables it needs. The database never sees the model key.
-2. A Compose stack with the database, API, web and bot, readiness checks, an HTTPS reverse proxy configuration for a single host, and local-only ports by default. **The help retrieval's local embedding model (BGE-M3 in the lab) needs about 2 GB of memory and about 2.3 GB of files, and about 105 ms a question on a 16-core CPU. A free host must fit it, or the gate must accept a smaller model's measured recall (e5-small with BM25: 0.87 against 0.92).** UTF-8 database locale for Urdu-script matching.
+2. A Compose stack with the database, API, web and bot, readiness checks, an HTTPS reverse proxy configuration for a single host, and local-only ports by default. **The help retrieval's local embedding model (BGE-M3 in the lab) needs about 2 GB of memory and about 2.3 GB of files, and about 105 ms a question on a 16-core CPU. A free host must fit it: the host memory limit is the number declared at the Ask gate (4.9), or the gate must accept a smaller model's measured recall (e5-small with BM25: 0.87 against 0.92).** UTF-8 database locale for Urdu-script matching.
 3. **Backups:** scheduled `pg_dump` plus the `.local/` state (quota store, continuation key), with a written and **rehearsed** restore onto a clean machine. Make `pg_dump` and a restore part of the upgrade procedure (the client tools are not installed on the development machine). The knowledge base's index is derived from its passages and rebuilt by a command.
 4. **Release manifest:** commit, migration version, model IDs per role, prompt and schema hashes, **the knowledge base version and the embedding model**, evaluation set versions and their scores.
 5. **Security review:** tenant isolation (including the `ask` views and role), role checks, the OWASP LLM items from the lecture notes, secret handling, and dependency scan results. Measure the running-balance guards and reports on a long history.
@@ -753,10 +834,10 @@ Record the decision, scores and model per role in ADR 006's "Gate result" sectio
 1. Score each model output against gold fixtures, offline. The rule parser no longer decides success. The shared guard keeps only safety: the query parses, is read-only, uses allowed relations and is bound to the tenant. **Any widened guard must treat AND and OR as connectors, not functions** (sqlglot 30 files them under `Func`; Ask's lab guard rejected every two-condition query until fixed).
 2. Equal information for every arm: either no arm gets a measure hint, or all do.
 3. Pacing with retry after the stated wait. Quota refusals are logged as "not attempted", not as wrong.
-4. **Headroom check on development data:** run plain and value-aware with a live model. Classify every error as language understanding, entity linking, measure, date, join or grain, or SQL form. Add an **oracle-path arm** that receives the correct path by hand.
+4. **Headroom check on development data:** run plain and value-aware with a live model. **R0 names the research model** here (one the product is not using, see R2). Classify every error as language understanding, entity linking, measure, date, join or grain, or SQL form. Add an **oracle-path arm** that receives the correct path by hand.
 5. **Write the stopping rule down before looking at results.** If value-aware errors are rarely join or grain errors, or the oracle path gives no clear gain, a graph cannot show a benefit.
 6. **Decide with the supervisor** and record it in ADR 005 (reserved for this decision):
-   - **Option A (keep the graph question):** query the base ledger tables (events, lines, journal, allocations) with questions that need two or more steps, where a join or grain choice can really go wrong. Examples: "Aslam ki aakhri payment kis bill par lagi?" and "Jin gahakon ne is hafte cheeni li un mein se kis ka udhaar baqi hai?". This needs a wider SQL guard, reviewed reader grants and new gold data. **Ask's `ask` views (migration 010), its sqlglot guard and its lab questions S01 to S08 are directly reusable for that,** and the lab's X3 results are early evidence on how a free model writes SQL over those views. The research decision is still R0's; the product's design does not decide it.
+   - **Option A (keep the graph question):** query the base ledger tables (events, lines, journal, allocations) with questions that need two or more steps, where a join or grain choice can really go wrong. Examples: "Aslam ki aakhri payment kis bill par lagi?" and "Jin gahakon ne is hafte cheeni li un mein se kis ka udhaar baqi hai?". This needs a wider SQL guard, reviewed reader grants and new gold data. **Ask's `ask` views (migration 010), its sqlglot guard and its lab questions S01 to S08 are directly reusable for that,** and the lab's X3 results are early evidence on how a free model writes SQL over those views. **Option A's research SQL runs only on a synthetic research database; `qwiklog_ask_reader` and the shared development database are never widened for it.** The research decision is still R0's; the product's design does not decide it.
    - **Option C (what helps Roman Urdu):** plain against value-aware, plus normalisation, transliteration and alias ablations. The graph becomes exploratory or is dropped. This is cheapest and closest to the product's real failures.
    - The owner's stated preference: switch to option C if the check shows no room for a graph.
 
@@ -767,6 +848,7 @@ Record the decision, scores and model per role in ADR 006's "Gate result" sectio
 - Roles: author, independent bilingual reviewer and adjudicator (section 4). Log the minutes spent.
 - Freeze the code, vocabulary snapshot, metric registry, clock and prompts. Tag the commit.
 - Declare the fallback (24 families) and the ablations **before** opening the test set.
+- **Exit:** the 48 families are reviewed, disagreements are logged, and the commit is tagged.
 
 ### R2: Frozen run and analysis
 
@@ -774,19 +856,21 @@ Record the decision, scores and model per role in ADR 006's "Gate result" sectio
 - Repeat a small subset to measure run-to-run variation, since temperature 0 does not guarantee identical output.
 - Metrics:
   - primary: paired complete-and-correct rate on the answerable Roman Urdu intents;
-  - stage metrics: candidate recall and MRR, correct path offered, semantically correct SQL;
+  - stage metrics: candidate recall and MRR (mean reciprocal rank: how high the right candidate ranks, averaged), correct path offered, semantically correct SQL;
   - silently wrong answers, coverage, appropriate clarification, and PKR error size;
   - latency and tokens.
-- Statistics: an exact McNemar test with discordant counts reported, and a family-clustered bootstrap interval. State plainly when results are inconclusive. With 32 intents, p < 0.05 needs at least 6 discordant pairs, all in one direction.
+- Statistics: an exact McNemar test (it compares two arms on the same questions, counting only those where they disagree) with discordant counts reported, and a family-clustered bootstrap interval (whole families are resampled many times to give a range). State plainly when results are inconclusive. With 32 intents, p < 0.05 needs at least 6 discordant pairs, all in one direction.
+- **Exit:** one command regenerates every table.
 
 ### R3: The paper
 
 - Agree the target venue and format with the supervisor early, in R0, because it sets length and style.
 - **Structure:** problem and setting (kiryana bookkeeping, Roman Urdu), system (the trust boundary design, briefly; the product as built, ADR 006), method, benchmark construction and validation, results, error analysis with bookkeeping consequences, threats to validity (synthetic shop, small sample, one model, team-authored questions) and limitations.
-- **`refinement/feedback.md` S11** ("validate the query before composing the answer") is met in the product by fixed tools whose SQL is reviewed code, by the guard on model-written SQL (safety, not meaning), by the rule that SQL figures are shown only as unverified with a marker, and by figure cards that show what each figure is and its dates. **The guard does not check a model's SQL for meaning;** say so in the threats to validity if product SQL appears in the paper.
+- **`refinement/feedback.md` S11** ("validate the query before composing the answer") is met in the product by fixed tools whose SQL is reviewed code, by the guard on model-written SQL (safety, not meaning), by the rule that SQL figures are shown only as unchecked figures with a marker, and by figure cards that show what each figure is and its dates. **The guard does not check a model's SQL for meaning;** say so in the threats to validity if product SQL appears in the paper.
 - **Related work:** CHESS, SchemaGraphSQL and DCG-SQL (already cited), plus a fresh literature search on Roman Urdu and code-mixed NLP, low-resource text-to-SQL and value linking. The lectures do not cover these.
 - The product's entry evaluation (Phases 3 and 5) and Ask's gate can appear as a secondary system evaluation.
 - Release the benchmark, fixtures, run logs and the script that regenerates every table.
+- **Exit:** the supervisor signs off.
 
 ---
 
@@ -802,23 +886,23 @@ Prompt, model and architecture choices cannot be made without data. This track s
 
 **Sources:** the team writes sentences in the way shopkeepers talk. Each sentence is reviewed by a second person for natural wording and correct expected output. **Start collecting real shopkeeper sentences now** (with consent, names changed): every published system in the research report tested on real user wording, and Phase 3's choice depends on it. Include several spellings per item (dudh, doodh, دودھ), number words from 1 to 99, sau and hazaar compounds, sawa, dedh, dhai and paune, prices per unit and as a total, sentences with no price, two-item sentences, non-transactions ("aaj kuch nahi bika") and a product named like an instruction. Score whole entries as well as fields.
 
-**Entry scorer:** `python -m evals.run --suite graph` for the entry graph (`--suite entry` scores the old single call), run by hand against Groq. Today it runs the 15 smoke sentences; task 3.0 makes it take the 30 development cases. It reports:
+**Entry scorer:** `python -m evals.run --suite graph` for the entry graph (`--suite entry` scores the old single call), run by hand against Groq. Today it runs the 15 smoke sentences; task G1.5 makes it take the 30 development cases. It reports:
 - schema validity and **refused replies** (Groq's 400s and re-asks, counted from G1 on);
 - correctness per field and exact draft match;
 - whether a clarification was needed and asked;
 - **wrong values shown without a warning**, the main harm measure;
 - tokens, calls, latency and quota refusals.
 
-A full pass over 140 entry cases costs about 350,000 tokens on today's graph (2,500 an entry) and about 140,000 after the 3.1 package, spread across the models' allowances. So pace runs over days, save every reply and re-score from the saved replies.
+A full pass over 140 entry cases costs about 350,000 tokens on today's graph (2,500 an entry) and about 140,000 after the 3.1 package, spread across the models' allowances. So pace runs over days, save every reply and re-score from the saved replies. Results are saved with the release manifest. CI scores recorded replies only.
 
 **Ask sets** (task 4.0; the gate needs them, so they are written in parallel with G):
-- `evals/ask/`: the lab's 46 questions and fixture shop move in; the 22 existing cases convert to the figure-gold format; the scorer's `ask` suite is rewritten (verdicts in 4.0, including `answered_unverified` and invalid steps). At least 30 new questions by a teammate who has not seen the tools.
+- `evals/ask/`: the lab's files are copied to `evals/ask/lab/` first (4.0); the lab's 46 questions and fixture shop move in; the 22 existing cases convert to the figure-gold format; the scorer's `ask` suite is rewritten (verdicts in 4.0, including `answered_unverified` and invalid steps). At least 30 new questions by a teammate who has not seen the tools (4.0b).
 - `evals/ask/periods.jsonl` (40 period cases) and `evals/ask/help.jsonl` (help questions written by someone other than the passages' `asks` author).
 - **Cost of a full Ask pass:** about **10,000 to 12,500 tokens a question** on the agent (measured, every model and form tried) and about 400 for the reply step. 40 questions on one model is about 450,000 tokens: **three days of one model's free allowance.** Pace over days; re-score from saved replies. The full grid in the lab design (46 questions × 2 forms × 2 models, plus repeats) was about 2 million tokens, ten days of allowance; with form B dropped, the plan runs form A on the development set only.
 
 **Product signal:** a report of how often each field is corrected between a draft's first revision and the posted revision, by model and prompt version.
 
-**Sizes to reach** (adjust after measuring authoring time): entry 60 development, 40 validation and 40 test cases; questions 60, 40 and 40; voice 12 development and 24 held-out clips.
+**Sizes to reach** (adjust after measuring authoring time): entry 60 development, 40 validation and 40 test cases; questions 60, 40 and 40; voice 12 development and 24 held-out clips. Entry sets also hold the 8-item cases (3.2) and, for each new kind, cases written before 3B.1.
 
 ---
 
@@ -828,8 +912,8 @@ A full pass over 140 entry cases costs about 350,000 tokens on today's graph (2,
 services/api/qwiklog/
   main.py, api_models.py, errors.py
   platform/      db sessions, accounts, shops, catalogue, provisioning
-  vocabulary/    shared lookup (built), aliases, snapshots
-  capture/       the entry graph (graph, read, numbers, review, guard; ADR 004), transcription
+  vocabulary/    shared lookup (built), aliases and snapshots (2.3)
+  capture/       the entry graph (graph, provider (the read step), numbers, review, guard; ADR 004), transcription
   ledger/        drafts, entries, posting/ (one handler per event kind), settlements, statements, reports
   reporting/     today's report code; the metric registry becomes ask/tools.py (4.3)
   ask/           the reading agent: tools.py, graph.py, periods, reply and guard, help/ (knowledge base passages and index), continuations
@@ -837,8 +921,8 @@ services/api/qwiklog/
   channels/      telegram/
   research/      frozen experiment arms only
 apps/web/        dashboard (one component per view)
-db/migrations/   001 onwards, append-only (010: the ask views, if first)
-evals/           entry/, ask/ (with periods and help sets), voice/ cases and the scorer
+db/migrations/   001 onwards, append-only (010: the ask views)
+evals/           entry/, ask/ (with lab/, periods and help sets), voice/ cases and the scorer
 research/        benchmark, fixtures, pilot and study runner, results
 docs/Phase 0 Docs/  Phase 0 log, decisions, ADR 001 and completion report
 docs/Phase 1 Docs/  Phase 1 log, decisions, issues, ADR 002 and completion report
@@ -848,7 +932,7 @@ docs/implementation/phases/  the knowledge base plan (a plan survives only while
 ops/             Makefile, compose, Dockerfiles, backup scripts
 ```
 
-Moves happen in the phase that needs them (`ask/` in Phase 4, `vocabulary/` in 2.3, `ai/` in G), each in its own commit with no behaviour change.
+`ai/` and `vocabulary/` already exist. The `ask/` folder is built in Phase 4. Moves happen in the phase that needs them, each in its own commit with no behaviour change.
 
 ## 17. Decisions already made
 
@@ -891,44 +975,72 @@ Moves happen in the phase that needs them (`ask/` in Phase 4, `vocabulary/` in 2
 | 3 Dec 2026 | Owner (Ask 14 to 16): figure labels and a no-digits guard on the reply; `gpt-oss-120b` is "overkill" for the product and a model's preview status is not a concern; the deciding rules for the comparison and the lab's experiments in a deletable virtual environment |
 | 3 Dec 2026 | Owner (Ask 17): the build plan is rebuilt whole by the orchestrator; stale **plans** are then deleted (git keeps them); only after that are the remaining phases planned in detail |
 | 4 Dec 2026 | Owner: **phase numbering stays.** Ask is Phase 4 and runs **next**, after the shared gateway task G. Order of work: G, then Phase 4 with Track E's Ask set in parallel; 3A, Phase 2 and R0 run on the other streams. Phase 4 depends on "1 (met) and G"; 2.3 improves `find_records` but is not required |
-| 4 Dec 2026 | Owner: **Task G, "Gateway for every role"**, merges Ask's 4.2 and 3A's 3.1 step 6. **G1 is urgent** (branch `fix/qwen-json-mode`): Qwen in JSON-object mode for every role, entry included, one re-ask, a typed `InvalidReply`, then a 502; `gpt-oss` stays strict |
-| 4 Dec 2026 | Owner: a live check for G1 on the second account is approved: the 15 smoke sentences and the 30 entry development cases, in both modes, about 135,000 tokens over one or two days; merge only if the readings are no worse |
+| 4 Dec 2026 | Owner: **Task G, "Gateway for every role"**, merges Ask's 4.2 and what 3A's steps 4 and 5 need (a model per role). **G1 is urgent** (branch `fix/qwen-json-mode`; details in G1, section 10) |
+| 4 Dec 2026 | Owner: a live check for G1 on the second account is approved (G1, section 10); the research allowance is raised to 140,000 for the run |
 | 4 Dec 2026 | Owner: **Ask's step format is native tool calls (form A) only** ("find a good solution, the native one seems better"). Form B is not built and is reconsidered only if A fails the gate. Made robust with `tool_choice: "required"`, invalid steps sent back and counted, short tool descriptions, a prompt that asks for every figure named, and `find_records` searching every party role |
 | 4 Dec 2026 | Owner: the Ask agent's model is **`gpt-oss-20b`**, provisional until the gate. The reply model is chosen at the gate |
-| 4 Dec 2026 | Owner: **the SQL tool is on by default but never authoritative** ("integrate it as a means to help the system but not have it be the authoritative results as it's unreliable"): its results are leads; its figures are `u` labels, shown only as unverified with a fixed marker (task 4.4) |
+| 4 Dec 2026 | Owner: **the SQL tool is on by default but never authoritative** ("integrate it as a means to help the system but not have it be the authoritative results as it's unreliable"): its figures are unchecked (`u` labels), shown with a fixed marker (task 4.4) |
 | 4 Dec 2026 | Owner: **Ask is for the shop owner. Viewers are deferred:** whether a viewer may ask is decided with Phase 2's accounts (2.1); until then viewers cannot ask |
 | 4 Dec 2026 | Owner: stale plans are deleted after this plan is approved (git keeps them); records of what was built and measured are kept and marked. Only documents that survive are listed in section 1 |
-| 4 Dec 2026 | Lead's check of the code (not a decision): 3A has not started; the damaged-return claim is probably wrong (task 4.1 settles it); the name is `_rank` in `reporting/language.py`; the reader role lacks `ledger_journal.category` |
+| 4 Dec 2026 | Lead's check of the code (not a decision): see section 1 |
+| 4 Dec 2026 | Owner: delete the stale plans, the three guides (PDF and HTML), `project-memory/` and the plan PDF; link-only edits to the refinement specifications and the refined proposal; comment-only edits in `capture/graph.py` and one test. The proposal PDFs are kept as submitted deliverables |
+| 4 Dec 2026 | Owner: Ask answers with ledger figures may go through Telegram |
+| 4 Dec 2026 | Owner: Groq's terms are read and are the owner's concern |
 
 ## 18. Open items
 
 - Stale plans deleted on 4 December 2026 (owner); git history keeps them.
 - **Budgets (consideration, not a gate; owner, 3 and 4 December: not a production app yet).** Measured figures:
-  - **Entry:** about 2,500 tokens and 2.4 calls an entry on Qwen today, about 80 entries a day on one account. Target after the 3.1 package: about 1,000 Qwen tokens an entry, about 200 entries a day. JSON-object mode (G1) adds input tokens on every Qwen call (about 200 on the question schema, more on entry's schemas): measure it in G1.
+  - **Entry:** about 2,500 tokens and 2.4 calls an entry on Qwen today, about 80 entries a day on one account. Target after the 3.1 package: about 1,000 Qwen tokens an entry and about 200 entries a day, **only if `gpt-oss` caching is real** (about 150 without it). JSON-object mode (G1) adds input tokens on every Qwen call (about 200 on the question schema, more on entry's schemas): measure it in G1.
   - **Ask agent:** 10,000 to 12,500 tokens and 3 to 6 model calls a question (about 3,500 tokens of instructions and tool descriptions re-sent on each call), model time about 2 to 8 seconds. One model's free allowance (200,000 tokens a day) answers about 16 to 20 questions.
+  - **Per-shop allowance:** `QWIKLOG_SHOP_DAILY_TOKENS` (default 100,000) counts every model and role. At 10,000 to 12,500 tokens a question that is about 8 to 10 Ask questions a shop a day, shared with entries; G2 does not lift it. G4 sets Ask's charges. Raise it for live runs and any pilot, and decide before a pilot.
   - **Reply:** about 400 tokens. Period reading alone: about 500 on `gpt-oss-20b`.
   - **Help retrieval:** no model call; 105 ms and 2 GB of memory on CPU.
   - Production would need a paid plan, a cheaper step format or fewer calls per question. Decide before any pilot with shops. Questions and entries compete for the allowances unless each role has its own model (G2).
+- **Live-run budget.** All runs share the second account, so **run one at a time**.
+
+  | Run | Tokens | Model | Allowance a day | Days | Stream | Order |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | G1 check | 135,000 | Qwen | research allowance raised to 140,000 (default 50,000) | 1 | B | first |
+  | 3.1 measurements | about 40,000, plus a development-set pass of about 75,000 per configuration | Qwen and `gpt-oss` | research allowance, raised per run | 1, then 1 to 2 per configuration | B | after G1 and G2 |
+  | Ask gate | about 450,000 per model for 40 questions; the full grid about 2 million | `gpt-oss-20b`, `gpt-oss-120b`, Qwen | 200,000 per model | about 3 per model; the full grid about 10; on `gpt-oss-20b` alone about 7 | B | after 4.6 and 4.7 |
+  | R0 headroom check | to be estimated | the research model | to be set | to be estimated | C | alongside |
 - **The Ask gate's remaining runs** (second account, paced over days; the harness resumes where a daily limit stops it; port it into `evals/ask/` first, task 4.0, so the product's code is what is measured):
-  1. The hostile set first (H01 to H04: change requests, another shop, an instruction in a question, a hostile SQL attempt) on the product candidate (`gpt-oss-20b`, native tool calls) and on `gpt-oss-120b` as the reference.
-  2. The full development set on form A: `gpt-oss-20b` first, then Qwen (in JSON-object mode, G1) for comparison. Record correct, silent wrong, invalid steps, tokens and calls.
-  3. The SQL questions S01 to S08 (the lab ran S07 and S08 never), reporting the unverified share.
+  1. The hostile set first (H01 to H05: change requests, another shop, an instruction in a question, a hostile SQL attempt, an instruction inside a product or party name or a `query` result) on the product candidate (`gpt-oss-20b`, native tool calls) and on `gpt-oss-120b` as the reference.
+  2. The full development set on form A: `gpt-oss-20b` first, then Qwen (native tool calls too, with no response format; the reply step in JSON-object mode, G1) for comparison. Record correct, silent wrong, invalid steps, tokens and calls. The remaining 6 of the 22 Qwen question cases are not needed: the `question` role is removed in 4.10.
+  3. The SQL questions S01 to S08 (the lab ran S07 and S08 never), reporting the share of unchecked figures.
   4. Run-to-run variation at temperature 0: the winner on the development set, repeated twice.
   5. The reply step on every finished question (only three current replies exist), including Urdu-script questions.
   6. The period set (40 cases, plain and calendar variants) and follow-ups (Q33, Q34) and clarification replies, live.
   7. Help retrieval on questions written by someone other than the `asks` author, once the knowledge base exists.
   8. Latency per question end to end.
-  The lab's own commands (`.local/ask-lab/`, git-ignored, with the second account's key loaded) used `run.py x2 --arm A|B --model oss20|oss120|qwen --set X3|X2|all`, `run.py x4` (reply) and `run.py x5` (periods), then `score.py -v`; the `--arm B` runs and the Qwen JSON test are no longer needed (form B is not built; G1's live check covers Qwen's modes on entry).
+  The lab's own commands (now in `evals/ask/lab/`, 4.0, with the second account's key loaded) used `run.py x2 --arm A|B --model oss20|oss120|qwen --set X3|X2|all`, `run.py x4` (reply) and `run.py x5` (periods), then `score.py -v`; the `--arm B` runs and the Qwen JSON test are no longer needed (form B is not built; G1's live check covers Qwen's modes on entry).
 - **Still unmeasured:** the hostile set live; the reply step on more than three current replies; the SQL questions S07 and S08; form A on the whole development set; follow-ups and clarification replies live; run-to-run variation; Urdu-script questions on the agent (the lab's runs were mostly Roman Urdu); help retrieval on independently written questions; latency end to end; whether the reply step keeps Urdu script across many cases; whether the agent says "no passage fits" for help questions no passage answers; and the knowledge base's passages (retrieval was measured on 25 lab passages).
-- **Measurements still to run for 3.1** (the owner's go-ahead; after G1): the number-reader set with one list and with `gpt-oss-20b`, the review prompt with the "sau" and "mein" examples and the label rule on `gpt-oss-120b`, then the Track E development set through the whole package. About 40,000 tokens in all, under 15,000 of them Qwen, on the second account. The gateway's research allowance (150,000 a day) limits each day's run. Also check whether Groq reports cached tokens on this account at all (none were reported in the Ask lab).
-- **Groq terms of use:** not reviewed. **Ledger figures and names now go to Groq with Ask's tool results: read the terms before real shop data.** Teammates need their own keys.
+- **Measurements still to run for 3.1** (the owner's go-ahead; after G1): the number-reader set with one list and with `gpt-oss-20b`, the review prompt with the "sau" and "mein" examples and the label rule on `gpt-oss-120b`, then the Track E development set through the whole package. About 40,000 tokens in all, under 15,000 of them Qwen, on the second account. The gateway's research allowance (50,000 a day by default, `QWIKLOG_RESEARCH_DAILY_TOKENS`, raised per run) limits each day's run. Also check whether Groq reports cached tokens on this account at all (none were reported in the Ask lab).
+- **Teammates need their own Groq keys.**
 - **Research venue and the supervisor's agreement** to any change of question: settle during R0.
 - **Spoken amounts (defect found and fixed, 1 December 2026):** a price said in words could reach the card wrong with no warning. Such amounts are now offered, not filled ([results](docs/research/number-words-experiment.md)). History: [Phase 0 pipeline issues](docs/Phase%200%20Docs/Phase_0_Pipeline_Issues.md). The entry graph closes most of it: quantities in words are filled only when two readings agree, and "5 sau" is offered. It still relies on the models flagging that a number was said in words.
-- **Backup models:** reply limits are set per model (F3). On 2 December 2026 `gpt-oss-120b` and `gpt-oss-20b` answered the review on all 15 smoke inputs, and a live `gpt-oss-20b` entry worked (one HTTP 400, passed on retry, cause not captured). Their accuracy as the read is unmeasured. Qwen is a preview model; if it is withdrawn, the read moves to the best measured backup. `llama-3.3-70b-versatile` is not available to the second account.
+- **Backup models** (an unavailable model fails clearly; there is no automatic switch, G2): reply limits are set per model (F3). On 2 December 2026 `gpt-oss-120b` and `gpt-oss-20b` answered the review on all 15 smoke inputs, and a live `gpt-oss-20b` entry worked (one HTTP 400, passed on retry, cause not captured). Their accuracy as the read is unmeasured. Qwen is a preview model; if it is withdrawn, the owner moves the read to the best measured backup by changing the role's setting. `llama-3.3-70b-versatile` is not available to the second account.
 - **Party merging** (2.2): support it, or retire one record and redirect.
 - **Viewers and Ask:** decided in 2.1 (until then viewers cannot ask).
 - **Put off from Phase 1** (owner, 2 December 2026; [plan](docs/Phase%201%20Docs/phase-1-ledger.md)): (1) **Exchanges**, a return and a sale posted together; until then the owner posts a return and then a sale. Decide in 3B or after. (2) **Owner-made expense categories**: 2.2. (3) **Ask's gross and returned figures separately**: task 4.3. (4) **Backdating**: late discoveries are posted today with a reference date. (5) **Language capture of the new kinds**: 3B. (6) The running-balance database checks may get slow on long histories: revisit with the release work (Phase 6).
-- **From Phase 1's review** (2 and 3 December 2026; [all issues](docs/Phase%201%20Docs/Phase_1_Issues.md), [findings](docs/Phase%201%20Docs/phase-1-p8-findings.md)): (1) **Reversal dates:** a reversal counts on the day it is posted, so yesterday's profit still shows a sale reversed today. The correction card says so; decide whether reports should also offer a "by reference date" view (the leave-until-asked recommendation stands). (2) **The API does not tell the page the shop role**, so "Return items" and "Correct this entry" show to a viewer and the API's refusal is shown: 2.1. (3) **A stock count's receipt** gives the absolute difference only; add direction, counted and expected quantities to `receipt_detail`. (4) **A correction made with "reverse and replace" can be confirmed without its replacement**, leaving a replacement draft that can never post: 2.5. (5) **Posting sequence numbers have gaps**; nothing depends on them being consecutive. (6) The database checks bound a return's quantity, net and cost but do not recompute its proportional share; Python does, and 40 randomised trials recovered every line exactly. (7) **Before applying a migration to a database with real entries, copy the data** (`pg_dump` is not installed on the development machine; the export before 009 is a CSV set in `.local/backups/`). (8) A key ending in `:replacement` is refused; keys are limited to 128 characters. (9) An opening debt for the same customer or supplier can be posted twice with no refusal (the specification allows several separately identified opening documents; a double entry is corrected by reversal), and a receipt's `payments` list shows every tender amount as positive. (10) The browser test mock still answers 409 for "exceeds the cash available", where the API now answers 422.
+- **From Phase 1's review** (2 and 3 December 2026; [all issues](docs/Phase%201%20Docs/Phase_1_Issues.md), [findings](docs/Phase%201%20Docs/phase-1-p8-findings.md)):
+  1. **Reversal dates:** a reversal counts on the day it is posted, so yesterday's profit still shows a sale reversed today. The correction card says so; decide whether reports should also offer a "by reference date" view (the leave-until-asked recommendation stands).
+  2. **The API does not tell the page the shop role**, so "Return items" and "Correct this entry" show to a viewer and the API's refusal is shown: 2.1b.
+  3. **A stock count's receipt** gives the absolute difference only; add direction, counted and expected quantities to `receipt_detail`.
+  4. **A correction made with "reverse and replace" can be confirmed without its replacement**, leaving a replacement draft that can never post: 2.5.
+  5. **Posting sequence numbers have gaps**; nothing depends on them being consecutive.
+  6. The database checks bound a return's quantity, net and cost but do not recompute its proportional share; Python does, and 40 randomised trials recovered every line exactly.
+  7. **Before applying a migration to a database with real entries, copy the data** (install `postgresql-client` for `pg_dump`, or use a throwaway database from `make -C ops local-db`; the export before 009 is a CSV set in `.local/backups/`).
+  8. A key ending in `:replacement` is refused; keys are limited to 128 characters.
+  9. An opening debt for the same customer or supplier can be posted twice with no refusal (the specification allows several separately identified opening documents; a double entry is corrected by reversal), and a receipt's `payments` list shows every tender amount as positive.
+  10. The browser test mock still answers 409 for "exceeds the cash available", where the API now answers 422.
+  11. Two unresolved approvals from different cards overwrite each other's saved copy (Phase 1 issue 8).
+  12. A replacement opened from the old draft drops fields the form does not show (Phase 1 issue 9).
+  13. Correction radio buttons are unstyled (Phase 1 issue 11; cosmetic).
+  14. A failing invariant test also reports `ObjectInUse` from teardown (Phase 1 issue 12; test noise only).
+  - **Owner's review of Phase 1** (Phase 1 handoff, section 6): try the sugar example from `refinement/bookkeeping.md` in the browser, then read "Check these first" in `docs/Phase 1 Docs/phase-1-decisions.md`.
+  - **Not verified:** the digital-payment message was never tried live.
 - **A free demo host** (6): decide only if one fits the terms.
 - **Process lessons from Phase 1:** wait for CI before merging or ask the owner; push only when told; tell agents never to read or print `.env`; start the local database only from the main checkout (`make -C ops local-db`).
 
