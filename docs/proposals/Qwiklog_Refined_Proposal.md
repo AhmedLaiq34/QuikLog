@@ -15,7 +15,7 @@ A kiryana owner should be able to record a purchase, sell part of it on udhaar, 
 4. The owner asks “pichlay hafte kitni cheeni biki?” Qwiklog identifies the product, resolves last week in the shop’s calendar, retrieves the recorded quantities and presents units, dates and supporting records. If a question could mean either quantity or rupee sales and the wording leaves the measure open, it asks for clarification.
 5. The owner opens a report showing net sales, cost of goods sold, recorded operating expenses, operating profit, inventory and outstanding balances. The web dashboard and linked Telegram account use the same shop identity, rules and confirmation service.
 
-The initial proposal covered several sectors and channels. This revision puts pharmacies, electronics-specific workflows, WhatsApp, spoken replies, bill photography, reminders and nightly briefs on the future-work list. The dashboard starts with the statements and reports needed to reconcile the demonstration. [Initial scope](../../project-memory/product.md) · [Supervisor feedback](Dr.Akhtar_Analysis.md)
+The initial proposal covered several sectors and channels. This revision puts pharmacies, electronics-specific workflows, WhatsApp, spoken replies, bill photography, reminders and nightly briefs on the future-work list. The dashboard starts with the statements and reports needed to reconcile the demonstration. [Initial scope](../../QWIKLOG_BUILD_PLAN.md) · [Supervisor feedback](Dr.Akhtar_Analysis.md)
 
 ## Architecture and trust in the books
 

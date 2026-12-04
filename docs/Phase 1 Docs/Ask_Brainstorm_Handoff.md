@@ -4,7 +4,7 @@
 **Date:** 3 December 2026.
 **Code described:** `main` at `12a858a`.
 
-> **Corrections, 3 December 2026 (Ask design session).** This page was used and is now superseded for the design by [ADR 006](../decisions/006-ask-agent.md) and the [Ask build plan](../implementation/phases/ask-agent-build-plan.md). Checked against the code, five statements below need correcting:
+> **Corrections, 3 December 2026 (Ask design session).** This page was used and is now superseded for the design by [ADR 006](../decisions/006-ask-agent.md) and the [Ask build plan](../../QWIKLOG_BUILD_PLAN.md#11-phase-4-ask-reading-agent-and-reports). Checked against the code, five statements below need correcting:
 > 1. The reader role **does read the journal and lines**: migration 002 grants it `ledger_journal (shop_id, event_id, party_id, account, delta_paisa)` and `ledger_lines (shop_id, event_id, product_id, stock_delta, quantity, net_paisa)` under the tenant row policy. What it cannot read is the expense `category` (added in 009) and most `ledger_events` columns. So supplier and tender figures are readable by the reader; expense categories are not.
 > 2. The gateway uses **one model per process** (`QWIKLOG_GROQ_MODEL`) for every role; a model per role does not exist yet (Phase 3A task 3.1 step 6).
 > 3. Besides `language.py` and `questions.py`'s word lists, `questions.py` also has regexes for "kab"/"when", "mujhe … dena", "tha/thi/was" and "kal".

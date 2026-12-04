@@ -2,7 +2,7 @@
 
 read, numbers and review are model calls, always through qwiklog.ai.gateway. LangGraph only runs the
 steps: no model integration, checkpointer or tracing. Each node appends its step record (see
-docs/implementation/phases/entry-graph-contracts.md). A node that fails fails the entry.
+QWIKLOG_BUILD_PLAN.md section 10 and docs/decisions/004-entry-graph.md). A node that fails fails the entry.
 """
 
 from collections.abc import Callable

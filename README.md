@@ -122,7 +122,7 @@ All API and experiment workers share `QWIKLOG_GATEWAY_DB` (default `.local/groq-
 
 Migration 005 gives each shop actor an owner or viewer role. Run `make -C ops init-db` then restart the API after upgrading. Existing actors retain owner rights. A viewer may inspect the shop’s books. Everything that uses the model (entries, questions and voice), adding catalogue records, and confirming payments or invoices require owner permission. Administrators manage these roles in `shop_actors`.
 
-`/api/ask` serves only the shop's own questions. The research experiment runs from the command line, never through the API. See the [research guide](research/README.md) and the [illustrated design and implementation guide](docs/guides/groq-workflows.pdf).
+`/api/ask` serves only the shop's own questions. The research experiment runs from the command line, never through the API. See the [research guide](research/README.md).
 
 ## Tracing an entry or answer
 
@@ -183,6 +183,6 @@ The pilot scores 12 development families in four language forms across three ret
 | [docs/course/assignment-3](docs/course/assignment-3) | Official assignment brief and evaluation rubric |
 | [docs/assessment](docs/assessment) | Milestone readiness guide and narrated project overview |
 | [docs/Phase 1 Docs](docs/Phase%201%20Docs/Phase_1_Handoff.md) | Ledger completion: handoff, completion report, ADR 002, decisions and open issues |
-| [docs/implementation](docs/implementation/PLAN.md) | Implementation plan, team ownership, acceptance criteria and later release work |
+| [QWIKLOG_BUILD_PLAN.md](QWIKLOG_BUILD_PLAN.md#1-where-we-are) | Build plan: where the project is, team ownership, acceptance criteria and later release work |
 
-The [refined proposal](docs/proposals/Qwiklog_Refined_Proposal.md) defines the full product. Later milestones include natural-language capture of the new entry kinds, owner-made expense categories, Telegram linking and the held-out research study. The [master log](docs/implementation/LOG.md) links the team logs and records what has been verified.
+The [refined proposal](docs/proposals/Qwiklog_Refined_Proposal.md) defines the full product. Later milestones include natural-language capture of the new entry kinds, owner-made expense categories, Telegram linking and the held-out research study. The [phase log](QWIKLOG_BUILD_PLAN.md#19-phase-log) records what has been built and verified.

@@ -162,7 +162,7 @@ async def test_chosen_model_is_the_default(client, groq):
 
 async def test_three_entries_fit_in_one_minute(client, groq, monkeypatch):
     # Phase 0 required eight. The entry graph makes two or three calls an entry, and its plan accepts
-    # two to three entries a minute (entry-graph-and-fix-pass.md, 5.6).
+    # two to three entries a minute (QWIKLOG_BUILD_PLAN.md section 10).
     monkeypatch.setenv("QWIKLOG_GROQ_MODEL", "qwen/qwen3.8-27b")
     groq(CASH_SALE)
     for _ in range(3):

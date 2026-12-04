@@ -1,7 +1,7 @@
 # ADR 006: Ask as a reading agent
 
-Status: **proposed**, 3 December 2026. Designed with the owner in the Ask design session and measured in a lab (`.local/ask-lab/`, git-ignored). Not built. The final choice of step format and model per step waits for the gate (build plan task 4.9).
-ADR 005 stays reserved for the research decision (R0). Evidence: [Ask pipeline report](../research/ask-pipeline-report.md). Plan: [Ask build plan](../implementation/phases/ask-agent-build-plan.md).
+Status: **accepted in part, 4 December 2026 (owner); the gate (build plan section 11, task 4.9) confirms the model and periods**. Proposed 3 December 2026. Designed with the owner in the Ask design session and measured in a lab (`.local/ask-lab/`, git-ignored). Not built. The final choice of step format and model per step waits for the gate (build plan task 4.9).
+ADR 005 stays reserved for the research decision (R0). Evidence: [Ask pipeline report](../research/ask-pipeline-report.md). Plan: [build plan, section 11](../../QWIKLOG_BUILD_PLAN.md).
 
 ## Decision
 
@@ -33,7 +33,7 @@ question (text; voice after Phase 5)          thread state (earlier turns' refs 
 ```
 
 1. **The model reads; tools compute.** The step model chooses one tool at a time: `find_records`, `balance`, `stock`, `sales`, `purchases`, `expenses`, `profit`, `money_in`, `ranking`, `party_entries`, `entry_detail`, `difference`, `search_help`, `query`, then `finish`. Every tool is reviewed, parameterised SQL over migration 010's `ask` views, except `query`.
-2. **Guarded SQL when no tool fits** (owner, stage 1). `query(sql)` accepts one `SELECT` over `ask.*`, allowed functions only, with a row limit, run as `qwiklog_ask_reader` in a read-only transaction with a 3-second timeout. A second rejected query ends the question. It is kept only if the gate shows it does no harm.
+2. **Guarded SQL when no tool fits** (owner, stage 1). `query(sql)` accepts one `SELECT` over `ask.*`, allowed functions only, with a row limit, run as `qwiklog_ask_reader` in a read-only transaction with a 3-second timeout. A second rejected query ends the question. On by default but never authoritative (owner, 4 December 2026): its figures are `u` labels, shown only as unverified with a code-made marker; it mainly finds which records or days matter, and fixed tools give the figures (build plan, task 4.4).
 3. **Refs and labels, never raw IDs or figures.** Tools return records as `r1`, figures as `f1` and dates as `d1`. `finish` names labels; code accepts only labels a tool returned in this question.
 4. **Periods are typed; code makes the dates.** Monday weeks, Asia/Karachi. Every figure's label carries the dates used, and the reply says them.
 5. **The reply is the model's words with the code's figures.** The reply model sees the question, the status and each chosen label's description, not the figures. It writes in the question's language and script. Code rejects any digit of any script outside a label, then puts the figures in.
@@ -75,12 +75,13 @@ A pilot on the second Groq account, 3 December 2026, against a two-month fixture
 | Help retrieval (85 questions) | BGE-M3 over passages plus `asks`: right passage in the top 3 for 92%, no model call; 105 ms, 2 GB memory |
 | Cost | 10,000 to 12,500 tokens and 3 to 6 calls a question: about 16 to 20 questions a day on one model's free allowance |
 
-**Provisional choices, to be confirmed or reversed by the gate (build plan 4.9):**
+**Choices, with the owner's decisions of 4 December 2026 (the gate, build plan 4.9, confirms the model and periods):**
 
-- **Step format: form A (native tool calls)** on the agent, against the owner's stated preference for form B, because B cannot run reliably on gpt-oss-20b and needs Qwen's non-strict mode. The owner's 3-in-30 rule has not been applied: too few questions. **The owner decides.**
-- **Agent model: gpt-oss-20b.** Reply model: gpt-oss-20b or Qwen (both passed the guard).
+- **Step format: native tool calls (form A) only**, decided by the owner. Form B is not built; it is reconsidered only if form A fails the gate.
+- **Agent model: gpt-oss-20b**, provisional until the gate. Reply model: gpt-oss-20b or Qwen (both passed the guard).
 - **Periods: the typed period plus a calendar in the prompt** (v3), provisionally: fewer silent wrong dates, more refused replies.
-- **SQL tool: built behind a setting, off by default.** It gave the pilot's only silent wrong answer, so by the owner's rule it does not yet qualify.
+- **SQL tool: ON by default, but never authoritative.** Its figures are `u` labels, shown only as unverified with a code-made marker: "Worked out by a search the app could not check. Open the entries to confirm." It mainly finds which records and days matter, so the fixed tools give the figures (build plan 4.4).
+- **Who may ask:** Ask is for the shop owner; viewers are decided in Phase 2.
 - **Help retrieval: BGE-M3 over passages plus `asks`.**
 
 ## What this reverses or replaces
@@ -95,9 +96,9 @@ A pilot on the second Groq account, 3 December 2026, against a two-month fixture
 To be added to the build plan's register (what triggers it, what happens, why):
 
 1. **Invalid step re-asked.** Trigger: Groq refuses the model's step (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`) or the step names an unknown tool, ref or label. What happens: the error goes back to the model as that step's result; it counts toward the 6-call limit. Why: the same loop, not a substitute path; invalid steps are frequent on some forms (measured above).
-2. **SQL when no tool fits.** Trigger: the model calls `query`. What happens: guarded, read-only SQL over `ask.*`. Why: the owner chose it for questions the tools cannot answer; it stays only if the gate shows no silently wrong answer from it.
+2. **SQL when no tool fits.** Trigger: the model calls `query`. What happens: guarded, read-only SQL over `ask.*`. Why: the owner chose it for questions the tools cannot answer; its figures are `u` labels shown only as unverified, with the code-made marker "Worked out by a search the app could not check. Open the entries to confirm.", so a wrong SQL figure is never presented as checked.
 3. **Reply re-asked once.** Trigger: the reply breaks the guard. What happens: one re-ask with the problems; a second failure is a clear error, and the figure cards (code-made) are still shown. Why: a computed figure should not be hidden by a sentence that failed a character check.
-4. **JSON-object mode for Qwen, in every role, entry included.** Trigger: the model is Qwen. What happens: the schema goes in the instructions, code validates the reply's shape, a wrong shape gets one re-ask, then a clear error. Why: Groq refused Qwen's strict replies on 4 of 22 of the product's own question calls on 3 to 4 December 2026 (0 of 22 on 1 December); JSON-object mode had none refused with the same readings (report, section 4).
+4. **JSON-object mode for Qwen, in every role, entry included.** Trigger: the model is Qwen. What happens: the schema goes in the instructions, code validates the reply's shape, a wrong shape gets one re-ask, then a clear error. Built in task G1 (branch `fix/qwen-json-mode`): a second refusal is a 502; a second wrong shape returns to the caller, whose own check fails it. Why: Groq refused Qwen's strict replies on 4 of 22 of the product's own question calls on 3 to 4 December 2026 (0 of 22 on 1 December); JSON-object mode had none refused with the same readings (report, section 4).
 
 Found, kept from today's design: none of today's Ask fallbacks carries over; its two registered question fallbacks go with its code (task 4.10).
 
