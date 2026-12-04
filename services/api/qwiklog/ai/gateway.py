@@ -291,7 +291,28 @@ def _cooldown(model, wait):
                        DO UPDATE SET until=max(until, excluded.until)""", (model, time.time() + wait))
 
 
-def completion(role, instruction, text, response_format, output_tokens):
+class InvalidReply(Exception):
+    """Groq refused the model's reply as invalid (HTTP 400 with one of these codes). Not a ValueError."""
+    CODES = ("json_validate_failed", "tool_use_failed", "output_parse_failed")
+
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+class _Rejected(Exception):
+    """The reply parsed but the caller's `check` refused its shape."""
+
+
+_INVALID = "Groq returned an incomplete or invalid result."
+
+
+def completion(role, instruction, text, response_format, output_tokens, *, check=None):
+    """One model call. `check`, if given, takes the parsed reply and raises ValueError (pydantic's
+    ValidationError is one) when its shape is wrong. It runs on Qwen only (JSON-object mode); other models
+    are strict and the caller validates anyway. A refused or wrong-shaped Qwen reply is asked for once
+    more, with the reason; if the second reply is still the wrong shape it is returned, so the caller's own
+    validation gives its specific message. A reply Groq refused twice, or once on another model, is a 502."""
     if role not in ROLES:
         raise ValueError("Unknown model role")
     if role != "research" and not _uuid((_context.get() or (None, None, None))[1]):
@@ -299,15 +320,37 @@ def completion(role, instruction, text, response_format, output_tokens):
         raise Problem(503, "This model call does not name its shop, so it was refused.")
     if _context.get() is None:
         with trace():
-            return completion(role, instruction, text, response_format, output_tokens)
+            return completion(role, instruction, text, response_format, output_tokens, check=check)
+    try:
+        return _attempt(role, instruction, text, response_format, output_tokens, check)
+    except (InvalidReply, _Rejected) as err:
+        if not (model_name().startswith("qwen/") and response_format.get("type") == "json_schema"):
+            raise Problem(502, _INVALID) from None
+        reason = " ".join(str(err).split())[:300]
+    note = f"\n\nYour previous reply was rejected: {reason}. Reply again with JSON matching the schema."
+    try:
+        return _attempt(role, instruction + note, text, response_format, output_tokens, check, final=True)
+    except InvalidReply:
+        raise Problem(502, _INVALID) from None
+
+
+def _attempt(role, instruction, text, response_format, output_tokens, check, final=False):
     model, key = model_settings()
+    original_format = response_format
+    json_mode = model.startswith("qwen/") and response_format.get("type") == "json_schema"
+    if json_mode:
+        # Qwen's strict mode is refused by Groq on ~18% of calls (Dec 2026); JSON-object mode with code checking the shape was not. Remove when strict mode is reliable again.
+        schema = response_format["json_schema"]["schema"]
+        instruction += ("\n\nReply with one JSON object only, no other text. It must match this JSON Schema exactly:\n"
+                        + json.dumps(schema, ensure_ascii=False, separators=(",", ":")))
+        response_format = {"type": "json_object"}
     exchange = _exchange.get()
     if exchange is None:
         exchange = {}
     for field in ("tokens", "latency_ms"):  # not "key": that is the API key
         exchange.pop(field, None)  # never an earlier call's figures
     exchange.update(model=model, prompt_hash=hashlib.sha256(instruction.encode()).hexdigest(),
-                    schema_hash=hashlib.sha256(json.dumps(response_format, sort_keys=True).encode()).hexdigest())
+                    schema_hash=hashlib.sha256(json.dumps(original_format, sort_keys=True).encode()).hexdigest())
     limits = _limits(model)
     if role == "numbers":  # its cap is sized for the reply alone, whichever model reads it
         output_tokens += _reasoning_room(role, model)
@@ -323,7 +366,7 @@ def completion(role, instruction, text, response_format, output_tokens):
     with _store() as db:
         _reserve(db, model, estimated_input, output_tokens, limits, call_id, role)
     started = time.monotonic()
-    prompt_version = hashlib.sha256((instruction + json.dumps(response_format, sort_keys=True)).encode()).hexdigest()
+    prompt_version = hashlib.sha256((instruction + json.dumps(original_format, sort_keys=True)).encode()).hexdigest()
     fields = {"model": model, "role": role, "call_id": call_id, "prompt_version": prompt_version}
     observed = written = None
     try:
@@ -349,6 +392,13 @@ def completion(role, instruction, text, response_format, output_tokens):
             raise _limited(wait)
         if response.status_code in (401, 403):
             raise Problem(503, "Groq refused the model key, so nothing was read. Check the key (see the README).")
+        if response.status_code == 400:
+            try:
+                code = response.json()["error"]["code"]
+            except (ValueError, KeyError, TypeError):
+                code = None
+            if code in InvalidReply.CODES:
+                raise InvalidReply(code)
         if response.status_code != 200:
             raise Problem(503, "Groq could not complete this request. Your words are kept. Try again.")
         result = response.json()
@@ -375,6 +425,11 @@ def completion(role, instruction, text, response_format, output_tokens):
         obj = json.loads(raw)
         if not isinstance(obj, dict):
             raise ValueError()
+        if json_mode and check is not None and not final:
+            try:
+                check(obj)
+            except ValueError as err:
+                raise _Rejected(str(err)) from None
         fields["status"] = "ok"
         return obj, {"usage": usage, "provider_model": result.get("model"), "model": model}
     except httpx.RequestError:
@@ -412,7 +467,8 @@ def output_cap(role: str, text: str, model: str, lines: int = 1) -> int:
     return min(1000, 250 + room + len(text) + 80 * items)
 
 
-def structured(role: str, instruction: str, text: str, schema: dict) -> dict:
+def structured(role: str, instruction: str, text: str, schema: dict, *, check=None) -> dict:
     response_format = {"type": "json_schema", "json_schema":{"name": role, "strict": True, "schema": schema}}
-    result, _ = completion(role, instruction, text, response_format, output_cap(role, text, model_name()))
+    result, _ = completion(role, instruction, text, response_format, output_cap(role, text, model_name()),
+                           check=check)
     return result

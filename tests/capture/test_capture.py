@@ -50,7 +50,7 @@ def test_model_never_converts_unmapped_units_or_chooses_a_colliding_alias(monkey
 
 @pytest.mark.parametrize("text", [" ", "", "x" * 4001])
 def test_invalid_text_precedes_provider_request(monkeypatch, text):
-    monkeypatch.setattr(gateway, "completion", lambda *_: pytest.fail("unexpected call"))
+    monkeypatch.setattr(gateway, "completion", lambda *_, **__: pytest.fail("unexpected call"))
     with pytest.raises(Problem) as raised:
         capture.extract(text, CATALOG, search=exact_search(CATALOG))
     assert raised.value.status == 422

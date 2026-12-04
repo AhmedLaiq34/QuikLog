@@ -150,7 +150,8 @@ def check(sent: str, text: str, lines: int) -> Review:
     """One call. The reply limit is sized from the number of items, not from all that is sent."""
     response_format = {"type": "json_schema", "json_schema": {"name": "review", "strict": True, "schema": _SCHEMA}}
     result, _ = gateway.completion("review", PROMPT, sent, response_format,
-                                   gateway.output_cap("review", text, gateway.model_name(), lines))
+                                   gateway.output_cap("review", text, gateway.model_name(), lines),
+                                   check=Review.model_validate)
     try:
         return Review.model_validate(result)
     except ValueError:

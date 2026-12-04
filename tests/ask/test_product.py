@@ -17,12 +17,12 @@ BALANCE = dict(operation="receivable", entity="Aslam", period="abhi", unit=None,
 def interpreted(monkeypatch, *plans):
     """The model answers with these plans in turn; the last one repeats."""
     queue = list(plans)
-    monkeypatch.setattr(gateway, "structured", lambda *_: queue.pop(0) if len(queue) > 1 else queue[0])
+    monkeypatch.setattr(gateway, "structured", lambda *_, **__: queue.pop(0) if len(queue) > 1 else queue[0])
 
 
 def test_resolve_ambiguous_name_then_return_evidence_without_second_call(monkeypatch):
     calls = []
-    def provider(role, instruction, question, schema):
+    def provider(role, instruction, question, schema, check=None):
         calls.append(question)
         return BALANCE
     monkeypatch.setattr(gateway, "structured", provider)
@@ -56,7 +56,7 @@ def test_resume_rechecks_current_candidates_even_for_valid_signed_state(monkeypa
     {"whole_shop": "false"},
 ])
 def test_invalid_or_ungrounded_interpretation_is_rejected(monkeypatch, fields):
-    monkeypatch.setattr(gateway, "structured", lambda *args: {**BALANCE, **fields})
+    monkeypatch.setattr(gateway, "structured", lambda *args, **_: {**BALANCE, **fields})
     with pytest.raises(Problem) as err:
         prepare_product(QUESTION, CATALOG, CLOCK)
     assert err.value.status == 502
@@ -73,7 +73,7 @@ def test_invalid_or_ungrounded_interpretation_is_rejected(monkeypatch, fields):
     ("How many milk bottles today?", dict(operation="sold_quantity", entity="milk", unit="bottles", period="today"), "ready"),
 ])
 def test_model_plan_scope_unit_date_and_direction(monkeypatch, question, plan, expected):
-    monkeypatch.setattr(gateway,"structured", lambda *args: {**BALANCE, **plan})
+    monkeypatch.setattr(gateway,"structured", lambda *args, **_: {**BALANCE, **plan})
     result = prepare_product(question, CATALOG, CLOCK)
     assert result["disposition"] == expected
     assert bool(result["sql"]) == (expected == "ready")
@@ -81,10 +81,10 @@ def test_model_plan_scope_unit_date_and_direction(monkeypatch, question, plan, e
 
 def test_missing_item_or_period_cannot_expand_answer_scope(monkeypatch):
     plan = dict(operation="net_sales", entity=None, unit=None, period="today", whole_shop=True)
-    monkeypatch.setattr(gateway, "structured", lambda *args: plan)
+    monkeypatch.setattr(gateway, "structured", lambda *args, **_: plan)
     sales = prepare_product("What were net sales of milk today?", CATALOG, CLOCK)
     assert sales["disposition"] == "clarify" and sales["sql"] is None
-    monkeypatch.setattr(gateway, "structured", lambda *args: {**BALANCE, "entity": "Sana", "period": None})
+    monkeypatch.setattr(gateway, "structured", lambda *args, **_: {**BALANCE, "entity": "Sana", "period": None})
     invalid = prepare_product("What did Sana owe on 2026-02-31?", CATALOG, CLOCK)
     assert invalid["disposition"] == "clarify" and invalid["sql"] is None
 
@@ -119,7 +119,7 @@ def test_free_text_retry_budget_and_prevent_lost_constraints(monkeypatch):
         dict(operation="clarify_measure", entity="Milk", period="last week", whole_shop=False, unit=None),
         dict(operation="net_sales", entity=None, period="last week", whole_shop=True, unit=None),
     ])
-    monkeypatch.setattr(gateway, "structured", lambda *_: next(outputs))
+    monkeypatch.setattr(gateway, "structured", lambda *_, **__: next(outputs))
     first = prepare_product(question, CATALOG, CLOCK)
     with pytest.raises(Problem, match="lost a detail"):
         reply_product(question, CATALOG, CLOCK, first["continuation_state"], "rupees")
@@ -142,7 +142,7 @@ def test_a_missing_customer_reply_can_replace_only_the_name(monkeypatch):
     ("Sana se abhi kitne paise lene hain?", None, "2026-11-28"),
 ])
 def test_a_period_the_model_left_out_is_read_from_the_words(monkeypatch, question, start, end):
-    monkeypatch.setattr(gateway, "structured", lambda *args: {**BALANCE, "entity": "Sana", "period": None})
+    monkeypatch.setattr(gateway, "structured", lambda *args, **_: {**BALANCE, "entity": "Sana", "period": None})
     spec = prepare_product(question, CATALOG, CLOCK)["spec"]
     assert (spec["status"], spec["start"], spec["end"]) == ("ready", start, end)
 
@@ -154,5 +154,5 @@ def test_a_period_the_model_left_out_is_read_from_the_words(monkeypatch, questio
 ])
 def test_case_and_script_differences_are_still_the_words(monkeypatch, question, phrase):
     plan = {**BALANCE, "operation": "sold_quantity", "period": None, **phrase}
-    monkeypatch.setattr(gateway, "structured", lambda *args: plan)
+    monkeypatch.setattr(gateway, "structured", lambda *args, **_: plan)
     prepare_product(question, CATALOG, CLOCK)  # no "words missing from the question" refusal

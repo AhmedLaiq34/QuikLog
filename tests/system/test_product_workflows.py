@@ -6,7 +6,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 
-from tests.groq_stub import stub_groq
+from tests.groq_stub import role_of, stub_groq
 
 pytestmark = pytest.mark.anyio
 
@@ -15,7 +15,7 @@ BALANCE = "Aslam se abhi kitne paise lene hain?"
 
 
 def schemas(calls):
-    return [body["response_format"]["json_schema"]["name"] for body in calls]
+    return [role_of(body) for body in calls]
 
 
 def purchase_interpretation():

@@ -62,14 +62,14 @@ def plan(**changes):
                                       "doodh kal se pehle kitna bika tha?"])
 def test_a_qualified_period_the_model_left_out_is_asked_about(monkeypatch, question):
     entity = "doodh" if "doodh" in question else "milk"
-    monkeypatch.setattr(gateway, "structured", lambda *_: plan(entity=entity))
+    monkeypatch.setattr(gateway, "structured", lambda *_, **__: plan(entity=entity))
     result = prepare_product(question, ASK_CATALOG, date(2026, 11, 27))
     assert result["disposition"] == "clarify" and result["sql"] is None
 
 
 def test_a_follow_up_is_not_refused_over_capitals(monkeypatch):
     replies = iter([plan(entity="Milk", operation="net_sales"), plan(entity="milk", operation="net_sales", period="today")])
-    monkeypatch.setattr(gateway, "structured", lambda *_: next(replies))
+    monkeypatch.setattr(gateway, "structured", lambda *_, **__: next(replies))
     first = prepare_product("Milk sales?", ASK_CATALOG, date(2026, 11, 27))
     resolved = reply_product("Milk sales?", ASK_CATALOG, date(2026, 11, 27), first["continuation_state"], "Today")
     assert resolved["disposition"] == "ready"

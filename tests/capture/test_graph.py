@@ -10,7 +10,7 @@ from qwiklog import capture
 from qwiklog.ai import gateway
 from qwiklog.errors import Problem
 from tests.capture.stub import fact, line, reading, reviewing, run, sent_to
-from tests.groq_stub import stub_groq
+from tests.groq_stub import role_of, stub_groq
 
 
 def product(n, name, unit="bottle", price=15000, aliases=()):
@@ -396,7 +396,7 @@ def test_a_failed_step_fails_the_entry_and_is_recorded(monkeypatch, node, broken
     replies = {"entry": spoken_two(), "amounts": {"amounts": [{"n": 1, "rupees": "2"}]}, **broken}
     calls, steps = [], []
 
-    def completion(role, instruction, sent, response_format, output_tokens):
+    def completion(role, instruction, sent, response_format, output_tokens, check=None):
         name = response_format["json_schema"]["name"]
         calls.append(name)
         return replies[name], {}
@@ -429,7 +429,7 @@ def test_every_model_call_inside_the_graph_names_the_shop_and_nothing_is_traced(
     monkeypatch.undo()
     langsmith_utils.get_env_var.cache_clear()
     assert seen == [((shop, actor), False)]
-    assert [call["response_format"]["json_schema"]["name"] for call in calls] == ["entry", "amounts", "review"]
+    assert [role_of(call) for call in calls] == ["entry", "amounts", "review"]
     review = calls[2]
     assert review["max_completion_tokens"] == gateway.output_cap("review", DO, gateway.DEFAULT_MODEL)
     assert calls[0]["messages"][-1]["content"] == DO
