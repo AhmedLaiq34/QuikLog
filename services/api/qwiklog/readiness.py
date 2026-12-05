@@ -13,10 +13,13 @@ from .errors import Problem
 
 def _database():
     # The writer reads the newest table, so a database that was not migrated is not ready.
-    for name, query in (("QWIKLOG_WRITER_DSN", "SELECT 1 FROM public.interpretation_steps LIMIT 0"),
-                        ("QWIKLOG_READER_DSN", "SELECT 1")):
+    # The reader also switches to the Ask role and reads its newest view (migration 010).
+    for name, queries in (("QWIKLOG_WRITER_DSN", ("SELECT 1 FROM public.interpretation_steps LIMIT 0",)),
+                          ("QWIKLOG_READER_DSN", ("SET LOCAL ROLE qwiklog_ask_reader",
+                                                  "SELECT 1 FROM ask.sale_lines LIMIT 0"))):
         with psycopg.connect(os.environ[name], connect_timeout=3) as conn:
-            conn.execute(query)
+            for query in queries:
+                conn.execute(query)
 
 
 def _gateway_store():
