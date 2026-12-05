@@ -2,6 +2,8 @@
 
 The working agenda for building Qwiklog into a complete product and writing its research paper, phase by phase. Agreed with the repository owner on 30 November 2026. **Rebuilt from scratch on 4 December 2026** from what Phases 0 and 1 built, the entry graph as merged, and the Ask design (ADR 006 and its lab). The plan before this one is in git history (commit `44be3f9`).
 
+**New here?** Start at [the current status page](docs/Current_Status_4_December_2026.md): it says where the project is, what to read for each task, and how this plan relates to the phase plans.
+
 **How to use it.** Read sections 1 to 6, then the section of the phase you are starting. Agree that phase's detailed task list with the owner before writing code. When it finishes, tick its exit checks and record it in the phase log (section 19). Section numbers stay fixed, because other documents point at them (section 3 holds the fallback register; section 19 the log).
 
 **Glossary.**
@@ -22,9 +24,9 @@ The working agenda for building Qwiklog into a complete product and writing its 
 - **Stream:** one teammate's lane (section 4).
 - **3A, 3B, R0, G:** cheaper entry; every kind by sentence; the research check; the gateway task.
 
-> **Urgent first task (owner, 4 December 2026): G1, Qwen in JSON-object mode for every role, entry included.**
+> **G1, Qwen in JSON-object mode for every role, entry included (owner, 4 December 2026): built and merged. One check is left.**
 > Groq now rejects many of Qwen's replies, so an owner who taps Read can see an error. Fix: write the reply's shape in the instructions and let our code check it.
-> Built on branch `fix/qwen-json-mode` (commit `52587c6`); 960 tests pass; live check running. Full text: section 10, G1.
+> **Merged into `main` on 5 December 2026** (PR 25). 967 tests pass. The 30 entry cases are still to run live on the merged code (status page, section 5). Full text: section 10, G1.
 > Phase 4 (Ask) runs next, after the shared gateway task G. 3A, Phase 2 and R0 run on the other streams (section 4).
 
 ---
@@ -265,7 +267,7 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 | If browser storage is blocked, the remembered party on Statements is not kept after a reload | `components/Statements.tsx` | Keep: the selection works for this visit |
 | If browser storage is blocked, an unresolved approval cannot be recovered after a reload. The card says to keep the tab open | `apps/web/components/Capture.tsx`, `PaymentReview.tsx`, `lib/useApproval.ts` | Keep: the person is told. Added for entries in 0.3 |
 | The study shrinks to 24 question families if review time or quota runs short | Research protocol (R1, R2) | Keep: declared before the test set is opened |
-| **JSON-object mode for Qwen, in every role, entry included.** Trigger: the model setting is Qwen. What happens: one re-ask, then a clear error; details in G1 (section 10). It covers `chat()` with `response_format`, not tool calls. Why: Groq refused many of Qwen's strict replies (G1, section 10) | `ai/gateway.py` | **Built in G1** (branch `fix/qwen-json-mode`; merge after the live check). Remove when strict mode is reliable again |
+| **JSON-object mode for Qwen, in every role, entry included.** Trigger: the model setting is Qwen. What happens: one re-ask, then a clear error; details in G1 (section 10). It covers `chat()` with `response_format`, not tool calls. Why: Groq refused many of Qwen's strict replies (G1, section 10) | `ai/gateway.py` | **Built in G1, merged 5 December 2026.** Remove when strict mode is reliable again |
 | **Invalid step re-asked (Ask).** Trigger: Groq refuses the agent's step (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`), or the step names an unknown tool, ref or label, or a name like `functions.finish`. What happens: the error goes back to the model as that step's result and counts toward the 6-call limit. Why: a retry inside the same loop, not a substitute path | `ask/graph.py` (4.6) | Add in 4.6. Measured invalid-step rates are in the Ask report |
 | **SQL search when no tool fits (Ask).** Trigger: the agent calls `query`. What happens: guarded read-only SQL over `ask.*`; its figures are shown only as unchecked figures (u labels), with a marker. Why: owner, 4 Dec 2026: help the agent without being authoritative. Switch: `QWIKLOG_ASK_SQL`, default on (added by this plan) | `ask/tools.py` (4.4) | Add in 4.4. Replaces the 3 Dec "off by default" design |
 | **Reply re-asked once (Ask).** Trigger: the reply breaks the guard (a digit outside a label, an unknown label, a missing label). What happens: one re-ask with the problems listed; a second failure is a clear error, and the figure cards (made by code from tool results) are still shown. Why: a computed figure must not be hidden by a sentence that failed a character check | `ask/graph.py` (4.7) | Add in 4.7 |
@@ -298,7 +300,7 @@ Three people. The phases are ordered so that three streams can work at once with
 
 Every Phase 4 task has an owner: 4.2 is G (stream B); 4.8 is written by a separate session from its own plan.
 
-**Order of work (owner, 4 December 2026):** **G (the gateway, shared)** is first (G1 is urgent). Phase 4 (Ask) starts at once on what needs no G: 4.0, 4.1 and 4.3 to 4.5. **G feeds only 4.6 and 4.7.** Track E's Ask set is written in parallel. 3A, Phase 2 and R0 run on the other streams.
+**Order of work (owner, 4 December 2026):** **G (the gateway, shared)** is first (G1 is merged; its entry check, G1.5 and G2 to G4 remain). Phase 4 (Ask) starts at once on what needs no G: 4.0, 4.1 and 4.3 to 4.5. **G feeds only 4.6 and 4.7.** Track E's Ask set is written in parallel. 3A, Phase 2 and R0 run on the other streams.
 
 **Next work (first four weeks; cross-stream order settled 5 December 2026)**
 
@@ -342,7 +344,7 @@ Voice testing needs three consenting speakers. One speaker's recordings are rese
 | **0** | Foundations and safety net | none | L | **Done** |
 | **3, core** | The entry graph | 0 | M | **Done and merged** (PRs 17, 18) |
 | **1** | Ledger completion | 0, entry graph | L | **Done and merged** (PR 21; PRs 22, 23 after) |
-| **G** | Gateway for every role (incl. G1.5, the entry scorer) | main | S to M | **G1 urgent, being built now** (Stream B); G2 to G4 next |
+| **G** | Gateway for every role (incl. G1.5, the entry scorer) | main | S to M | **G1 merged 5 December** (entry check to run); G1.5 and G2 to G4 next |
 | **4** | Ask (reading agent) and reports | **1 (met); G for 4.6 and 4.7 only** | L | **Next.** Designed (ADR 006), not started. 4.0, 4.1 and 4.3 to 4.5 start now. Knowledge base (4.8): a separate session, in parallel |
 | **3A** | Entry graph: cost, long entries, questions in words | entry graph (met), **G1 and G2**, Track E dev set | M | Not started (checked 4 Dec) |
 | **R0** | Research harness repair and headroom check | 0 | M | Stream C, alongside |
@@ -358,7 +360,7 @@ Sizes are relative: S is a few sessions, M about a week of focused work, and L s
 ```
 Phase 0 ── entry graph ── Phase 1                 (all done)
    │
-   ├── G (gateway; G1 urgent) ──┬── 4.6 graph ─ 4.7 reply (Phase 4)
+   ├── G (gateway; G1 merged)  ──┬── 4.6 graph ─ 4.7 reply (Phase 4)
    │                            └── 3A (cost, long, questions) ── 3B (every kind) ── Phase 5 (voice)
    ├── Phase 4 (Ask): 4.0, 4.1 (migration 010 first), 4.3 to 4.5 need no G;
    │     they feed 4.6 ── 4.7 ── 4.9 gate ── 4.10 ──── R1 ── R2 ── R3 (paper)
@@ -490,9 +492,9 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 **Goal.** One gateway that serves every role (entry, numbers, review, question, clarify, ask_step, ask_reply) on the right model, in a mode that works. It merges Ask's task 4.2 and what 3A's steps 4 and 5 need (a model per role), so it is done once.
 
-**Entry conditions.** `main`. G1 is on its own branch, `fix/qwen-json-mode`, and is urgent.
+**Entry conditions.** `main`. G1 is merged (5 December 2026); branch every later step from `main`.
 
-**G1. Qwen in JSON-object mode for every role, entry included (urgent, being built now).**
+**G1. Qwen in JSON-object mode for every role, entry included (built and merged, 5 December 2026; entry check to run).**
 
 - For Qwen the gateway sends the schema in the instructions (JSON-object mode) instead of a strict `json_schema`. The caller's check (pydantic for the read, review and question; a list check for the number reader) checks the reply. `gpt-oss` models stay on strict mode, where they were reliable.
 - **One re-ask, for Qwen,** on a Groq 400 (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`, typed as `InvalidReply`) or a reply that fails the caller's check. A second refusal is a 502. A second wrong shape is returned to the caller, whose own check fails it with its own message. A reply that is not JSON fails at once (502). A reply cut off at the token limit is a 422 "split it". Neither of those two is re-asked. Any other 400 fails the call.
@@ -696,7 +698,7 @@ G (gateway, shared; G2 to G4 are 4.2) ──────────────
 - Tests: two shops, every view, no row of the other shop by any view or query; the role can read nothing outside `ask`; `app.shop_id` unset gives no rows, not an error that leaks.
 - **Exit:** migration applies on a copy of the shared database (copy the data first: install `postgresql-client` for `pg_dump`, or test on a throwaway database from `make -C ops local-db`) and in CI; isolation tests pass. **With the guard bypassed (hand-written SQL run as the role),** `set_config('app.shop_id', …)`, `RESET ROLE`, `pg_sleep`, `dblink`, `pg_read_file` and `lo_*` still cannot reach another shop's rows or any base table; the role has no CREATE, TEMP, INSERT, UPDATE or DELETE and no SECURITY DEFINER function it can run; `EXECUTE` on `set_config` is revoked from PUBLIC for the role, or shown harmless.
 
-**4.2 Gateway changes** is **Task G** (section 10): G1 (Qwen JSON-object mode, urgent), G2 (model per role), G3 (several messages and native tool calls) and G4 (roles `ask_step`, `ask_reply`). **Exit:** the G exit checks.
+**4.2 Gateway changes** is **Task G** (section 10): G1 (Qwen JSON-object mode, merged), G2 (model per role), G3 (several messages and native tool calls) and G4 (roles `ask_step`, `ask_reply`). **Exit:** the G exit checks.
 
 **4.3 The read tools (`qwiklog/ask/tools.py`), in four steps (4.3a to 4.3d).**
 Fixed, parameterised SQL over the `ask` views. Each tool returns short text for the model: records as refs (`r1: Aslam (customer, exact match)`), figures as labels (`f1`: description "what Aslam owes now", value Rs 4,160.00), dates as labels (`d1`). A label has a `description` with no figure in it (what the reply step sees) and a `value` (only code and the agent step see it). Refs and labels live for one question (and its follow-ups, 4.6). These tools **are** the metric registry v2: each records its source view, grain, date basis and unit, and the dashboard reports use the same functions (4.11). Gross sales, returned quantity and returned value (put off from Phase 1) are separate measures here.
@@ -1122,7 +1124,7 @@ ops/             Makefile, compose, Dockerfiles, backup scripts
 | --- | --- | --- | --- | --- |
 | 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/Phase%200%20Docs/phase-0.md) | All tasks and exit checks done. [Completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). [Handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md). Review the [decisions taken](docs/Phase%200%20Docs/phase-0-decisions.md). Open: Track E review and splits. After close, 1 Dec 2026: fix pass F1 to F3 (plan in git history, commit `44be3f9`): digit check, reply limits per model, section 1 rewritten. All merged. F3's live check ran on 2 Dec 2026 (it found and fixed a bug that sent the wrong API key) |
 | 1 | 2 Dec 2026 | 2 Dec 2026 (merged, PR 21; PRs 22, 23 on 3 Dec) | [phase-1.md](docs/Phase%201%20Docs/phase-1.md) | [ADR 002](docs/Phase%201%20Docs/002-ledger.md), migration 009, every ledger kind, corrections, reports and the web pages. Plan: [phase-1-ledger.md](docs/Phase%201%20Docs/phase-1-ledger.md). Verified by a fresh agent that built none of it ([findings](docs/Phase%201%20Docs/phase-1-p8-findings.md)). [Completion report](docs/Phase%201%20Docs/Phase_1_Completion_Report.md), [handoff](docs/Phase%201%20Docs/Phase_1_Handoff.md), [decisions](docs/Phase%201%20Docs/phase-1-decisions.md), [issues](docs/Phase%201%20Docs/Phase_1_Issues.md). PR 21 was merged before CI had run; the run on `main` passed afterwards. On 3 Dec the shared database was upgraded to 009, the expense form's preselected category was removed and a zero supplier credit now needs a reason |
-| G | 4 Dec 2026 | | Section 10, Task G | G1 on `fix/qwen-json-mode`, being built. Live check on the second account to follow |
+| G | 4 Dec 2026 | | Section 10, Task G | **G1 merged 5 December** (PR 25) on the owner's decision with the live check partly run: 12 of 15 graph sentences, 0 failed, 0 wrong values, 0 refused; JSON mode about 40% more tokens than strict. 30 entry cases still to run (status page, section 5). G1.5 and G2 to G4 not started |
 | R0 | | | | |
 | 2 | | | | |
 | 3 | 1 Dec 2026 | | Section 10; [ADR 004](docs/decisions/004-entry-graph.md) | Core built early, before Phase 1, at the owner's request: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md), the entry graph with migrations 007 and 008, and [ADR 004 part 1](docs/decisions/004-entry-graph.md). Smoke-tested live on 2 Dec 2026 (15 sentences: no unwarned wrong value, about 2,500 tokens an entry). PR 17 (graph) and PR 18 (card) merged on 2 Dec 2026. The graph's plan and contracts are in git history (commit `44be3f9`); the contracts still in force are in section 10. [Cost study](docs/research/entry-cost-options.md) approved and plan rebuilt into 3A and 3B. 3A not started (checked 4 Dec) |

@@ -1,5 +1,7 @@
 # Phase 3 plan: language entry (3A and 3B)
 
+> **Update, 5 December 2026:** G1 is merged into `main`. Where this plan says to branch from `fix/qwen-json-mode`, branch from `main`. Run commands from the repository root. Where to start: [current status](../../Current_Status_4_December_2026.md).
+
 **For:** Stream B (language and AI); the web steps are Stream C. **Written:** 5 December 2026, from the approved build plan (sections 3, 4, 10, 15, 16, 17, 18), [ADR 004 part 1](../../decisions/004-entry-graph.md), the [cost study](../../research/entry-cost-options.md), the [pipeline report](../../research/entry-pipeline-report.md), the [number-word experiment](../../research/number-words-experiment.md), [task G's plan](task-g-gateway.md) and the code. This plan details the build plan. It does not change it. Where the code and the build plan disagree, "Found on the code" says so and "Questions for the owner" asks.
 
 ## 1. In plain words
@@ -36,7 +38,7 @@ Aslam walks in and Noor the supplier calls. The owner types "Aslam ko do doodh 1
 
 ## 4. Order of work: 3A
 
-Every step is one pull request of about 400 lines or fewer. "T" below means `make -C ops test`, or for one file: `cd /home/ahmed-laiq/code/Generative_AI_Project && set -a && . ./.env && set +a && .venv/bin/python -m pytest --rootdir=. -c services/api/pyproject.toml <path> -q`. Branch from `fix/qwen-json-mode` until G1 and G2 merge, then from `main`. Tests never call Groq. Where an exit runs `python -m evals.run --suite graph` offline, it passes `--replies evals/replies/graph-smoke-run2.jsonl` until Track E E5 fixes the default; `run.score` skips cases with no saved reply, so the exit reads the "not run" count or adds the replies.
+Every step is one pull request of about 400 lines or fewer. "T" below means `make -C ops test`, or for one file: `set -a && . ./.env && set +a && .venv/bin/python -m pytest --rootdir=. -c services/api/pyproject.toml <path> -q`. Branch from `fix/qwen-json-mode` until G1 and G2 merge, then from `main`. Tests never call Groq. Where an exit runs `python -m evals.run --suite graph` offline, it passes `--replies evals/replies/graph-smoke-run2.jsonl` until Track E E5 fixes the default; `run.score` skips cases with no saved reply, so the exit reads the "not run" count or adds the replies.
 
 | Step | What | Depends on | Stream | Live spend |
 | --- | --- | --- | --- | --- |
