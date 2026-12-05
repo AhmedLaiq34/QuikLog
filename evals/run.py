@@ -3,6 +3,7 @@
     python -m evals.run --suite entry                  # re-score the saved replies, no model call
     python -m evals.run --suite entry --live           # call Groq, save every reply, then score
     python -m evals.run --suite graph --live           # the entry graph's smoke sentences, every step saved
+    python -m evals.run --suite periods --replies F    # re-score saved period readings (evals/periods_suite.py)
 
 A live run goes through the real API, so each call is in the audit store. It needs the database,
 a Groq key and the settings from .env, spends quota and is never run by tests or CI. Its calls count
@@ -603,12 +604,25 @@ def report_graph(cases, items, *, verbose):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--suite", choices=("entry", "ask", "graph"), required=True)
+    parser.add_argument("--suite", choices=("entry", "ask", "graph", "periods"), required=True)
     parser.add_argument("--split", default="dev")
     parser.add_argument("--live", action="store_true", help="call Groq for cases without a saved reply")
     parser.add_argument("--replies", type=Path, help="reply file to record to and score")
+    parser.add_argument("--variant", choices=("plain", "calendar"), default="plain",
+                        help="periods suite: the instruction with or without a 35-day calendar")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
+    if args.suite == "periods":
+        from evals import periods_suite
+
+        cases = load(ROOT / "ask" / "periods.jsonl")
+        path = args.replies or ROOT / "replies" / f"periods-{args.variant}.jsonl"
+        if args.live:
+            periods_suite.record(cases, path, args.variant)
+        if not path.exists():
+            parser.error(f"No saved period readings at {path}. Run once with --live.")
+        periods_suite.report(cases, load(path), verbose=not args.quiet)
+        return
     if args.suite == "graph":
         cases = load(ROOT / "graph" / "smoke.jsonl")
         path = args.replies or ROOT / "replies" / "graph-smoke.jsonl"

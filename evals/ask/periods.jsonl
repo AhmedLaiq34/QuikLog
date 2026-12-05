@@ -1,0 +1,40 @@
+{"id": "P01", "text": "aaj kitni sale hui?", "expected": ["2026-12-03", "2026-12-03"], "ambiguous": false}
+{"id": "P02", "text": "kal kitna bika?", "expected": ["2026-12-02", "2026-12-02"], "ambiguous": false}
+{"id": "P03", "text": "kal kitna bikega?", "expected": "future", "ambiguous": false}
+{"id": "P04", "text": "parson kitni sale hui thi?", "expected": ["2026-12-01", "2026-12-01"], "ambiguous": false}
+{"id": "P05", "text": "pichlay hafte kitni cheeni biki?", "expected": ["2026-11-23", "2026-11-29"], "ambiguous": false}
+{"id": "P06", "text": "is hafte ka kharcha kitna hai?", "expected": ["2026-11-30", "2026-12-03"], "ambiguous": false}
+{"id": "P07", "text": "is mahine ki sale?", "expected": ["2026-12-01", "2026-12-03"], "ambiguous": false}
+{"id": "P08", "text": "pichlay mahine ka munafa?", "expected": ["2026-11-01", "2026-11-30"], "ambiguous": false}
+{"id": "P09", "text": "guzishta mahine bijli ka bill kitna tha?", "expected": ["2026-11-01", "2026-11-30"], "ambiguous": false}
+{"id": "P10", "text": "15 tareekh se ab tak kitna doodh bika?", "expected": ["2026-11-15", "2026-12-03"], "ambiguous": false}
+{"id": "P11", "text": "1 tareekh se kitni sale hui?", "expected": ["2026-12-01", "2026-12-03"], "ambiguous": false}
+{"id": "P12", "text": "November mein kitna kharcha hua?", "expected": ["2026-11-01", "2026-11-30"], "ambiguous": false}
+{"id": "P13", "text": "pichlay 7 din mein kitna bika?", "expected": ["2026-11-27", "2026-12-03"], "ambiguous": false}
+{"id": "P14", "text": "pichlay 10 dino ki sale batao", "expected": ["2026-11-24", "2026-12-03"], "ambiguous": false}
+{"id": "P15", "text": "aaj subah se kitne ka maal bika?", "expected": ["2026-12-03", "2026-12-03"], "ambiguous": false}
+{"id": "P16", "text": "Aslam ka abhi tak kitna udhar hai?", "expected": ["through", "2026-12-03"], "ambiguous": false}
+{"id": "P17", "text": "kal tak Aslam ka kitna udhar tha?", "expected": ["through", "2026-12-02"], "ambiguous": false}
+{"id": "P18", "text": "Noor ko ab kitne dene hain?", "expected": ["through", "2026-12-03"], "ambiguous": false}
+{"id": "P19", "text": "is saal kitna munafa hua?", "expected": ["2026-01-01", "2026-12-03"], "ambiguous": false}
+{"id": "P20", "text": "hafte ke shuru se kitni sale hui?", "expected": ["2026-11-30", "2026-12-03"], "ambiguous": false}
+{"id": "P21", "text": "Monday se ab tak kitna cash aaya?", "expected": ["2026-11-30", "2026-12-03"], "ambiguous": false}
+{"id": "P22", "text": "pichlay Jumay ko kitni sale hui?", "expected": ["2026-11-27", "2026-11-27"], "ambiguous": false}
+{"id": "P23", "text": "Itwaar ko kitna bika?", "expected": ["2026-11-29", "2026-11-29"], "ambiguous": false}
+{"id": "P24", "text": "25 November ko kitni sale hui?", "expected": ["2026-11-25", "2026-11-25"], "ambiguous": false}
+{"id": "P25", "text": "25/11 ko kitna doodh bika?", "expected": ["2026-11-25", "2026-11-25"], "ambiguous": false}
+{"id": "P26", "text": "٢٥ نومبر کو کتنی سیل ہوئی؟", "expected": ["2026-11-25", "2026-11-25"], "ambiguous": false}
+{"id": "P27", "text": "آج کتنی سیل ہوئی؟", "expected": ["2026-12-03", "2026-12-03"], "ambiguous": false}
+{"id": "P28", "text": "کل کتنی چینی بکی؟", "expected": ["2026-12-02", "2026-12-02"], "ambiguous": false}
+{"id": "P29", "text": "پچھلے ہفتے کتنا خرچہ ہوا؟", "expected": ["2026-11-23", "2026-11-29"], "ambiguous": false}
+{"id": "P30", "text": "اس مہینے کا منافع کتنا ہے؟", "expected": ["2026-12-01", "2026-12-03"], "ambiguous": false}
+{"id": "P31", "text": "How much did I sell last week?", "expected": ["2026-11-23", "2026-11-29"], "ambiguous": false}
+{"id": "P32", "text": "What were yesterday's sales?", "expected": ["2026-12-02", "2026-12-02"], "ambiguous": false}
+{"id": "P33", "text": "sales this month so far", "expected": ["2026-12-01", "2026-12-03"], "ambiguous": false}
+{"id": "P34", "text": "expenses since 20th November", "expected": ["2026-11-20", "2026-12-03"], "ambiguous": false}
+{"id": "P35", "text": "sales between 10 and 20 November", "expected": ["2026-11-10", "2026-11-20"], "ambiguous": false}
+{"id": "P36", "text": "10 se 20 November tak kitni sale hui?", "expected": ["2026-11-10", "2026-11-20"], "ambiguous": false}
+{"id": "P37", "text": "jab se dukaan khuli hai kitna munafa hua?", "expected": ["all_time"], "ambiguous": false}
+{"id": "P38", "text": "agle hafte kitna maal chahiye hoga?", "expected": "future", "ambiguous": false}
+{"id": "P39", "text": "pichlay mahine ke aakhri hafte ki sale?", "expected": [["2026-11-23", "2026-11-29"], ["2026-11-24", "2026-11-30"], "unclear"], "ambiguous": true}
+{"id": "P40", "text": "kuch din pehle kitna bika tha?", "expected": ["unclear"], "ambiguous": true}
