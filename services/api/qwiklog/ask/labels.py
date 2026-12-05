@@ -1,0 +1,107 @@
+"""One question's labels: records r1, figures f1 (and unchecked u1), dates d1 (Phase 4 plan, section 2.1).
+
+Code makes every label; a model only points at one. A description holds no digit and no figure; a name inside it
+is a braced record label ("what {r1} owes the shop"), so a name with a digit never reaches the reply model as text.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
+_DIGIT = re.compile(r"\d")      # any script's digit, not only 0 to 9
+_BRACED = re.compile(r"\{[rfdu][1-9][0-9]*\}")     # a label in braces, which code fills in
+
+
+def without_labels(text: str) -> str:
+    return _BRACED.sub("", text)
+
+
+@dataclass(frozen=True)
+class Ref:
+    label: str
+    kind: Literal["product", "customer", "supplier", "entry"]
+    id: str                     # never shown to any model
+    name: str
+    unit: str | None = None     # a product's unit
+    exact: bool = False
+    from_search: bool = False
+
+
+@dataclass(frozen=True)
+class Figure:
+    label: str
+    value: int | Decimal        # paisa as int; a quantity as Decimal; a count as int
+    unit: str                   # "paisa", "count", or the product's unit
+    description: str
+    start: date | None
+    end: date | None
+    tool: str
+    args: dict
+    entries: dict | None
+    from_search: bool = False
+    unchecked: bool = False
+
+
+@dataclass(frozen=True)
+class DateLabel:
+    label: str
+    value: date
+    description: str
+    from_search: bool = False
+
+
+def _plain(description: str) -> str:
+    if _DIGIT.search(without_labels(description)):
+        raise ValueError(f"A label description may not hold a digit: {description!r}")
+    return description
+
+
+@dataclass
+class Session:
+    """The labels of one question and a log of every tool call."""
+
+    today: date
+    refs: dict[str, Ref] = field(default_factory=dict)
+    figures: dict[str, Figure] = field(default_factory=dict)
+    dates: dict[str, DateLabel] = field(default_factory=dict)
+    calls: list[dict] = field(default_factory=list)
+    sql_rejections: int = 0
+
+    def ref(self, kind, id, name, *, unit=None, exact=False, from_search=False) -> Ref:
+        """The record's ref. A record found again keeps its first ref (an exact match is remembered)."""
+        for ref in self.refs.values():
+            if ref.id == str(id) and ref.kind == kind:
+                if exact and not ref.exact:
+                    ref = Ref(ref.label, ref.kind, ref.id, ref.name, ref.unit, True, ref.from_search)
+                    self.refs[ref.label] = ref
+                return ref
+        label = f"r{len(self.refs) + 1}"
+        self.refs[label] = Ref(label, kind, str(id), name, unit, exact, from_search)
+        return self.refs[label]
+
+    def figure(self, value, unit, description, *, start, end, tool, args, entries=None,
+               from_search=False, unchecked=False) -> Figure:
+        prefix = "u" if unchecked else "f"
+        label = f"{prefix}{sum(1 for f in self.figures.values() if f.unchecked == unchecked) + 1}"
+        self.figures[label] = Figure(label, value, unit, _plain(description), start, end, tool, dict(args), entries,
+                                     from_search, unchecked)
+        return self.figures[label]
+
+    def date(self, value: date, description: str, *, from_search=False) -> DateLabel:
+        for existing in self.dates.values():
+            if existing.value == value and existing.description == description:
+                return existing
+        label = f"d{len(self.dates) + 1}"
+        self.dates[label] = DateLabel(label, value, _plain(description), from_search)
+        return self.dates[label]
+
+    def date_values(self) -> dict[str, date]:
+        """For periods.resolve: a period may name a date label a tool returned."""
+        return {label: d.value for label, d in self.dates.items()}
+
+    def labels(self) -> list[str]:
+        return [*self.refs, *self.figures, *self.dates]
