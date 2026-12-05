@@ -1,5 +1,7 @@
 # Phase 4: Ask, the reading agent (tasks 4.0 to 4.13)
 
+> **Update, 5 December 2026:** G1 is merged into `main`. Where this plan says to branch from `fix/qwen-json-mode`, branch from `main`. Run commands from the repository root. Where to start: [current status](../../Current_Status_4_December_2026.md).
+
 **Written:** 5 December 2026, from the approved build plan (sections 1 to 6, 11, 15, 18), ADR 006, the Ask report, the lab (`.local/ask-lab/`, read only) and the code. This plan details the build plan. It does not change it. Where the code and the build plan disagree, section 17 says so and section 18 asks the owner. Task 4.12 (voice questions) moved to Phase 5 and is not here. Task 4.8 (the knowledge base) is written by a separate session from [its own plan](ask-knowledge-base-plan.md); this plan only builds the hook it plugs into (step 17). Steps 1, 3, 15 and 16 (the lab, the fixture shop and gold, the scorer, the splits) are [Track E](track-e-evaluation.md) E7 to E9: this plan points at them and keeps only what the product code needs from each.
 
 **In plain words.** A shop owner types "Aslam se abhi kitne paise lene hain?" Today a single model call fills a fixed form, and only four kinds of question work. In the new Ask, a small agent reads the shop's books through fixed read-only tools. It first calls `find_records` to find Aslam (the tool answers `r1: Aslam (customer, exact match)` and `r2: Islam (customer)`). Then it calls `balance(r1)`, and the tool answers `f1 = Rs 4,160.00 | what Aslam owes the shop`. Then it calls `finish` naming `f1`. Another model call writes the sentence "Aslam ka udhaar {f1} hai." and code fills in the figure: "Aslam ka udhaar Rs 4,160.00 hai." The model never writes a number. PostgreSQL computes every figure. The agent cannot write to the books, because it has no writing tool and it reads through a database role that can only read views of one shop. If no fixed tool fits, the agent may run a guarded SQL search, but a figure that came from it is always shown as "Worked out by a search the app could not check. Open the entries to confirm."
@@ -18,7 +20,7 @@
 | Web | Read the relevant guide under `apps/web/node_modules/next/dist/docs/` before writing Next.js code (`apps/web/AGENTS.md`). |
 | The lab | Read only. Do not run anything in `.local/ask-lab/`. Step 1 copies what is needed. |
 
-**T** means the test command. For everything: `make -C ops test`. For one path: `cd /home/ahmed-laiq/code/Generative_AI_Project && set -a && . ./.env && set +a && .venv/bin/python -m pytest --rootdir=. -c services/api/pyproject.toml <path> -q`. Web: `cd apps/web && npm test && npm run typecheck`, browser tests `npm run e2e`.
+**T** means the test command. For everything: `make -C ops test`. For one path: `set -a && . ./.env && set +a && .venv/bin/python -m pytest --rootdir=. -c services/api/pyproject.toml <path> -q`. Web: `cd apps/web && npm test && npm run typecheck`, browser tests `npm run e2e`.
 
 ## 1. Order of work
 

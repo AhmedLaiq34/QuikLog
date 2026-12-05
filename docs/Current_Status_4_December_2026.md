@@ -1,19 +1,21 @@
-# Qwiklog: current status, 4 December 2026
+# Qwiklog: current status, 5 December 2026
 
-*Written 5 December 2026 from the state of 4 December, plus the planning finished on 5 December.*
+*Updated 5 December 2026, after the plan and the Qwen fix (G1) were merged. The file name keeps "4 December" so that existing links work.*
 
-**Who this is for.** Two teammates who will clone the repository and start working with nobody to ask. You know Python and the course. You do not know this project's history. Everything below is in plain language with shop examples: **Aslam** (a customer who owes money), **Noor** (a supplier), and sugar and milk.
+**Who this is for.** Two teammates who will clone the repository and start working with nobody to ask, **and the AI agents they use**. You know Python and the course. You do not know this project's history. Everything below is in plain language with shop examples: **Aslam** (a customer who owes money), **Noor** (a supplier), and sugar and milk.
 
-**How to read it.** Read section 0 now (five minutes). Read sections 1, 2, 8 and 9 before you touch anything. Use the rest as a reference. Every section points to the document that holds the detail. Where this page and the code disagree, the code is right; tell the owner and fix the page.
+**How to read it.** Everyone reads [Start here](#start-here-how-to-find-every-other-document) first, then sections 0, 1, 2, 8 and 9. Use the rest as a reference. Every section points to the document that holds the detail. Where this page and the code disagree, the code is right; tell the owner and fix the page.
 
 ## Contents
+
+- [Start here: how to find every other document](#start-here-how-to-find-every-other-document)
 
 0. [Read this first](#0-read-this-first)
 1. [What Qwiklog is](#1-what-qwiklog-is)
 2. [The rules nobody may break](#2-the-rules-nobody-may-break)
 3. [What is built and merged on `main`](#3-what-is-built-and-merged-on-main)
-4. [What is built but not merged](#4-what-is-built-but-not-merged)
-5. [G1 live rerun result](#5-g1-live-rerun-result-5-december-2026)
+4. [The Qwen fix (G1)](#4-the-qwen-fix-g1)
+5. [G1 live check: results, and what is still unchecked](#5-g1-live-check-results-and-what-is-still-unchecked)
 6. [What is designed but not built](#6-what-is-designed-but-not-built)
 7. [The plan](#7-the-plan)
 8. [Getting started, step by step, on a fresh machine](#8-getting-started-step-by-step-on-a-fresh-machine)
@@ -29,12 +31,69 @@
 
 ---
 
+## Start here: how to find every other document
+
+This page is the entry point. It does not repeat the plans. It tells you which one to open, and when.
+
+### The documents, from the top down
+
+| Level | Document | It decides | When two disagree |
+| --- | --- | --- | --- |
+| 1 | This page | Nothing. It says where the project is and where to look | The documents below win |
+| 2 | [`QWIKLOG_BUILD_PLAN.md`](../QWIKLOG_BUILD_PLAN.md), the **build plan** (the large one) | Phases, order, rules, decisions, acceptance checks, the fallback register | Wins over a phase plan on **what** and **why** |
+| 3 | [`docs/implementation/phases/`](implementation/phases/), the **phase plans** (the smaller ones) | The steps of one phase: files, contracts, tests, exit checks | Wins on **how**, inside what the build plan says. Migration numbers: section 7 of this page and build plan section 3 |
+| 4 | Decisions and specifications ([`docs/decisions/`](decisions/), [`refinement/`](../refinement/), ADR 001 and 002 in the phase folders) | One design each | A step names the ones it needs |
+| 5 | The code and its tests | What actually happens today | The code is right about today. Fix the document |
+
+### How the build plan is used to make and run the smaller plans
+
+1. **The build plan comes first.** It names each phase, its tasks and what "done" means.
+2. **A phase plan is derived from one phase of it.** It splits the phase into steps of one pull request each, with files, tests, an exit check, migrations, fallbacks, risks and questions for the owner. **All the phases have one already** (section 7.2), so do not write a competing plan.
+3. **Before starting a phase,** read its phase plan, check its entry conditions against `main`, and agree the task list with the owner. The plan is a proposal until then.
+4. **Do one step at a time:** branch, build, test, run the exit check, open a pull request.
+5. **If the code shows the plan is wrong:** a detail inside the step is fixed in the phase plan, in the same pull request. A change to scope, order, a rule or a decision goes into the build plan first (with the owner's agreement), then into every phase plan it affects.
+6. **If a phase ever needs a new or replacement plan,** write it from its build plan section in the same shape, and do not contradict sections 3 (rules, fallbacks) or 17 (decisions).
+7. **When a step lands,** record it in build plan section 19 (the phase log). When the phase closes, move what is still true into the build plan and delete the phase plan.
+
+### What to read for your task
+
+Read the first row once, then only your row.
+
+| Your task | Build plan sections | Phase plan | Also |
+| --- | --- | --- | --- |
+| **Everyone, once** | 1 to 6 | | Sections 2, 8 and 9 of this page; [`CLAUDE.md`](../CLAUDE.md) |
+| Gateway, models (G) | 10, Task G | [`task-g-gateway.md`](implementation/phases/task-g-gateway.md) | [ADR 001](Phase%200%20Docs/001-groq-free-tier-measurements.md); sections 4 and 5 of this page |
+| Typed entry (3A, 3B) | 10 | [`phase-3-entry.md`](implementation/phases/phase-3-entry.md) | [ADR 004](decisions/004-entry-graph.md); [`refinement/language.md`](../refinement/language.md) |
+| Ask (Phase 4) | 11 | [`phase-4-ask.md`](implementation/phases/phase-4-ask.md) | [ADR 006](decisions/006-ask-agent.md); [Ask report](research/ask-pipeline-report.md); [knowledge base](implementation/phases/ask-knowledge-base-plan.md); [lab](../evals/ask/lab/README_TRACKED.md) |
+| Accounts, catalogue (Phase 2) | 9 | [`phase-2-accounts.md`](implementation/phases/phase-2-accounts.md) | [`db/README.md`](../db/README.md) |
+| Anything touching the ledger | 3, 8 | The step's own plan | [ADR 002](Phase%201%20Docs/002-ledger.md); [`refinement/bookkeeping.md`](../refinement/bookkeeping.md) |
+| Voice (Phase 5) | 12 | [`phase-5-voice.md`](implementation/phases/phase-5-voice.md) | |
+| Telegram, release (Phase 6) | 13 | [`phase-6-release.md`](implementation/phases/phase-6-release.md) | |
+| Evaluation data | 15 | [`track-e-evaluation.md`](implementation/phases/track-e-evaluation.md) | [`evals/README.md`](../evals/README.md) |
+| Research and paper | 14 | [`research-r0-r3.md`](implementation/phases/research-r0-r3.md) | [`research/README.md`](../research/README.md); [`refinement/evaluation.md`](../refinement/evaluation.md) |
+| Web pages | The phase's section | The phase's plan | [`apps/web/AGENTS.md`](../apps/web/AGENTS.md) |
+
+### If you are an AI agent
+
+1. Read, in this order: [`CLAUDE.md`](../CLAUDE.md), this section, section 2 (the rules), your stream's tasks in section 9, then only your row above. Do not read every plan.
+2. Ask your user which stream and step you are on if they have not said. Check the build plan's phase log (section 19), `git log` and open pull requests so you do not redo or collide with work.
+3. Check what a plan says about the code against the code before you rely on it.
+4. **Ask your user before:** any live model call; committing, pushing or merging; applying a migration to a database they use; changing a rule, a decision, or the scope of a step.
+5. **Never:** read or print `.env` or a key; add a co-author line to a commit; edit an applied migration; add a fallback without registering and reporting it; write code that interprets the user's language; read `docs/course/`, `docs/assessment/` or `refinement/delivery.md`.
+6. Report what ran and what it printed. If an exit check did not run, say so.
+
+### A first message you can paste to your agent
+
+> Read `docs/Current_Status_4_December_2026.md`: "Start here", section 2 and section 9. I am on stream ___. Find my next step, read the build plan section and phase plan it names, check its entry conditions against `main`, and give me the task list before writing any code.
+
+---
+
 ## 0. Read this first
 
 ### The five facts that matter most
 
 1. **Qwiklog is a digital khata for kiryana shops.** The owner types or says "Aslam ko do doodh udhaar diye". A language model reads it. A card appears. The owner checks it and approves. Only then does it become a record in the books. PostgreSQL does all the arithmetic.
-2. **Phases 0 and 1 and the entry graph are built and merged.** What is left is a long plan in nine detailed documents. Nothing in that plan has been started except one urgent fix (G1, section 4).
+2. **Phases 0 and 1, the entry graph and one urgent fix (G1) are built and merged.** What is left is a long plan in nine detailed documents. Nothing else in it has been built. One part of G1's live check is still to run (section 5).
 3. **Nobody except the owner has reviewed any of it.** You are the first other readers. If something looks wrong, say so.
 4. **No code may interpret the user's language, and nothing may spend money.** Section 2 explains both. They shape almost every design choice.
 5. **Every live call to the language models needs the owner's go-ahead.** Tests never call them.
@@ -43,9 +102,8 @@
 
 | Branch | What it holds | State |
 | --- | --- | --- |
-| `main` | Phase 0, the entry graph, Phase 1, the Ask design (ADR 006, the lab report), the rebuilt build plan, the nine detailed phase plans, the tracked Ask lab (`evals/ask/lab/`) and this page | **On GitHub.** The plan branch `plan/rebuild` was pushed and merged into `main` on 5 December 2026 after CI passed. This is what a fresh clone gives you |
-| `fix/qwen-json-mode` | Task G1 (section 4): two commits, `52587c6` and `e1c2b10` | **Pushed, not merged.** It merges only after its live rerun meets the merge rule (sections 4 and 5) |
-| `docs/phase-1`, `phase-0/*`, `graph/*`, `phase-1/ledger`, `plan/*`, `fix/phase-0-fix-pass`, `docs/mark-stale` | Old, merged work branches | Safe to delete once the owner agrees (Phase 1 handoff, section 6) |
+| `main` | Phase 0, the entry graph, Phase 1, the Qwen fix (G1), the Ask design (ADR 006, the lab report), the build plan, the nine phase plans, the tracked Ask lab (`evals/ask/lab/`) and this page | **This is what a fresh clone gives you. Branch from here** |
+| `fix/qwen-json-mode`, `plan/rebuild`, `docs/phase-1`, `phase-0/*`, `graph/*`, `phase-1/ledger`, `plan/*`, `fix/phase-0-fix-pass`, `docs/mark-stale` | Old, merged work branches | Do not branch from them. Safe to delete once the owner agrees |
 
 ### What to do on day one
 
@@ -139,7 +197,7 @@ From [build plan section 3](../QWIKLOG_BUILD_PLAN.md#3-constraints-and-rules), `
 
 ## 3. What is built and merged on `main`
 
-The product code on `main` is unchanged since `12a858a` (later commits are documents, the Ask lab, two code comments and one lint setting). Checked on 2 and 3 December 2026: **951 backend tests, 12 web unit tests and 43 browser tests pass**, plus lint, types, build and the research pilot. I did not re-run them for this page (they need the database and take about 6 minutes). Models: `qwen/qwen3.8-27b` (a Groq **preview** model) for entry and today's Ask; `gpt-oss-20b` and `gpt-oss-120b` are allowed in the gateway but not assigned to any role yet (used in measurements); `whisper-large-v3-turbo` is the code's speech model (Phase 5 also compares `whisper-large-v3`), never tried live.
+The newest product change is the Qwen fix (G1, section 4), merged on 5 December (`42370a4`). With it, **967 backend tests pass with the database**. The web code has not changed since 3 December, when **12 web unit tests and 43 browser tests passed**, plus lint, types, build and the research pilot. CI runs all of these on every pull request. Models: `qwen/qwen3.8-27b` (a Groq **preview** model) for entry and today's Ask; `gpt-oss-20b` and `gpt-oss-120b` are allowed in the gateway but not assigned to any role yet (used in measurements); `whisper-large-v3-turbo` is the code's speech model (Phase 5 also compares `whisper-large-v3`), never tried live.
 
 ### 3.1 Phase 0: foundations and safety net (merged 1 December 2026)
 
@@ -222,61 +280,53 @@ Next free numbers are fixed in [section 7](#migration-numbering-010-to-028).
 
 ---
 
-## 4. What is built but not merged
+## 4. The Qwen fix (G1)
 
-### Task G1: Qwen in JSON-object mode (branch `fix/qwen-json-mode`)
+**Merged into `main` on 5 December 2026** ([PR #25](https://github.com/AhmedLaiq34/QuikLog/pull/25), merge `42370a4`). Nothing else is built and waiting to be merged.
 
-**The problem (found 4 December 2026).** Groq started refusing many of Qwen's replies when Qwen was asked for a strict JSON shape. An owner who taps **Read** sees "Groq could not complete this request" (a 503, as if the model were down).
+**The problem (found 4 December).** Groq started refusing many of Qwen's replies when Qwen was asked for a strict JSON shape. An owner who tapped **Read** saw "Groq could not complete this request", as if the model were down.
 
-**The fix.** For Qwen only, write the reply's shape in the instructions (JSON-object mode) and let our own code check it. `gpt-oss` models stay on strict mode. One re-ask on a refused or wrong-shaped reply; after that a clear error. Full text: [build plan section 10, G1](../QWIKLOG_BUILD_PLAN.md#10-phase-3-language-entry-and-task-g-the-gateway-for-every-role).
+**The fix.** For Qwen only, the reply's shape is written in the instructions (JSON-object mode) and our own code checks it. `gpt-oss` models stay on strict mode. One re-ask on a refused or wrong-shaped reply; after that a clear error. Full text: [build plan section 10, G1](../QWIKLOG_BUILD_PLAN.md#10-phase-3-language-entry-and-task-g-the-gateway-for-every-role).
 
 | Commit | What |
 | --- | --- |
-| `52587c6` | JSON-object mode for Qwen in every role, entry included. A Groq 400 (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`) is typed and re-asked once |
-| `e1c2b10` | The review may answer only with the labels offered for each line. A wrong label is re-asked once with the allowed list. (This is build plan task 3.1 step 1, found built on this branch.) |
+| `52587c6` | JSON-object mode for Qwen in every role. A Groq 400 (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`) is typed and re-asked once |
+| `e1c2b10` | The review may answer only with the labels offered for each line. A wrong label is re-asked once with the allowed list (build plan task 3.1 step 1) |
 
-**State.** 967 backend tests pass with the database (960 after `52587c6` alone, per the build plan). The branch is not merged because its live check is not finished.
-
-**Live evidence, 4 December 2026 (second Groq account):**
-
-| Mode | Result |
-| --- | --- |
-| **Strict** (today's `main`) | Groq refused about **13 of 30** entry readings and **6 of 15** graph sentences |
-| **JSON-object** (before `e1c2b10`) | **0** refused in 9, but **6 of 9** entries failed because the review wrote a record's name ("Milk") instead of its offered label ("p1"). `e1c2b10` fixes exactly this. (The commit message gives the review's wrong-label rate as 3 of 17 in strict mode and 6 of 9 in JSON mode.) |
-
-Earlier evidence: on the product's own question schema strict mode was refused 4 of 22 times (18%) against 0 of 16 in JSON-object mode; across the Ask lab, 120 of 315 strict Qwen calls were refused against none of about 120 in JSON mode ([Ask report](research/ask-pipeline-report.md), section 4).
-
-**The rerun on the fix** (30 entry cases plus 15 smoke sentences, about **100,000 tokens**) was scheduled for **23:40 PKT on 5 December 2026**. The result is in [section 5](#5-g1-live-rerun-result-5-december-2026) if the orchestrator added it; otherwise it is the first task.
-
-**The merge rule (owner, 4 December).**
-
-| Measure | Allowed |
-| --- | --- |
-| Wrong values shown without a warning | Not above the strict-mode baseline |
-| Records and kinds | At most 1 case lower |
-| Refused replies | Not higher |
-| Anything else | Goes to the owner |
-
-Both modes' saved replies are kept. After the merge rule is met, open a pull request from `fix/qwen-json-mode` to `main` (the owner merges). **Open item in the plan:** a test for each Groq 400 code (only one generic test exists), and G1.5 (the scorer taking the 30 entry cases through the graph).
+**Still open from G1:** the entry part of the live check (section 5); one test for each of the three Groq 400 codes (only one generic test exists); G1.5, the scorer taking the 30 entry cases through the graph.
 
 ---
 
-## 5. G1 live rerun result (5 December 2026)
+## 5. G1 live check: results, and what is still unchecked
 
-Not yet run at the time of writing; see the first task below.
+**The owner merged G1 with the check partly run.** The graph sentences ran; **none of the 30 entry cases has run with the merged code.** The second account's daily limit was used up.
 
-**How the 4 December check was run, and how to rerun it on the fix.** It spends about 100,000 tokens on the second Groq account: ask the owner first. From a checkout of `fix/qwen-json-mode`, with PostgreSQL running (`make -C ops local-db`):
+| Run | Saved | Failed | Wrong values | Refused by Groq |
+| --- | ---: | ---: | ---: | --- |
+| Strict mode (before the fix), 15 graph sentences, 4 December | 9 | 0 of 9 | 0 | about 6 of 15 |
+| Strict mode, 30 entry cases, 4 December | 17 (15 exact, 137 of 142 fields) | | 0 | about 13 of 30 |
+| JSON mode **before** the label fix, entry, 4 December | 9 | 6 of 9 (the review named records instead of labels) | | 0 |
+| **Merged code, graph sentences, 5 December** | **12 of 15** | **0** | **0** | **0** |
+| **Merged code, 30 entry cases** | **not run** | | | |
+
+On the 7 sentences both modes saved, the quality scores are identical. In one other sentence the review offered a price of 150 where the right answer was blank (offered, not filled). Of the 3 sentences not saved, 2 could not reach Groq and 1 hit the daily limit.
+
+**A cost to plan for:** JSON mode used about **40% more tokens** on the same sentences (25,884 against 18,188). Budgets in the plans that assume about 2,500 tokens an entry are low until 3A's cost work.
+
+**To finish the check** (first task of stream B; needs the owner's go-ahead; about 50,000 to 90,000 tokens). The saved replies are committed in `evals/replies/` as `g1-*.jsonl`. With PostgreSQL running and your key in `.env` (section 8):
 
 ```bash
 set -a; . ./.env; set +a
-export GROQ_API_KEY="$GROQ_API_KEY_2" QWIKLOG_GATEWAY_DB=.local/groq-gateway-dev.sqlite3 QWIKLOG_RESEARCH_DAILY_TOKENS=140000
-.venv/bin/python -m evals.run --suite entry --live --replies .local/g1/json-entry.jsonl
-.venv/bin/python -m evals.run --suite graph --live --replies .local/g1/json-graph.jsonl
+export QWIKLOG_RESEARCH_DAILY_TOKENS=140000
+# the 30 entry cases (new file, so the baseline is kept)
+.venv/bin/python -m evals.run --suite entry --live --replies .local/g1-json-entry.jsonl
+# the 3 graph sentences still missing (saved cases are skipped)
+.venv/bin/python -m evals.run --suite graph --live --replies evals/replies/g1-json-graph.jsonl
+# the strict baseline, re-scored with no model call
+.venv/bin/python -m evals.run --suite entry --replies evals/replies/g1-strict-entry.jsonl
 ```
 
-The strict-mode baseline was the same two commands run from `main` (4 December: Groq refused about 13 of 30 entry readings and 6 of 15 graph sentences). The research allowance is a rolling 24-hour window, so a run stops early if the last day's runs used it. Compare with the merge rule in section 4, then record the result here and in build plan section 19.
-
-*(The orchestrator replaces this text with the saved numbers if the run finishes. If you read this and the text is unchanged, the rerun is the first task in section 9, stream B. It needs the owner's go-ahead and about 100,000 tokens on the second account.)*
+**Judge it by the rule the owner set:** wrong values shown without a warning not above strict (0); records and kinds at most 1 case lower; refused replies not higher. Anything else goes to the owner. If it is clearly worse, the fix is undone by reverting the merge `42370a4`. Record the result here and in build plan section 19.
 
 ---
 
@@ -367,7 +417,7 @@ The hostile set live; the reply step on more than three current replies; SQL que
 | **0** | Foundations and safety net | none | **Done** |
 | **3 core** | The entry graph | 0 | **Done and merged** |
 | **1** | Ledger completion | 0, entry graph | **Done and merged** |
-| **G** | Gateway for every role (G1 to G4, G1.5) | main | **G1 built, live check pending**; G2 to G4 next |
+| **G** | Gateway for every role (G1 to G4, G1.5) | main | **G1 merged** (entry check still to run, section 5); G1.5 and G2 to G4 next |
 | **4** | Ask (reading agent) and reports | 1 (met); G for steps 12 to 14 only | **Next.** Designed, not started. Steps 1 to 11 need no G |
 | **3A** | Entry graph: cost, long entries, questions in words | G1 and G2 | Not started |
 | **R0** | Research harness repair and headroom check | 0 | Stream C, alongside |
@@ -438,8 +488,8 @@ The first free person takes **3A** after G1 and G2 merge (a proposal; the stream
 | Stream | Week 1 | Week 2 | Week 3 | Week 4 |
 | --- | --- | --- | --- | --- |
 | A | Phase 4 step 5 (migration 010), then steps 4 and 6 | Phase 2 step 1 (the credential type), then Phase 4 step 7 | Phase 4 steps 8 to 11 | Phase 4 steps 8 to 11 (continued). Phase 2 steps 2 to 7 from week 5 |
-| B | G1 live check and merge; G1.5; ADR 006 part 1 | G2 (with the `MODELS` line for `gpt-oss-safeguard-20b`) | G3, G4a, G4b (migration 011) | Phase 4 step 12 (the agent loop). 3A and Phase 5 follow |
-| C | Commit the lab (done; see 9.3), E1, start E3 | E7, E8, R0.0 (live, about 30,000 tokens) | E4 and the first 30 blind Ask questions | E5, Phase 4 step 15 (scorer), R0.1 to R0.4 |
+| B | G1 entry check (merged already); G1.5; ADR 006 part 1 | G2 (with the `MODELS` line for `gpt-oss-safeguard-20b`) | G3, G4a, G4b (migration 011) | Phase 4 step 12 (the agent loop). 3A and Phase 5 follow |
+| C | E1, start E3 (the lab is already committed) | E7, E8, R0.0 (live, about 30,000 tokens) | E4 and the first 30 blind Ask questions | E5, Phase 4 step 15 (scorer), R0.1 to R0.4 |
 
 The Ask gate (Phase 4 step 20) waits for steps 14 and 15: **week 5 or later**.
 
@@ -447,7 +497,7 @@ The Ask gate (Phase 4 step 20) waits for steps 14 and 15: **week 5 or later**.
 
 | Decision | Waits for | Who decides |
 | --- | --- | --- |
-| Merge G1 | The live rerun and the merge rule (section 4) | Owner |
+| Keep or revert G1 | The 30 entry cases run live on the merged code (section 5) | Owner |
 | Which model does each Ask role use; the plain or calendar period variant; the retrieval model; whether form B is needed | The Ask gate (Phase 4 step 20), measured | Owner, from the numbers |
 | The Ask correct-rate threshold | Set before the test set is opened (Phase 4 step 16); recommendation 85% correct and zero silent wrong | Owner |
 | Whether the entry cost package reaches 200 entries a day | Whether `gpt-oss` caching is real (cached tokens were seen sporadically; not measured) | Measured in 3A A2 and A6 |
@@ -575,8 +625,6 @@ One file only, narrowed (this is the form the plans call **T path**):
 set -a && . ./.env && set +a && .venv/bin/python -m pytest --rootdir=. -c services/api/pyproject.toml tests/ledger/test_returns.py -q
 ```
 
-**Known: lint fails on `plan/rebuild` today.** `ruff` reports 7 errors in the tracked Ask lab (`evals/ask/lab/qwen_json.py`, `tables.py`, `tools.py`). They are not product code. Phase 4 step 1 fixes it by adding `extend-exclude = ["evals/ask/lab"]` under `[tool.ruff]` in `services/api/pyproject.toml`. Until then CI's lint step will fail on any branch made from `plan/rebuild`.
-
 ### 8.8 Before every push
 
 ```bash
@@ -633,20 +681,19 @@ Then weeks 3 and 4: Phase 4 steps 8 to 11 (sales tools, books tools, ranking and
 
 | Week | Step | Plan file and step | Read first | Exit check |
 | --- | --- | --- | --- | --- |
-| 1 | **G1 live check, then merge** | Build plan section 10 (G1); section 4 and 5 of this page | `fix/qwen-json-mode` (`gateway.py`, the two commits); `evals/README.md` for `--live` and `--replies`; [ADR 001](Phase%200%20Docs/001-groq-free-tier-measurements.md) | The rerun is done with the owner's go-ahead and the merge rule is met; the owner merges. **Still open:** one test per Groq 400 code (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`). How the 4 December check was run is not written down in a document I found: ask the owner |
+| 1 | **G1 entry check** (G1 is already merged) | Build plan section 10 (G1); sections 4 and 5 of this page | `ai/gateway.py`; `evals/README.md` for `--live` and `--replies` | The 30 entry cases and 3 missing sentences run with the owner's go-ahead; the result is judged by the rule in section 5 and recorded. **Also:** one test per Groq 400 code (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`) |
 | 1 | **G1.5: the scorer takes the 30 entry development cases through the graph** | Build plan section 10, G1.5; [`track-e-evaluation.md`](implementation/phases/track-e-evaluation.md) E5 | `evals/run.py`, `evals/entry/dev.jsonl`, `evals/README.md` | The 30 cases run offline from saved replies and live by hand; the baseline for today's graph is recorded (G1's check supplies it); refused replies, tokens, calls and latency are counted |
 | 1 | **ADR 006 amendment, part 1 (tools and labels)** | `phase-4-ask.md` section 4 (**step 2**) | ADR 006 | The file lists every tool of the plan and the register rows of Phase 4 section 19. Part 2 (role defaults) waits for G4a |
 | 2 | **G2: a model per role** | [`task-g-gateway.md`](implementation/phases/task-g-gateway.md) section 3 | Section 1 and 2 of the plan (what G1 left; the role table) | `T tests/ai tests/platform/test_model_gateway.py tests/capture tests/system/test_audit.py -q` passes, then `make -C ops test`. It also adds `openai/gpt-oss-safeguard-20b` to `MODELS` (Stream C needs this for R0.0) |
 
 Then week 3: G3 (several messages per call, native tool calls), G4a (roles `ask_step`, `ask_reply`), G4b (migration **011**, which merges after 010). Week 4: Phase 4 step 12 (the agent loop). 3A and Phase 5 follow.
 
-**Gotchas for Stream B.** Branch G2 to G4 from `fix/qwen-json-mode` until G1 merges, then rebase. Groq cannot combine tool calls with a response format: each call is one or the other. `gpt-oss` models "want to call tools" (11 of 20 strict replies came back as tool calls in the lab). Do not set `QWIKLOG_GROQ_MODEL_RESEARCH` while the frozen research experiment runs (research runs for the Ask study may).
+**Gotchas for Stream B.** Branch from `main`: G1 is merged, so any plan line that says to branch from `fix/qwen-json-mode` is out of date. Groq cannot combine tool calls with a response format: each call is one or the other. `gpt-oss` models "want to call tools" (11 of 20 strict replies came back as tool calls in the lab). Do not set `QWIKLOG_GROQ_MODEL_RESEARCH` while the frozen research experiment runs (research runs for the Ask study may).
 
 ### 9.3 Stream C: web, evaluation and research
 
 | Week | Step | Plan file and step | Read first | Exit check |
 | --- | --- | --- | --- | --- |
-| 1 | **Commit the Ask lab** (E7's first step; Phase 4 **step 1**) | `phase-4-ask.md` section 3; `track-e-evaluation.md` E7 | `evals/ask/lab/README_TRACKED.md` | **Already done in commit `6d6c04b`** (47 tracked files; the secrets grep `grep -rE "gsk_\|Bearer [A-Za-z0-9]" evals/ask/lab` prints nothing; `.gitignore` covers `shop.json` and `runs/scratch/`). **Remaining:** add `extend-exclude = ["evals/ask/lab"]` to `[tool.ruff]` in `services/api/pyproject.toml` so `make -C ops lint` passes again (7 errors today) |
 | 1 | **E1: layout, case format, the checker** | `track-e-evaluation.md` E1 | Sections 5 and 6 (layout, case format) | `python -m evals.check` and `pytest tests/evals/test_sets.py tests/evals/test_graph_suite.py` pass; `python -m evals.run --suite graph --quiet --replies evals/replies/graph-smoke-run2.jsonl` still runs; a CI step "Evaluation sets are well formed" |
 | 1 | **Start E3: second-person review of the 67 existing cases** | `track-e-evaluation.md` E3 and section 7 (authoring, review, adjudication) | `evals/README.md` | Every case has `status: reviewed`; the disputes and minutes are in the pull request. Also closes the Phase 0 open item |
 | 2 | **E7: port the scorer and the fixture shop** | `track-e-evaluation.md` E7; `phase-4-ask.md` section 5 (**step 3**) | The lab's `seed.py`, `gold.py`, `score.py`, `checks.py` | `pytest tests/evals/test_ask_suite.py` passes; `python evals/ask/lab/checks.py` reports 60 of 60 |
@@ -684,7 +731,7 @@ All live runs share the second account's research counter, so **one run a day, i
 
 | Order | Run | Tokens | Model | Days | Stream |
 | --- | --- | --- | --- | --- | --- |
-| 1 | G1 check | about 100,000 now (135,000 as first planned) | Qwen | 1 | B |
+| 1 | G1 entry check | about 50,000 to 90,000 | Qwen | 1 | B |
 | 2 | R0.0 qualification | about 30,000 | `gpt-oss-safeguard-20b` | 1 | C |
 | 3 | Phase 4 periods (step 4) | about 50,000 | `gpt-oss-20b` | under 1 | A |
 | 4 | 3A L1 to L3 (number reader and review prompt) | about 70,600 | Qwen, `gpt-oss-20b`, `gpt-oss-120b` | 3 | B |
@@ -740,6 +787,7 @@ The full dated list is [build plan section 17](../QWIKLOG_BUILD_PLAN.md#17-decis
 | 4 Dec | Delete the stale plans, the three guides, `project-memory/` and the plan PDF. The two proposal PDFs are kept as submitted deliverables |
 | 4 Dec | **Ask answers with ledger figures may go through Telegram** |
 | 4 Dec | **Groq's terms are read and are the owner's concern** |
+| 5 Dec | **G1 merged** with the graph part of its live check run and the 30 entry cases still to run (owner) |
 | 5 Dec | The council's settlements: migration numbering 010 to 028; Phase 2 steps 26 to 28 move to Stream A; an Ask step may wait up to 120 s for the per-minute window (row "Ask step waits" in the register) |
 
 ---
@@ -754,8 +802,8 @@ The full dated list is [build plan section 17](../QWIKLOG_BUILD_PLAN.md#17-decis
 | --- | --- | --- |
 | X1 | The plan says "commit and push only when the owner asks", written for AI agents in the owner's checkout. How does it apply to the two of you? | Work in branches, open pull requests, never merge your own without the owner's say. One author per commit |
 | X2 | Who takes streams A, B and C? Names are also needed for Track E (below) | The owner assigns. Names in `evals/manifest.json` once Track E E2 exists |
-| X3 | Add both teammates as GitHub collaborators, and delete the old merged branches | Yes, before anyone starts (the plan and the fix branch are already pushed) |
-| X4 | Whose Groq account runs live runs? The plan's one-run-a-day order assumes one shared research counter ("teammates need their own Groq keys") | Each person uses their own key for their own testing; evaluation runs follow the run card and the owner's go-ahead |
+| X3 | Collaborators and old branches | `Harris-05` has write access. **`SyedAshherMajid`'s invitation was still pending on 5 December.** Delete the old merged branches once the owner agrees |
+| X4 | Whose Groq account runs live runs? The plan's one-run-a-day order assumes one shared research counter | Each person uses their own key for their own testing; evaluation runs follow the run card and the owner's go-ahead |
 | X5 | The plan says commits are authored by `i230657@isb.nu.edu.pk` (the owner's account). Do teammates commit under their own identity? | Own identity, single author per commit |
 
 ### 12.2 Phase 2: accounts, catalogue, vocabulary ([plan section 13](implementation/phases/phase-2-accounts.md))
@@ -863,7 +911,7 @@ The full dated list is [build plan section 17](../QWIKLOG_BUILD_PLAN.md#17-decis
 
 | # | Risk | Shop example | What the plan does |
 | --- | --- | --- | --- |
-| 1 | **Groq's strict-mode refusals (G1).** Groq refuses Qwen's strict replies; today on `main` this appears as an error, not a refusal | The owner taps **Read** and sees "Groq could not complete this request" though nothing is wrong with the shop | G1 (section 4). Not merged yet |
+| 1 | **Groq's strict-mode refusals (G1).** Fixed by the merged JSON-object mode, but **not yet checked on the 30 entry cases** | If it does worse than hoped, cards come out wrong or **Read** fails | Run the check in section 5 first |
 | 2 | **An Ask question (about 10,000 tokens) does not fit one minute of `gpt-oss-20b` (8,000).** It must wait for the next minute | The owner asks about Noor and waits up to two minutes | "Ask step waits" (register); trim each call to about 2,500 tokens (task 4.3d). Unmeasured end to end |
 | 3 | **Whisper may write spoken numbers as digits.** The spoken "pachpan" may come back as "55" in the transcript, and no later step can tell | A voice entry "ek doodh pachpan mein" shows "55" in the transcript with no sign it was said in words | Transcribed figures are offered for a tap, never filled; speech has never run live. Phase 5 steps 5.0 to 5.3 test it |
 | 4 | **The research stopping rule fires by construction on single-table families.** The 12 development families cannot show a join error | R0 says "no room for a graph" only because no question needed a join | The 12-question probe set (R0.5, question R.2) |
@@ -875,13 +923,12 @@ The full dated list is [build plan section 17](../QWIKLOG_BUILD_PLAN.md#17-decis
 | 10 | **The accuracy of spoken-number handling relies on the models flagging that a number was said in words.** No code stands behind it, by design | "1 doodh 5 sau ka" quoted as just "5", read as 5, and the review agreeing: PKR 5 would be filled | Track E measures how often; the cost study's option 6 (remembered phrases) |
 | 11 | **Entry cost.** About 2,500 tokens an entry: about 80 entries a day on one account | A busy shop runs out by mid-afternoon | 3A's package targets about 200 entries a day, only if `gpt-oss` caching is real |
 | 12 | **Entries above 4 items are refused** ("split it") | A supplier delivery of 6 items | Task 3.2: about 8 items; chunks above |
-| 13 | **An entry can fail on a record label.** The review sometimes wrote "Milk" for "p1" | The entry fails after spending its tokens | `e1c2b10` on the G1 branch (not merged) |
+| 13 | **An entry can fail on a record label.** The review sometimes wrote "Milk" for "p1". Fixed by `e1c2b10`; not seen in 12 live sentences | The entry fails after spending its tokens | Watch for it in the section 5 check |
 | 14 | **`gpt-oss` models want to call tools.** Given a strict reply that looks like a tool call, `gpt-oss-20b` answered with a tool call 11 times in 20 | The entry review on `gpt-oss-120b` could fail the same way | Measure in 3A A5 and A6; check the review's schema name |
 | 15 | **No cached tokens were reported in the Ask lab** (reported sporadically in the cost study) | The 200-entries-a-day target may be about 150 | Measure in 3A A2 and A6 |
 | 16 | **A lost owner token cannot be reissued.** Only its digest is stored | An owner loses the token and the shop is locked | Phase 2 (accounts and API tokens) |
 | 17 | **Reports and guards were never measured on a long history** | A shop with two years of entries may see slow approvals | Phase 6 |
-| 18 | **`make -C ops lint` fails on `plan/rebuild`** (7 ruff errors in the tracked lab) | CI will go red on any branch made from it | One line in `services/api/pyproject.toml` (Phase 4 step 1) |
-| 19 | **The Qwen fix is not merged** (`fix/qwen-json-mode`) | Typed entries on `main` can still fail when Groq refuses a strict reply | Run the rerun in section 5 and merge if it meets the rule (Stream B, week 1) |
+| 18 | **JSON mode costs about 40% more tokens** than strict mode | A shop's daily allowance covers fewer entries | 3A's cost package; re-measure |
 
 ### 13.2 Phase 1's open issues ([`Phase_1_Issues.md`](Phase%201%20Docs/Phase_1_Issues.md), 14 items)
 
@@ -916,7 +963,7 @@ Voice against the real service; Roman Urdu number words above 20 on anything but
 
 The full register is [build plan section 3](../QWIKLOG_BUILD_PLAN.md#fallback-register) (it holds triggers and reasons; **update it whenever you add, change or remove one**). Ordinary settings with defaults (quota ceilings, file paths, ports) are not listed there. The entry graph adds no substitute path: a step that fails fails the entry with a clear error, and there is no fallback to the earlier single call. Removed in Phase 0: the offline rule parser, its unset-mode default, manual-entry suggestions, silent model-mode defaults, the unmarked catalogue price of the offline parser, the guessable seed token, the `gpt-oss-20b` default and model calls without a shop.
 
-### 14.1 In the code today (on `main` unless noted)
+### 14.1 In the code today (on `main`)
 
 | # | Fallback (one line) | Where |
 | --- | --- | --- |
@@ -952,7 +999,7 @@ The full register is [build plan section 3](../QWIKLOG_BUILD_PLAN.md#fallback-re
 | 30 | If browser storage is blocked, an unresolved approval cannot be recovered after reload (the card says to keep the tab open) | `Capture.tsx`, `PaymentReview.tsx` |
 | 31 | A 16 kHz mono WAV works without FFmpeg: **removed in Phase 5 step 5.1** | `ai/audio_gateway.py` |
 | 32 | The research study shrinks to 24 question families if time or quota run short (declared before the test set opens) | research protocol |
-| 33 | **JSON-object mode for Qwen in every role** (one re-ask, then a clear error): **built in G1, on the unmerged branch**; removed when strict mode is reliable | `ai/gateway.py` |
+| 33 | **JSON-object mode for Qwen in every role** (one re-ask, then a clear error): **built in G1, merged 5 December**; removed when strict mode is reliable | `ai/gateway.py` |
 
 ### 14.2 Added by later phases (not built yet; added to the register when built)
 
@@ -989,8 +1036,8 @@ The full register is [build plan section 3](../QWIKLOG_BUILD_PLAN.md#fallback-re
 | Path | What is in it |
 | --- | --- |
 | `README.md` | Product description, how to run, how entries are read, tracing, verification, repository map |
-| `CLAUDE.md` | The single-author rule (and the one Claude Code reads) |
-| `QWIKLOG_BUILD_PLAN.md` | **The plan.** 19 sections |
+| `CLAUDE.md` | What every agent reads first: where to start, and the standing rules |
+| `QWIKLOG_BUILD_PLAN.md` | **The build plan.** 19 sections |
 | `docs/Current_Status_4_December_2026.md` | This page |
 | `ops/` | `Makefile` (all the `make -C ops ...` commands) and `compose.yaml` (the Compose database) |
 | `scripts/` | `configure.py` (makes `.env`), `local_postgres.py` and `postgres-linux/` (private PostgreSQL), `check_commits.sh` (pull-request guards) |
@@ -1089,6 +1136,8 @@ The full register is [build plan section 3](../QWIKLOG_BUILD_PLAN.md#fallback-re
 ---
 
 ## 17. How to work with the plan
+
+How the build plan and the phase plans relate, and what to read for a task: [Start here](#start-here-how-to-find-every-other-document).
 
 1. **Open a phase by reading its plan** in `docs/implementation/phases/` (and sections 1 to 6 of the build plan the first time). Check its entry conditions.
 2. **Agree the task list with the owner** before writing code. A detailed plan is a proposal until then. Record any design decision as an ADR in `docs/decisions/NNN-title.md`: context, options, decision, consequences.

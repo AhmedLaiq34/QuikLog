@@ -1,5 +1,7 @@
 # Task G, steps G2 to G4: one gateway for every role
 
+> **Update, 5 December 2026:** G1 is merged into `main`. Where this plan says to branch from `fix/qwen-json-mode`, branch from `main`. Run commands from the repository root. Where to start: [current status](../../Current_Status_4_December_2026.md).
+
 **For:** Stream B (language and AI). **Written:** 5 December 2026, from the approved build plan (section 10, Task G; section 3; section 4; section 18) and the code. This plan details the build plan. It does not change it. Where the code and the build plan disagree, the section "Found on the code" says so, and the section "Questions for the owner" asks.
 
 **In plain words.** Today every model call in the product uses one model, and each call is one system message plus one user message. Ask needs more. It needs a different model for each job, a chat with several messages, and a model that can call tools. Think of Aslam's shop. The owner asks "Aslam se abhi kitne paise lene hain?" Ask must first call a tool to find Aslam, then a tool to read his balance, then a tool to say "finish". Each of those is one call to the model, and each call must be counted against the shop's daily allowance and written into the audit record. G2 lets each job pick its own model (`QWIKLOG_GROQ_MODEL_REVIEW`, `QWIKLOG_GROQ_MODEL_ASK_STEP` and so on). G3 teaches the gateway to send a chat and to receive a tool call. G4 adds the two Ask jobs (`ask_step` and `ask_reply`) with their own reply limits, and records every Ask step in PostgreSQL. Entry keeps working exactly as before at every step.
@@ -16,7 +18,7 @@
 | Commits | One author. No `Co-authored-by` line. Run `scripts/check_commits.sh origin/main` before any push. |
 | Do not touch | `.env`, `docs/course/`, `docs/assessment/`, `refinement/delivery.md`. |
 
-How to run tests: `make -C ops test` for everything. For one file: `cd /home/ahmed-laiq/code/Generative_AI_Project && set -a && . ./.env && set +a && .venv/bin/python -m pytest --rootdir=. -c services/api/pyproject.toml tests/ai/test_gateway_roles.py -q`. The first command is called **T** below, with a path.
+How to run tests: `make -C ops test` for everything. For one file: `set -a && . ./.env && set +a && .venv/bin/python -m pytest --rootdir=. -c services/api/pyproject.toml tests/ai/test_gateway_roles.py -q`. The first command is called **T** below, with a path.
 
 ## 1. What G1 left us (read from `fix/qwen-json-mode`)
 

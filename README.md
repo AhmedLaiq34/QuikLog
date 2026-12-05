@@ -6,6 +6,8 @@ The ledger covers cash, bank, wallet and credit purchases and sales (a payment c
 
 **A language model is required.** Groq reads the words of an entry or a question. There is no offline mode and nothing substitutes for it: without a usable key, entry and questions fail with a clear error. The books, statements, payments and the draft editor work without one. Python validates what the model read, PostgreSQL computes every amount, and a person approves every posting.
 
+**Working on the project?** Start with [the current status page](docs/Current_Status_4_December_2026.md), for people and their AI agents.
+
 ## Run the shop
 
 Use Python 3.12, uv, Node.js 22.13+ and npm. Run these commands from the repository root. Setup uses the API lockfile in `services/api/` and installs Python packages in the root `.venv/`. Add your Groq key to `.env` after `setup` (see [Model setup](#model-setup)).
