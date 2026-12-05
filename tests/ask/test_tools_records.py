@@ -3,19 +3,20 @@
 The gold figures are hand-written SQL on the base tables as the writer, never the views or the tool under test.
 The step 3 fixture shop (Track E E7) replaces these small books with the dev-set questions Q01 to Q16."""
 
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 from qwiklog.ask.reader import AskReader
 from qwiklog.ask.tools import Tools
 from qwiklog.ledger import reports
 from qwiklog.platform.catalog import add_party
+from helpers import shop_today
 from test_corrections import settle
 from test_posting import invoice, line, post
 
 
 def tools_for(shop):
-    return Tools(AskReader(shop.token), date.today())
+    return Tools(AskReader(shop.token), shop_today())
 
 
 def party(shop, name, role, aliases=()):
@@ -103,13 +104,13 @@ def test_balance_gold(shop):
     assert "what the shop owes {" in noor
     assert tools.session.figures["f3"].value == gold_balance(shop, shop.supplier_id, "payable") == 300000
     assert tools.session.figures["f3"].entries == {"account": "payable", "party_id": shop.supplier_id,
-                                                   "end": date.today().isoformat()}
+                                                   "end": shop_today().isoformat()}
 
     # As of a day: yesterday nothing was posted yet; a date label from a tool works the same as a day.
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    yesterday = (shop_today() - timedelta(days=1)).isoformat()
     tools.run("balance", {"party": names["Aslam"], "period": {"kind": "as_of_date", "date": yesterday}})
     assert tools.session.figures["f4"].value == gold_balance(shop, shop.customer_id, "receivable", yesterday) == 0
-    tools.session.date(date.today(), "the day asked")
+    tools.session.date(shop_today(), "the day asked")
     tools.run("balance", {"party": names["Aslam"], "period": {"kind": "as_of_date", "date": "d1"}})
     assert tools.session.figures["f5"].value == 50000
 

@@ -14,13 +14,14 @@ from qwiklog.ask.tools import MAX_TEXT, Tools, ToolError, _cut
 from qwiklog.platform.catalog import add_product
 from qwiklog.platform.db import Credential
 from qwiklog.text import normalize
+from helpers import shop_today
 from test_posting import invoice, line, post
 
 DIGIT = re.compile(r"\d")
 
 
 def tools_for(shop, today=None):
-    return Tools(AskReader(shop.token), today or date.today())
+    return Tools(AskReader(shop.token), today or shop_today())
 
 
 def assert_plain_descriptions(session):
@@ -124,7 +125,7 @@ def test_database_error_is_not_echoed(shop):
         def rows(self, sql, params=()):
             raise psycopg.errors.InsufficientPrivilege(f"permission denied for table ledger_events: {sql}")
 
-    tools = Tools(Failing(shop.token), date.today())
+    tools = Tools(Failing(shop.token), shop_today())
     assert tools.run("find_records", {"kind": "party", "search_words": ["Aslam"]}) == (
         "Error: the database refused this.")
     assert "ledger_events" not in tools.session.calls[0]["result"]
