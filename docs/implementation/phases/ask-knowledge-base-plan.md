@@ -22,7 +22,7 @@ The knowledge base is a set of short help passages that let Ask explain, from th
 
 ## 2. The passage format
 
-One file per passage under `services/api/qwiklog/ask/help/` (JSON Lines in one file is also fine; pick one and keep it):
+One file per passage under `services/api/qwiklog/ask/help/` (JSON Lines in one file is also fine; pick one and keep it). The folder is the data; the code that loads and indexes it is the module `qwiklog/ask/help_index.py` ([Phase 4](phase-4-ask.md) step 17):
 
 ```json
 {"id": "profit", "title": "How profit is worked out", "version": 1,
@@ -34,6 +34,7 @@ One file per passage under `services/api/qwiklog/ask/help/` (JSON Lines in one f
 ```
 
 - **One idea per passage**, 60 to 140 words, so one passage answers one kind of question and the reply step can quote it.
+- **No digit in a passage** (`title` and `text`). Write numbers as words ("nine", "first", "Monday"), because the reply model must never be able to copy a digit into an answer, and Ask's reply guard rejects every digit outside a label. Phase 4's loader refuses a passage with a digit, and so does the index-build command.
 - **English text.** The reply step writes in the shopkeeper's language from it (the lab's reply step wrote Roman Urdu from English figure descriptions; writing from English passages, and Urdu-script replies at scale, are not yet measured).
 - **`asks`: 4 to 8 phrasings** of questions it answers: at least two Roman Urdu (with common spellings), one Urdu script, one English. The lab showed these are what make Roman Urdu questions find the passage (top-3 hit rate on Roman Urdu: 0.48 without, 0.88 with, BGE-M3; see the report, X1). Write them as shopkeepers talk, not as copies of the title.
 - **`sources`:** the documents and code the passage's facts come from. Every factual sentence must be traceable to one.
@@ -50,15 +51,16 @@ One file per passage under `services/api/qwiklog/ask/help/` (JSON Lines in one f
 
 ## 4. Keeping it true when the application changes
 
-- **Fact checks in the test suite** (no model): for each `checks` name a small test compares the passage's stated fact with the code, for example the nine expense categories against `api_models.ExpenseInput`, Monday week start against the period code, "a reversal counts on the day it is made" against the reversal posting. A failing check fails CI.
+- **Fact checks in the test suite** (no model): for each `checks` name a small test compares the passage's stated fact with the code, for example the shop's starting expense categories against the code that seeds them (categories are per shop from Phase 2), Monday week start against the period code, "a reversal counts on the day it is made" against the reversal posting. A failing check fails CI.
 - **Source watch:** a test lists every passage whose `sources` files changed since the passage's last `version` bump (compare a hash stored in the index). It fails until the passage is reviewed and its version raised.
-- **Index rebuild:** the search index is derived from the passages and rebuilt by a command; the passages are the system of record [13-2 s20].
+- **No digit check:** a test fails on any passage whose `title` or `text` holds a digit (any Unicode number character, as Ask's reply guard counts them).
+- **Index rebuild:** the search index is derived from the passages and rebuilt by one command, `python -m qwiklog.ask.help_index build` (built in Phase 4 step 17; Phase 6 steps 6.5 and 6.7 call it); the passages are the system of record [13-2 s20]. **CI uses the stub embedder** (`--embedder stub`); the real model, `BAAI/bge-m3`, is run by hand.
 - **Release manifest:** the knowledge-base version and the embedding model are recorded with the prompts and schemas, and re-evaluated on change (build plan section 3; [16-2 s31]).
 
 ## 5. Exit checks
 
 - Every topic in section 1 has a passage, or a recorded reason why not.
 - Every passage has sources, 4 to 8 `asks` in the three forms, and `reviewed_by` set.
-- The fact checks and the source watch run in CI and pass.
+- The fact checks, the no-digit check and the source watch run in CI and pass (with the stub embedder).
 - `evals/ask/help.jsonl` exists with the separately written questions.
-- No passage contains an "out" item (a reviewer's checklist pass, recorded).
+- No passage contains an "out" item or a digit (a reviewer's checklist pass, recorded; the digit by the test).

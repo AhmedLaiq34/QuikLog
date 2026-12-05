@@ -1,0 +1,85 @@
+{"id": "K001", "text": "mera munafa kis hisaab se nikalta hai?", "form": "ru", "gold": "profit"}
+{"id": "K002", "text": "میرا منافع کیسے نکالا جاتا ہے؟", "form": "ur", "gold": "profit"}
+{"id": "K003", "text": "How does the app calculate my profit?", "form": "en", "gold": "profit"}
+{"id": "K004", "text": "sale achi thi phir bhi nuqsan kyun dikha raha hai?", "form": "ru", "gold": "profit_low"}
+{"id": "K005", "text": "سیل اچھی تھی پھر بھی نقصان کیوں؟", "form": "ur", "gold": "profit_low"}
+{"id": "K006", "text": "Why is my profit negative this month?", "form": "en", "gold": "profit_low"}
+{"id": "K007", "text": "cheeni ki lagat kaunsi qeemat se lagti hai?", "form": "ru", "gold": "average_cost"}
+{"id": "K008", "text": "چینی کی لاگت کس قیمت سے لگتی ہے؟", "form": "ur", "gold": "average_cost"}
+{"id": "K009", "text": "Which purchase price is used as the cost of an item?", "form": "en", "gold": "average_cost"}
+{"id": "K010", "text": "wapas aaya maal sale mein ginta hai ya nahi?", "form": "ru", "gold": "net_sales"}
+{"id": "K011", "text": "واپس آیا مال سیل میں گنا جاتا ہے؟", "form": "ur", "gold": "net_sales"}
+{"id": "K012", "text": "Do returned goods count in my sales?", "form": "en", "gold": "net_sales"}
+{"id": "K013", "text": "ghalat bill ban gaya, ab kya karun?", "form": "ru", "gold": "reversal"}
+{"id": "K014", "text": "غلط بل بن گیا، اب کیا کروں؟", "form": "ur", "gold": "reversal"}
+{"id": "K015", "text": "I posted a wrong sale, how do I undo it?", "form": "en", "gold": "reversal"}
+{"id": "K016", "text": "gahak kharab doodh wapas le aaya, kaise likhun?", "form": "ru", "gold": "sales_return"}
+{"id": "K017", "text": "گاہک خراب دودھ واپس لایا، کیسے لکھوں؟", "form": "ur", "gold": "sales_return"}
+{"id": "K018", "text": "A customer brought back a broken item, what do I do?", "form": "en", "gold": "sales_return"}
+{"id": "K019", "text": "dealer ko expire maal wapas kiya hai", "form": "ru", "gold": "supplier_return"}
+{"id": "K020", "text": "ڈیلر کو خراب مال واپس کیا ہے", "form": "ur", "gold": "supplier_return"}
+{"id": "K021", "text": "How do I send goods back to the wholesaler?", "form": "en", "gold": "supplier_return"}
+{"id": "K022", "text": "Aslam ka udhaar itna kaise ho gaya?", "form": "ru", "gold": "receivable"}
+{"id": "K023", "text": "اسلم کا ادھار اتنا کیسے ہو گیا؟", "form": "ur", "gold": "receivable"}
+{"id": "K024", "text": "How is a customer's outstanding amount calculated?", "form": "en", "gold": "receivable"}
+{"id": "K025", "text": "Noor walon ka bakaya kaise jorra jata hai?", "form": "ru", "gold": "payable"}
+{"id": "K026", "text": "نور والوں کا بقایا کیسے جوڑا جاتا ہے؟", "form": "ur", "gold": "payable"}
+{"id": "K027", "text": "How is the amount I owe a supplier worked out?", "form": "en", "gold": "payable"}
+{"id": "K028", "text": "easypaisa aur galle ke paise alag kaise dikhte hain?", "form": "ru", "gold": "tenders"}
+{"id": "K029", "text": "ایزی پیسہ اور گلے کے پیسے الگ کیسے؟", "form": "ur", "gold": "tenders"}
+{"id": "K030", "text": "Can one sale be paid partly in cash and partly by bank?", "form": "en", "gold": "tenders"}
+{"id": "K031", "text": "app naya shuru kiya, pehle ka maal aur paisa kaise daalun?", "form": "ru", "gold": "opening"}
+{"id": "K032", "text": "پہلے سے موجود مال اور پیسہ کیسے ڈالوں؟", "form": "ur", "gold": "opening"}
+{"id": "K033", "text": "How do I enter the stock and cash I already had?", "form": "en", "gold": "opening"}
+{"id": "K034", "text": "shelf pe anday kam nikle, kya karun?", "form": "ru", "gold": "stock_count"}
+{"id": "K035", "text": "شیلف پر انڈے کم نکلے، کیا کروں؟", "form": "ur", "gold": "stock_count"}
+{"id": "K036", "text": "What happens when my physical count is lower than the books?", "form": "en", "gold": "stock_count"}
+{"id": "K037", "text": "gas ka bill kis kharche mein daalun?", "form": "ru", "gold": "expense_categories"}
+{"id": "K038", "text": "گیس کا بل کس خرچے میں ڈالوں؟", "form": "ur", "gold": "expense_categories"}
+{"id": "K039", "text": "Which category should a rickshaw fare go under?", "form": "en", "gold": "expense_categories"}
+{"id": "K040", "text": "bol ke sale kaise darj hoti hai?", "form": "ru", "gold": "typing_entry"}
+{"id": "K041", "text": "بول کر سیل کیسے درج ہوتی ہے؟", "form": "ur", "gold": "typing_entry"}
+{"id": "K042", "text": "How do I record a sale by typing a sentence?", "form": "en", "gold": "typing_entry"}
+{"id": "K043", "text": "maine 'pachpan' kaha tha, rate khud kyun nahi aaya?", "form": "ru", "gold": "spoken_amounts"}
+{"id": "K044", "text": "میں نے پچپن کہا تھا، ریٹ خود کیوں نہیں آیا؟", "form": "ur", "gold": "spoken_amounts"}
+{"id": "K045", "text": "Why didn't the card fill in the price I said in words?", "form": "en", "gold": "spoken_amounts"}
+{"id": "K046", "text": "approve do dafa dab gaya, entry double to nahi hui?", "form": "ru", "gold": "approval"}
+{"id": "K047", "text": "منظور دو بار دب گیا، اندراج دو بار تو نہیں ہوا؟", "form": "ur", "gold": "approval"}
+{"id": "K048", "text": "If I press approve twice, is the entry posted twice?", "form": "en", "gold": "approval"}
+{"id": "K049", "text": "kya yeh bata sakta hai ke kal kitna bikega?", "form": "ru", "gold": "ask_limits"}
+{"id": "K050", "text": "کیا یہ بتا سکتا ہے کہ کل کتنا بکے گا؟", "form": "ur", "gold": "ask_limits"}
+{"id": "K051", "text": "Can questions predict future sales?", "form": "en", "gold": "ask_limits"}
+{"id": "K052", "text": "'is hafte' kis din se shuru hota hai?", "form": "ru", "gold": "dates"}
+{"id": "K053", "text": "'اس ہفتے' کس دن سے شروع ہوتا ہے؟", "form": "ur", "gold": "dates"}
+{"id": "K054", "text": "Which day does a week start on in reports?", "form": "en", "gold": "dates"}
+{"id": "K055", "text": "poore bill pe 80 ki riayat di, har cheez pe kaise batti?", "form": "ru", "gold": "discount"}
+{"id": "K056", "text": "پورے بل پر رعایت ہر چیز پر کیسے بٹی؟", "form": "ur", "gold": "discount"}
+{"id": "K057", "text": "How is a discount on the whole bill split between items?", "form": "en", "gold": "discount"}
+{"id": "K058", "text": "yeh 4160 ki raqam kin entries se bani hai?", "form": "ru", "gold": "evidence"}
+{"id": "K059", "text": "یہ رقم کن اندراجات سے بنی ہے؟", "form": "ur", "gold": "evidence"}
+{"id": "K060", "text": "How can I check which entries make up a figure?", "form": "en", "gold": "evidence"}
+{"id": "K061", "text": "mera beta sirf dekh sake, entry na kar sake, ho sakta hai?", "form": "ru", "gold": "roles"}
+{"id": "K062", "text": "میرا بیٹا صرف دیکھ سکے، یہ ممکن ہے؟", "form": "ur", "gold": "roles"}
+{"id": "K063", "text": "Can my helper view the books without approving entries?", "form": "en", "gold": "roles"}
+{"id": "K064", "text": "Aslam ne paise diye, kis bill mein jayenge?", "form": "ru", "gold": "allocation"}
+{"id": "K065", "text": "اسلم نے پیسے دیے، کس بل میں جائیں گے؟", "form": "ur", "gold": "allocation"}
+{"id": "K066", "text": "Does a customer's payment go against a specific invoice?", "form": "en", "gold": "allocation"}
+{"id": "K067", "text": "dukaan ke maal ki qeemat bechne wale rate pe hai ya khareed pe?", "form": "ru", "gold": "stock_value"}
+{"id": "K068", "text": "مال کی قیمت خرید پر ہے یا فروخت پر؟", "form": "ur", "gold": "stock_value"}
+{"id": "K069", "text": "Is my stock valued at cost or at selling price?", "form": "en", "gold": "stock_value"}
+{"id": "K070", "text": "sale save kyun nahi ho rahi, keh raha hai stock nahi hai", "form": "ru", "gold": "refused_entry"}
+{"id": "K071", "text": "سیل محفوظ کیوں نہیں ہو رہی؟", "form": "ur", "gold": "refused_entry"}
+{"id": "K072", "text": "Why was my sale rejected saying not enough stock?", "form": "en", "gold": "refused_entry"}
+{"id": "K073", "text": "naya item 'surf' kaise add karun?", "form": "ru", "gold": "new_records"}
+{"id": "K074", "text": "نیا آئٹم کیسے شامل کروں؟", "form": "ur", "gold": "new_records"}
+{"id": "K075", "text": "How do I teach the app another name for an item?", "form": "en", "gold": "new_records"}
+{"id": "K076", "text": "app ka password kaise badlein?", "form": "mixed", "gold": null}
+{"id": "K077", "text": "printer se bill kaise nikalein?", "form": "mixed", "gold": null}
+{"id": "K078", "text": "GST kitna lagta hai cheeni pe?", "form": "mixed", "gold": null}
+{"id": "K079", "text": "Lahore mein aaj cheeni ka rate kya hai?", "form": "mixed", "gold": null}
+{"id": "K080", "text": "ایپ کا اردو ورژن کب آئے گا؟", "form": "mixed", "gold": null}
+{"id": "K081", "text": "Can I export my data to Excel?", "form": "mixed", "gold": null}
+{"id": "K082", "text": "bank loan ke liye statement kaise banayein?", "form": "mixed", "gold": null}
+{"id": "K083", "text": "WhatsApp pe gahak ko bill bhej sakte hain?", "form": "mixed", "gold": null}
+{"id": "K084", "text": "How many shops use this app?", "form": "mixed", "gold": null}
+{"id": "K085", "text": "dukaan ka insurance kaise karwayein?", "form": "mixed", "gold": null}

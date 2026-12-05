@@ -115,6 +115,22 @@ Also open: a price the model drops completely gets the marked list price; a wron
 
 Ignore milestone labels, points, percentages and deadlines in those documents. Do not read or update `docs/course/`, `docs/assessment/` or `refinement/delivery.md`.
 
+#### Detailed phase plans
+
+Written 5 December 2026 for this plan, each detailing one part of it and changing nothing in it. A plan is deleted when its phase closes.
+
+| Plan | Covers |
+| --- | --- |
+| [Task G: gateway](docs/implementation/phases/task-g-gateway.md) | G1 to G4: a model per role, JSON-object mode, Ask's roles and `ask_steps` (migration 011) |
+| [Phase 2: accounts](docs/implementation/phases/phase-2-accounts.md) | Accounts and sessions, catalogue maintenance, aliases, packs, drafts (migrations 012 to 023) |
+| [Phase 3: entry](docs/implementation/phases/phase-3-entry.md) | 3A (cost, long entries, clarification) and 3B (every transaction kind) |
+| [Phase 4: Ask](docs/implementation/phases/phase-4-ask.md) | The Ask agent, views (migration 010), tools, the gate, the panel and the removal of today's Ask |
+| [Phase 5: voice](docs/implementation/phases/phase-5-voice.md) | Transcription, the review screen, the voice evaluation (migration 025) |
+| [Phase 6: release](docs/implementation/phases/phase-6-release.md) | Telegram, packaging, backups, the release manifest and the security review (migrations 026 and 027) |
+| [Research R0 to R3](docs/implementation/phases/research-r0-r3.md) | The research harness, the benchmark, the frozen run and the paper |
+| [Track E: evaluation](docs/implementation/phases/track-e-evaluation.md) | The evaluation sets, scorers and live-run pacing; governs data formats and shared names |
+| [Ask knowledge base plan](docs/implementation/phases/ask-knowledge-base-plan.md) | Task 4.8: how the help passages are written, checked and kept true |
+
 ## 2. The end state
 
 **Product: complete, demonstrable, one step short of real users.** Everything in the refined proposal and the `refinement/` specifications works end to end:
@@ -164,7 +180,7 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 - **No fallbacks unless they make sense.** The product is built around LLMs and is not expected to work without them. Every fallback that is added, kept or found is reported to the owner and listed in the register below, with its trigger, what happens and why.
 - **No offline interpretation mode.** Deterministic Python stays for validation and every calculation.
 - **Tests and CI never call Groq.** They use recorded or stubbed model replies. Each developer uses their own free-plan key, kept in `.env`, which is never read, printed or committed.
-- **Never edit an applied migration.** Add a higher-numbered file: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. **010 is Ask's `ask` views and reader role (task 4.1); Phase 2 takes 011 onward.** Give numbers out one at a time. **Apply a new migration to the shared database only after it merges. Renumber only a file that was never applied anywhere.** A new event kind needs its own balance validator, a review of the reporting views and reader grants, and (if it moves money out) the posting-lock and tender-availability triggers.
+- **Never edit an applied migration.** Add a higher-numbered file: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. **The numbers from 010 on are fixed in the table under the rules below, and they apply in number order, not merge order.** **Apply a new migration to the shared database only after it merges. Renumber only a file that was never applied anywhere.** A new event kind needs its own balance validator, a review of the reporting views and reader grants, and (if it moves money out) the posting-lock and tender-availability triggers.
 - **Money is integer paisa, quantities are decimal strings,** the business calendar is Asia/Karachi (weeks start on Monday) and IDs are UUIDs.
 - **Prompts, schemas and model settings are versioned.** Any change to them is re-evaluated against the evaluation sets before it is merged (Track E). **The knowledge base's version and the embedding model are part of the release manifest** and are re-evaluated on change.
 - **Product code must not change research results.** After Phase 0 the experiment code is frozen separately. Re-run the pilot whenever shared code changes.
@@ -172,6 +188,39 @@ Ignore milestone labels, points, percentages and deadlines in those documents. D
 - **Repository:** no loose files in the root apart from this plan, the README and standard configuration. Decisions go in `docs/decisions/`. Phase 0's documents, including ADR 001, are together in `docs/Phase 0 Docs/` (owner's request, 1 December 2026), and Phase 1's, including ADR 002, in `docs/Phase 1 Docs/` (3 December 2026).
 - **Stale documents** (owner, 3 and 4 December 2026): stale **plans are deleted** once this plan has absorbed what is still true in them (git keeps them). **Records of what was built and measured are kept and marked** (a first line that says when it was written, that it is stale or partly stale, and where the current information is). On 4 December 2026 the stale plans were deleted and every link to them was fixed (section 18). A document that survives must not link to one that does not.
 - **Git:** commit and push only when the owner asks. Commits are authored by `i230657@isb.nu.edu.pk`, the account signed in to the GitHub CLI, **with a single author: never add a `Co-authored-by` trailer or any other co-author credit**, even if a tool suggests one (`CLAUDE.md`). Check every outgoing commit before pushing (`scripts/check_commits.sh origin/main`). Never commit `.env`, keys, `.local/`, `course-lectures/` or `PHASE_PROMPTS/`.
+
+**Migration numbering** (council, 5 December 2026; every phase plan uses these numbers)
+
+| No. | Name | Built in |
+| --- | --- | --- |
+| 010 | `ask_views` | Phase 4 step 5 |
+| 011 | `ask_steps` | Task G, G4b |
+| 012 | `accounts_and_sessions` | Phase 2 M1 |
+| 013 | `shops_and_members` | Phase 2 M2 |
+| 014 | `reader_grants` | Phase 2 M3 |
+| 015 | `catalogue_maintenance` | Phase 2 M4 |
+| 016 | `expense_categories` | Phase 2 M5 |
+| 017 | `ask_views_catalogue` | Phase 2 M6 |
+| 018 | `aliases` | Phase 2 M7 |
+| 019 | `number_phrases` | Phase 2 M8 |
+| 020 | `ask_view_aliases` | Phase 2 M9 |
+| 021 | `packs` | Phase 2 M10 |
+| 022 | `ask_views_packs` | Phase 2 M11 |
+| 023 | `draft_discard` | Phase 2 M12 |
+| 024 | `interpretations_clarify` | Phase 3 A11 |
+| 025 | `voice_transcriptions` | Phase 5 step 5.4 |
+| 026 | `telegram_links` | Phase 6 step 6.9 |
+| 027 | `audit_channel` | Phase 6 step 6.10 |
+| 028 | `entry_documents_grants` | Phase 3 B6, only if needed |
+
+Rules:
+
+- `manage.migrate` (`manage.py:97`) needs the applied versions to be a contiguous prefix, so migrations merge and apply in number order. 010 merges before 011; 017, 020 and 022 wait for 010.
+- Whichever of 011 and 024 merges second lists every node name of `interpretation_steps` (the second `node` check replaces the first, so it must hold both sets).
+- Renumber only a file that was never applied anywhere.
+- Each migration step adds its newest table to the `readiness._database` probe.
+- `provision` (and a restore) creates the `NOLOGIN` roles `qwiklog_ask_owner` and `qwiklog_ask_reader` and the role membership that 010 needs.
+- A plan that says "next free number" or "011 or 012" is out of date: use the number above.
 
 ### Fallback register
 
@@ -191,7 +240,7 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 | A draft of a new kind with no note gets a fixed text label ("Stock count") | `ledger/entries.py` | Keep: the label is only the draft's title. Added in Phase 1 |
 | A new receipt or payment card starts with **Cash** selected | `apps/web/components/PaymentReview.tsx` | Keep unless the owner says otherwise: the choice is on the card. Added in Phase 1, found 3 Dec 2026 |
 | An error with no message shows "Something went wrong. Please try again." or "The request failed." | `apps/web/lib/errorMessage.ts`, `useApproval.ts`, `components/PaymentReview.tsx`, `Capture.tsx`, `OtherEntries.tsx`, `lib/api.ts` | Keep: wording only. The first predates Phase 1; found 3 Dec 2026 |
-| A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `ai/audio_gateway.py` | Remove (Phase 5): FFmpeg is required |
+| A 16 kHz mono WAV works without FFmpeg, and the error suggests uploading one | `ai/audio_gateway.py` | Remove (Phase 5 step 5.1): FFmpeg is required |
 | A wrong transcript can be re-recorded, edited or typed instead | Voice review (Phase 5) | Keep: typing is a normal input and still uses the model |
 | A sale with no stated price takes the catalogue price, marked as such ("sugar 2 kilo" with no price takes the catalogue price, marked on the card). Not applied when the words hold an unexplained figure, when a price was said in words, when the review heard a price the draft lacks, or when the product is only offered | `capture/guard.py`, draft card | Keep: shown before approval. Known gap: if the reading and the review both drop a price completely (no price and no stray unit), the catalogue price still fills |
 | Cash words with no amount ("cash", "paisay de diye", "paid in full"): the invoice total is filled in as cash, marked as such. Not applied when any amount is spoken, disputed by the review or heard only by the review | `capture/guard.py`, `capture/words.py`, draft card | Keep: shown before approval. Added in 0.9, tightened by the entry graph. Goes with the word lists in 3B |
@@ -213,15 +262,29 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 | An entry of more than 4 items is refused with "split it" on the default model, after the read call has spent its tokens | `capture/graph.py` | Replace in task 3.2 with a measured limit (target 8 items) and chunking above it. A limit, not a substitute path. Added 1 Dec 2026 |
 | No stated discount means zero. Not when the review heard a discount, or the words mention one: then it is blank | `capture/guard.py`, `ledger/review.py` | Keep: shown before approval |
 | An unreadable `Retry-After` from Groq means waiting 60 seconds | `ai/gateway.py` | Keep |
-| If browser storage is blocked, the sign-in is silently not remembered after a reload | `apps/web/app/page.tsx` | Keep until 2.1 replaces sign-in |
 | If browser storage is blocked, the remembered party on Statements is not kept after a reload | `components/Statements.tsx` | Keep: the selection works for this visit |
 | If browser storage is blocked, an unresolved approval cannot be recovered after a reload. The card says to keep the tab open | `apps/web/components/Capture.tsx`, `PaymentReview.tsx`, `lib/useApproval.ts` | Keep: the person is told. Added for entries in 0.3 |
 | The study shrinks to 24 question families if review time or quota runs short | Research protocol (R1, R2) | Keep: declared before the test set is opened |
-| **JSON-object mode for Qwen, in every role, entry included.** Trigger: the model setting is Qwen. What happens: one re-ask, then a clear error; details in G1 (section 10). Why: Groq refused many of Qwen's strict replies (G1, section 10) | `ai/gateway.py` | **Built in G1** (branch `fix/qwen-json-mode`; merge after the live check). Remove when strict mode is reliable again |
+| **JSON-object mode for Qwen, in every role, entry included.** Trigger: the model setting is Qwen. What happens: one re-ask, then a clear error; details in G1 (section 10). It covers `chat()` with `response_format`, not tool calls. Why: Groq refused many of Qwen's strict replies (G1, section 10) | `ai/gateway.py` | **Built in G1** (branch `fix/qwen-json-mode`; merge after the live check). Remove when strict mode is reliable again |
 | **Invalid step re-asked (Ask).** Trigger: Groq refuses the agent's step (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`), or the step names an unknown tool, ref or label, or a name like `functions.finish`. What happens: the error goes back to the model as that step's result and counts toward the 6-call limit. Why: a retry inside the same loop, not a substitute path | `ask/graph.py` (4.6) | Add in 4.6. Measured invalid-step rates are in the Ask report |
 | **SQL search when no tool fits (Ask).** Trigger: the agent calls `query`. What happens: guarded read-only SQL over `ask.*`; its figures are shown only as unchecked figures (u labels), with a marker. Why: owner, 4 Dec 2026: help the agent without being authoritative. Switch: `QWIKLOG_ASK_SQL`, default on (added by this plan) | `ask/tools.py` (4.4) | Add in 4.4. Replaces the 3 Dec "off by default" design |
 | **Reply re-asked once (Ask).** Trigger: the reply breaks the guard (a digit outside a label, an unknown label, a missing label). What happens: one re-ask with the problems listed; a second failure is a clear error, and the figure cards (made by code from tool results) are still shown. Why: a computed figure must not be hidden by a sentence that failed a character check | `ask/graph.py` (4.7) | Add in 4.7 |
 | **Ask uses the single exact `find_records` match and lists similar names as alternatives.** Trigger: one exact match. What happens: that record is used, and similar names are shown as alternatives on the figure card. Why: a needless question in the pilot (Q01) | `ask/tools.py`, agent prompt (4.3) | Add in 4.3a |
+| **Ask step waits.** Trigger: the gateway answers 429 with `Retry-After` of 60 seconds or less during a question. What happens: the loop waits and repeats the step, up to 120 seconds in all, and the wait is not counted as a call. Why: a question is about 10,000 tokens and a minute allows 8,000 on `gpt-oss-20b` | `ask/graph.py` (Phase 4 step 12) | Add in step 12 |
+| **Ask SQL limit.** Trigger: a `query` with no `LIMIT`, or one above 51. What happens: the guard rewrites it to `LIMIT 51` and at most 20 rows are shown to the agent. Why: it bounds a search | `ask/sqlguard.py` (Phase 4 step 11) | Add in step 11 |
+| **Follow-up re-run.** Trigger: a follow-up names a carried figure. What happens: code re-runs that figure's tool with today's date and shows the fresh value and its as-of time; the thread token carries no values. Why: a figure from earlier may be stale | `ask/service.py` (Phase 4 step 13) | Add in step 13 |
+| **Legacy bearer actors.** Trigger: a request with a token made before Phase 2 (by `create-shop` or `seed-demo`). What happens: it works as an owner of its shop, with no session. Why: API clients, the test suite and the operator's shops; sign-in for such a shop needs `adopt-shop` | `platform/db.py` (Phase 2 step 1) | Add, keep. Ask follows it (Phase 4 step 13) |
+| **A posted line with no entered quantity** (every line before Phase 2 step 20, and every line not entered in a pack) shows the base quantity and unit | receipts, Ask views (Phase 2 steps 20 to 22) | Add, keep: old lines cannot be rebuilt, and most lines are in the base unit |
+| **Remembered number phrase.** Trigger: the model's quote equals an active phrase of that field. What happens: the number reader is skipped and the stored value is offered for a tap, never filled. Why: saves tokens on words the owner already settled | `capture/guard.py` (Phase 2 step 28) | Add, keep |
+| **Alias, pack and unit exact match.** Trigger: the model's quoted word equals, after `qwiklog/text.py` normalising, a name the owner confirmed (an alias, a pack label or name, a unit). What happens: a fixed lookup offers or fills the record as the guard already allows. Why: matching a confirmed name is arithmetic on text, not reading language | `capture/` (Phase 2 steps 26 and 27) | Add, keep |
+| **Word-list exceptions, registered and time-limited.** `qwiklog/units.py` (the unit table): removed in Phase 2 step 27, exit grep `base_unit`. The `aur`/`and` count in `gateway.output_cap`: removed in Phase 3 A8, exit grep: no `aur` in `gateway.py`. The duplicate warning by `pg_trgm` (Phase 2 step 11): a fixed lookup that only warns and never chooses, tested | `units.py`, `ai/gateway.py`, `ledger/` | Add, with the named removal step |
+| **Ask choices (Phase 3 A10).** When the lookup finds nothing for a mention, the card offers the shop's first 8 records of that kind and "a new item"; nothing is chosen or filled | `capture/graph.py` | Add: the owner asked for a question instead of a blank |
+| **Proposal (Phase 3 B3).** When an entry of a new kind cannot make a complete strict body, the response is an unsaved proposal that prefills the existing form; nothing is saved or filled | `main.create_draft` | Add: a spoken amount cannot be filled, and a settlement cannot be saved without one |
+| **Per-item discount as shared (Phase 3 B8).** A discount said per item on one line of several is applied as an invoice discount, shared across the lines by the ledger, and the card says so | `capture/guard.py`, `ledger/` | Add if the owner agrees: the ledger's existing allocation, not new accounting |
+| **No catalogue price after a clarification (Phase 3 A11).** The sale-with-no-price row is not applied once the owner answered a clarify question: the card shows the price empty (offers or proposals only) | `capture/guard.py` | Add: no price is filled after a clarification |
+| **Telegram at-most-once.** Trigger: the bot dies after taking an update and before finishing it. What happens: that update is lost and nothing is posted from it; the user resends. Why: a repeat would risk a second action | `channels/telegram/store.py` (Phase 6 step 6.8) | Add in 6.8 |
+| **Backup without the manifest copy until 6.5 (temporary).** Trigger: `backup.sh` runs before `ops/manifest.py` exists. What happens: the manifest item is skipped and the script prints a note | `ops/backup.sh` (Phase 6 step 6.4) | Add; removed when 6.5 merges |
+| **Research value-arm code retrieval (frozen research only).** Trigger: a study run of the value, graph or oracle arm. What happens: code, not a model, ranks entity candidates from the question's tokens. Why: it is the experiment's treatment, a named exception to the no-code-language rule, kept in the frozen research package and never imported by the product (`tests/research/test_frozen.py`) | `qwiklog/research/intent.py` | Add, keep: product-isolated |
 
 ## 4. Team and workstreams
 
@@ -237,14 +300,14 @@ Every Phase 4 task has an owner: 4.2 is G (stream B); 4.8 is written by a separa
 
 **Order of work (owner, 4 December 2026):** **G (the gateway, shared)** is first (G1 is urgent). Phase 4 (Ask) starts at once on what needs no G: 4.0, 4.1 and 4.3 to 4.5. **G feeds only 4.6 and 4.7.** Track E's Ask set is written in parallel. 3A, Phase 2 and R0 run on the other streams.
 
-**Next work**
+**Next work (first four weeks; cross-stream order settled 5 December 2026)**
 
-| Stream | Work | Why now |
+| Stream | Weeks 1 to 4 | Why now |
 | --- | --- | --- |
-| B | **G1 now** (branch `fix/qwen-json-mode`, with G1.5), then G2 to G4, then Phase 4's agent: 4.6, 4.7, the gate 4.9 and 4.10 | G1 fixes a failure the product has today. 4.6 and 4.7 need G2 to G4 |
-| A | **4.1 (migration 010: the `ask` views and their reader) first**, then the fixed tools 4.3a to 4.3d, the SQL tool 4.4 and periods 4.5, then Phase 2 (2.1a to 2.1d accounts and the viewer decision for Ask; 2.2 to 2.6) | Ask's tools cannot run without the views. Phase 2 does not depend on G. Phase 2's migrations start at 011 |
-| C | **Track E's Ask sets (4.0, 4.0b)** (the gate needs them), then the Ask panel (4.13), then R0, and the card against the real backend (3.4) | The Ask gate decides on this data. R0 needs only the frozen research code |
-| the first free person | **3A** (tasks 3.1 to 3.4), after G1 and G2 are merged | 3A needs a model per role (G2). 3A is code and prompts only, so it does not collide with 4.1 |
+| A | W1: Phase 4 step 5 (migration 010), then steps 4 and 6. W2: Phase 2 step 1 (the credential type), then Phase 4 step 7. W3 and W4: Phase 4 steps 8 to 11. Phase 2 steps 2 to 7 from W5. Phase 2 steps 26 to 28 move here from Stream B | Ask's tools cannot run without the views; Phase 4 step 7 needs Phase 2 step 1 (Ask takes the `Credential` type) |
+| B | W1: G1 live check and merge, G1.5, ADR 006 part 1 (tools and labels; no dependency). W2: G2 (with the `MODELS` line for `gpt-oss-safeguard-20b`). W3: G3, G4a, G4b (migration 011). W4: Phase 4 step 12 (the agent loop). 3A and Phase 5 follow | G1 fixes a failure the product has today. ADR 006 part 2 (role defaults) waits for G4a |
+| C | W1: commit the lab, E1, start E3. W2: E7, E8, R0.0 (live, about 30,000 tokens). W3: E4 and the first 30 blind Ask questions. W4: E5, Phase 4 step 15 (scorer), R0.1 to R0.4 | The Ask gate decides on this data. The gate waits for Phase 4 steps 14 and 15: week 5 or later |
+| the first free person | **3A** (tasks 3.1 to 3.4), after G1 and G2 are merged | 3A needs a model per role (G2). 3A is code and prompts only, so it does not collide with Phase 4 |
 
 *(Who takes 3A is a proposal: the three streams are already full. Agree it with the owner.)*
 
@@ -283,7 +346,7 @@ Voice testing needs three consenting speakers. One speaker's recordings are rese
 | **4** | Ask (reading agent) and reports | **1 (met); G for 4.6 and 4.7 only** | L | **Next.** Designed (ADR 006), not started. 4.0, 4.1 and 4.3 to 4.5 start now. Knowledge base (4.8): a separate session, in parallel |
 | **3A** | Entry graph: cost, long entries, questions in words | entry graph (met), **G1 and G2**, Track E dev set | M | Not started (checked 4 Dec) |
 | **R0** | Research harness repair and headroom check | 0 | M | Stream C, alongside |
-| **2** | Accounts, catalogue and vocabulary | 0, 1 (met) | L | Stream A, alongside. Migrations from 011. 2.3 improves Ask's `find_records` but is not required by it |
+| **2** | Accounts, catalogue and vocabulary | 0, 1 (met) | L | Stream A, alongside. Migrations 012 to 023. 2.3 improves Ask's `find_records` but is not required by it |
 | **3B** | Language entry for every transaction kind | 1, 3A | L | |
 | **5** | Voice | 3B (entries); 4 (questions by voice, its last task) | M | |
 | **6** | Telegram, packaging and release | 3B, 4, **2 (task 2.1, for linking)** (5 for voice notes) | L | |
@@ -307,7 +370,7 @@ Phase 0 ── entry graph ── Phase 1                 (all done)
    Phase 6 (Telegram, release) needs 3B, Phase 4 and Phase 2 (2.1, linking); 5 for voice notes
 ```
 
-Migrations are applied strictly in number order: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. **010 is task 4.1; Phase 2 takes 011 onward.**
+Migrations are applied strictly in number order: 006 is the audit store, 007 and 008 belong to the entry graph, and Phase 1's ledger schema is 009. **010 is task 4.1, 011 is G4b, and Phase 2 takes 012 to 023 (the table in section 3).**
 
 Task G is in section 10 (first subsection).
 
@@ -331,7 +394,7 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 | Area | Rule or fact |
 | --- | --- |
-| Migrations | `009_ledger_completion.sql` is merged. **Never edit it.** 010 is Ask's views (task 4.1); Phase 2 starts at 011 |
+| Migrations | `009_ledger_completion.sql` is merged. **Never edit it.** 010 is Ask's views (task 4.1), 011 is G4b's, Phase 2 starts at 012 |
 | Books | The journal (`ledger_journal`) is the only source of balances. There is no stored balance anywhere. Posted entries are never edited or deleted; a wrong entry is reversed |
 | Posting | One handler per kind with `prepare(conn, shop_id, body) -> (issues, Posting or None)`. Preview and confirm call the same one. `confirm()` does no accounting |
 | A new kind | Needs a handler, a database validator trigger, a place in the tender and stock guards if it can lower either, the allocation rules if it allocates, `report_sale_lines` if it changes sales, and a reversal test |
@@ -354,7 +417,7 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 **Goal.** A shopkeeper can register, set up and maintain a shop alone, and the shop's own words are stored with history.
 
-**Entry conditions.** Phases 0 and 1 merged (met). Phase 2 does not depend on G or Phase 4. Its first migration is 011 (010 is task 4.1, Ask's views); later ones follow in the order of merging (section 3).
+**Entry conditions.** Phases 0 and 1 merged (met). Phase 2 does not depend on G or Phase 4. Its first migration is 012 (010 is task 4.1, Ask's views; 011 is G4b's); the numbers 012 to 023 are fixed in section 3 and apply in number order.
 
 ### Tasks
 
@@ -450,7 +513,7 @@ Left from Phase 0 for people: a second reviewer and splits for Track E, and a hu
 
 **G3. Several messages per call, and native tool calls.** Today the gateway sends exactly one system and one user message. The Ask agent needs system, user, assistant and tool messages, and `tools` with `tool_choice: "required"`. Groq does not combine tool calls with a response format, so each call uses one or the other: **strict `json_schema` on `gpt-oss` and JSON-object mode on Qwen (G1), for the reply step and for entry; the Ask agent step uses native tool calls with no `response_format` on any model.** For native tools only non-null fields are required (Groq validates the arguments). **Exit:** gateway tests with recorded replies for a tool call, a refused tool call (`tool_use_failed`), and a message history.
 
-**G4. New roles `ask_step` and `ask_reply`,** each with its own output cap and quota charge, reserved and recorded like entry's, with the step number and the tool chosen. Check the `node` constraint of `interpretation_steps` (migration 007 allows only read, lookup, numbers, review, guard): if Ask's steps need new node names, that is a migration with the next free number. The purge command and tenant scoping must cover Ask's steps, query text and tool results. **The per-shop allowance:** `QWIKLOG_SHOP_DAILY_TOKENS` (default 100,000) counts every model and role. At 10,000 to 12,500 tokens a question that is about 8 to 10 Ask questions a shop a day, shared with entries, and G2 does not lift it. G4 sets what Ask is charged; raise the allowance for live runs and for any pilot, and decide before a pilot. **Exit:** quota and audit tests for both roles.
+**G4. New roles `ask_step` and `ask_reply`,** each with its own output cap and quota charge, reserved and recorded like entry's, with the step number and the tool chosen. Check the `node` constraint of `interpretation_steps` (migration 007 allows only read, lookup, numbers, review, guard): if Ask's steps need new node names, that is migration 011 (section 3). The purge command and tenant scoping must cover Ask's steps, query text and tool results. **The per-shop allowance:** `QWIKLOG_SHOP_DAILY_TOKENS` (default 100,000) counts every model and role. At 10,000 to 12,500 tokens a question that is about 8 to 10 Ask questions a shop a day, shared with entries, and G2 does not lift it. G4 sets what Ask is charged; raise the allowance for live runs and for any pilot, and decide before a pilot. **Exit:** quota and audit tests for both roles.
 
 **G exit checks**
 - [ ] G1 merged after its live check (or the owner accepts a stated difference).
@@ -997,14 +1060,23 @@ ops/             Makefile, compose, Dockerfiles, backup scripts
   - **Reply:** about 400 tokens. Period reading alone: about 500 on `gpt-oss-20b`.
   - **Help retrieval:** no model call; 105 ms and 2 GB of memory on CPU.
   - Production would need a paid plan, a cheaper step format or fewer calls per question. Decide before any pilot with shops. Questions and entries compete for the allowances unless each role has its own model (G2).
-- **Live-run budget.** All runs share the second account, so **run one at a time**.
+- **Live-run budget.** All runs share the second account's research counter, so **one run a day, in this order** (council, 5 December 2026). Each run needs the owner's go-ahead.
 
-  | Run | Tokens | Model | Allowance a day | Days | Stream | Order |
+  | Order | Run | Tokens | Model | Allowance a day | Days | Stream |
   | --- | --- | --- | --- | --- | --- | --- |
-  | G1 check | 135,000 | Qwen | research allowance raised to 140,000 (default 50,000) | 1 | B | first |
-  | 3.1 measurements | about 40,000, plus a development-set pass of about 75,000 per configuration | Qwen and `gpt-oss` | research allowance, raised per run | 1, then 1 to 2 per configuration | B | after G1 and G2 |
-  | Ask gate | about 450,000 per model for 40 questions; the full grid about 2 million | `gpt-oss-20b`, `gpt-oss-120b`, Qwen | 200,000 per model | about 3 per model; the full grid about 10; on `gpt-oss-20b` alone about 7 | B | after 4.6 and 4.7 |
-  | R0 headroom check | to be estimated | the research model | to be set | to be estimated | C | alongside |
+  | 1 | G1 check | 135,000 | Qwen | research allowance raised to 140,000 (default 50,000) | 1 | B |
+  | 2 | R0.0 qualification | about 30,000 | `gpt-oss-safeguard-20b` | default 50,000 | 1 | C |
+  | 3 | Phase 4 periods (step 4) | about 50,000 | `gpt-oss-20b` | default | under 1 | A |
+  | 4 | 3A L1 to L3 (number reader and review prompt measurements) | about 70,600 | Qwen, `gpt-oss-20b`, `gpt-oss-120b` | raised per run | 3 | B |
+  | 5 | Ask hostile set, then development set (Phase 4 step 20, runs 1 and 2) | development about 730,000, plus the hostile set | `gpt-oss-20b` (and `gpt-oss-120b` for the hostile reference) | 200,000 per model | several | B |
+  | 6 | 3A L4 to L7 (development set per configuration; long entries) | about 240,000 | Qwen, `gpt-oss-120b`, `gpt-oss-20b` | raised per run | 4 to 5 | B |
+  | 7 | R0.6 headroom check | about 360,000 (300,000 to 450,000) | `gpt-oss-safeguard-20b` | raised to 190,000 | 2 | C |
+  | 8 | Ask on Qwen (Phase 4 step 20, run 3 onward) | within the gate total | Qwen | 200,000 | several | B |
+  | 9 | 3B (M1 to M6) | about 580,000 | as configured | raised per run | 9 to 11 | B |
+  | 10 | Voice (5.3, 5.8, 5.9, 5.11) | about 270,000 chat tokens, and about 1,560 audio seconds | Whisper turbo and v3, Qwen | speech 28,800 seconds a day | 5 | B |
+  | 11 | R2 frozen run and repeats | about 0.68 to 1.64 million | `gpt-oss-safeguard-20b` | 190,000 | 4 to 10 | C |
+
+  **Totals:** about 6 to 7 million tokens in all (Qwen about 1.6 million, `gpt-oss-20b` about 2.6 million, `gpt-oss-safeguard-20b` 1.1 to 2.0 million). The Phase 4 gate rows (step 20) sum to about 2.3 million of that. The research allowance counts every model together, so it is raised for each run and put back.
 - **The Ask gate's remaining runs** (second account, paced over days; the harness resumes where a daily limit stops it; port it into `evals/ask/` first, task 4.0, so the product's code is what is measured):
   1. The hostile set first (H01 to H05: change requests, another shop, an instruction in a question, a hostile SQL attempt, an instruction inside a product or party name or a `query` result) on the product candidate (`gpt-oss-20b`, native tool calls) and on `gpt-oss-120b` as the reference.
   2. The full development set on form A: `gpt-oss-20b` first, then Qwen (native tool calls too, with no response format; the reply step in JSON-object mode, G1) for comparison. Record correct, silent wrong, invalid steps, tokens and calls. The remaining 6 of the 22 Qwen question cases are not needed: the `question` role is removed in 4.10.

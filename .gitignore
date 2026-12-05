@@ -21,3 +21,8 @@ playwright-report/
 /QUIKLOG_BUILD_BRIEF*.md
 /course-lectures/
 /PHASE_PROMPTS/
+
+# Ask lab local state
+evals/ask/lab/shop.json
+evals/ask/lab/runs/scratch/
+evals/ask/fixture/shop.json

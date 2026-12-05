@@ -1,0 +1,4 @@
+{"id": "K001", "pick": "profit", "rewrite": ["profit calculation", "gross profit", "net profit", "margin calculation", "cost of goods sold", "sales revenue", "expense tracking", "tax deduction"], "tokens": 781}
+{"id": "K002", "pick": "profit", "rewrite": ["profit calculation", "gross profit", "net profit", "margin calculation", "sales revenue", "cost of goods sold", "expenses tracking", "tax deduction"], "tokens": 775}
+{"id": "K003", "pick": "profit", "rewrite": ["profit calculation", "gross profit", "net profit", "sales revenue", "cost of goods sold", "expenses", "tax calculation", "profit margin"], "tokens": 750}
+{"id": "K076", "pick": "none", "rewrite": ["change password", "reset password", "update login credentials", "security settings", "account password change", "password recovery", "two-factor authentication"], "tokens": 770}

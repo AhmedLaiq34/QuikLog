@@ -1,0 +1,83 @@
+{"id": "K001", "pick": "profit", "rewrite": ["profit calculation", "revenue", "expenses", "cost of goods", "net profit", "sales report"], "tokens": 441, "mode": "strict"}
+{"id": "K002", "pick": "profit", "rewrite": ["profit calculation", "revenue", "expenses", "net profit", "sales report"], "tokens": 442, "mode": "strict"}
+{"id": "K076", "pick": "none", "rewrite": ["change password", "reset password", "account security", "login credentials", "update password"], "tokens": 432, "mode": "strict"}
+{"id": "K009", "pick": "average_cost", "rewrite": ["purchase price", "cost of goods", "inventory valuation", "average cost", "last purchase price", "item cost", "stock valuation"], "tokens": 450, "mode": "strict"}
+{"id": "K011", "pick": "sales_return", "rewrite": ["returned goods", "sales adjustment", "inventory update", "refund processing", "sales return entry", "stock reconciliation"], "tokens": 449, "mode": "strict"}
+{"id": "K013", "pick": "reversal", "rewrite": ["correct invoice", "delete bill", "void transaction", "edit sale", "refund process", "amend entry"], "tokens": 446, "mode": "strict"}
+{"id": "K014", "pick": "reversal", "rewrite": ["delete invoice", "void bill", "correct entry", "edit transaction", "undo mistake", "amend record"], "tokens": 444, "mode": "strict"}
+{"id": "K016", "pick": "sales_return", "rewrite": ["return entry", "sales return", "refund", "inventory adjustment", "customer return", "bookkeeping returns"], "tokens": 458, "mode": "strict"}
+{"id": "K025", "pick": "receivable", "rewrite": ["customer credit", "accounts receivable", "outstanding balance", "debt management", "payment tracking", "ledger entry"], "tokens": 453, "mode": "strict"}
+{"id": "K026", "pick": "receivable", "rewrite": ["balance calculation", "remaining stock", "inventory adjustment", "closing balance", "stock reconciliation", "asset valuation"], "tokens": 456, "mode": "strict"}
+{"id": "K027", "pick": "payable", "rewrite": ["accounts payable", "supplier balance", "outstanding invoices", "credit terms", "payment due date", "purchase ledger"], "tokens": 444, "mode": "strict"}
+{"id": "K030", "pick": "tenders", "rewrite": ["split payment", "partial cash", "mixed payment", "payment methods", "cash and bank", "transaction entry", "payment allocation"], "tokens": 452, "mode": "strict"}
+{"id": "K037", "pick": "expense_categories", "rewrite": ["utility expenses", "operating costs", "bill entry", "expense categories", "shop overheads"], "tokens": 442, "mode": "strict"}
+{"id": "K038", "pick": "expense_categories", "rewrite": ["gas bill", "utility expenses", "operating costs", "expense categories", "shop overheads", "monthly bills"], "tokens": 451, "mode": "strict"}
+{"id": "K040", "pick": "typing_entry", "rewrite": ["record sale", "add transaction", "daily sales entry", "invoice creation", "sales log", "bookkeeping basics"], "tokens": 444, "mode": "strict"}
+{"id": "K043", "pick": "spoken_amounts", "rewrite": ["rate calculation", "auto pricing", "margin settings", "price update", "cost plus margin", "manual rate entry"], "tokens": 465, "mode": "strict"}
+{"id": "K044", "pick": "spoken_amounts", "rewrite": ["rate update", "manual rate entry", "price list", "inventory sync", "auto rate", "product pricing", "settings"], "tokens": 461, "mode": "strict"}
+{"id": "K045", "pick": "spoken_amounts", "rewrite": ["voice input", "speech to text", "price entry", "audio recognition", "manual entry", "input errors"], "tokens": 451, "mode": "strict"}
+{"id": "K046", "pick": "approval", "rewrite": ["duplicate entry", "double posting", "transaction history", "undo last entry", "data integrity", "audit trail"], "tokens": 450, "mode": "strict"}
+{"id": "K048", "pick": "approval", "rewrite": ["double entry prevention", "duplicate transaction", "idempotency", "audit trail", "transaction status", "data integrity", "error handling"], "tokens": 450, "mode": "strict"}
+{"id": "K049", "pick": "ask_limits", "rewrite": ["sales forecast", "predictive analytics", "demand prediction", "historical sales data", "revenue projection", "AI forecasting"], "tokens": 454, "mode": "strict"}
+{"id": "K051", "pick": "ask_limits", "rewrite": ["sales forecasting", "predictive analytics", "demand prediction", "historical data", "trend analysis", "revenue projection"], "tokens": 435, "mode": "strict"}
+{"id": "K053", "pick": "dates", "rewrite": ["week start date", "calendar settings", "business week definition", "reporting period", "date range configuration", "weekly report start"], "tokens": 497, "mode": "strict"}
+{"id": "K058", "pick": "evidence", "rewrite": ["entry breakdown", "transaction details", "ledger view", "audit trail", "itemized list", "source of amount"], "tokens": 456, "mode": "strict"}
+{"id": "K059", "pick": "evidence", "rewrite": ["transaction breakdown", "entry details", "invoice line items", "payment allocation", "ledger entries", "receipt components"], "tokens": 486, "mode": "strict"}
+{"id": "K060", "pick": "evidence", "rewrite": ["transaction details", "ledger view", "entry breakdown", "audit trail", "itemized list", "source documents"], "tokens": 443, "mode": "strict"}
+{"id": "K061", "pick": "roles", "rewrite": ["view only access", "user permissions", "read-only mode", "role-based access", "restrict data entry", "staff login", "permission settings"], "tokens": 463, "mode": "strict"}
+{"id": "K063", "pick": "roles", "rewrite": ["user roles", "view only access", "entry approval", "permissions", "helper access", "read-only mode"], "tokens": 441, "mode": "strict"}
+{"id": "K064", "pick": "allocation", "rewrite": ["advance payment", "customer credit", "bill allocation", "pending invoice", "cash received", "payment adjustment"], "tokens": 447, "mode": "strict"}
+{"id": "K068", "pick": "average_cost", "rewrite": ["purchase price", "selling price", "inventory valuation", "cost of goods sold", "profit margin", "stock valuation"], "tokens": 443, "mode": "strict"}
+{"id": "K069", "pick": "stock_value", "rewrite": ["inventory valuation", "cost of goods sold", "stock value", "COGS calculation", "inventory pricing", "asset valuation"], "tokens": 446, "mode": "strict"}
+{"id": "K072", "pick": "refused_entry", "rewrite": ["inventory sync", "stock levels", "sale rejection", "out of stock", "inventory management", "stock update"], "tokens": 442, "mode": "strict"}
+{"id": "K073", "pick": "new_records", "rewrite": ["add new product", "inventory management", "item entry", "stock levels", "product details", "barcode scanning"], "tokens": 444, "mode": "strict"}
+{"id": "K077", "pick": "none", "rewrite": ["print invoice", "receipt printing", "printer settings", "bill format", "thermal printer", "print button"], "tokens": 437, "mode": "strict"}
+{"id": "K078", "pick": "none", "rewrite": ["GST rate on sugar", "sugar tax percentage", "GST slab for food items", "cheeni GST calculation", "sugar commodity tax", "GST on edible items"], "tokens": 452, "mode": "strict"}
+{"id": "K079", "pick": "ask_limits", "rewrite": ["sugar price", "market rates", "commodity prices", "Lahore market", "daily rates", "price list"], "tokens": 452, "mode": "strict"}
+{"id": "K080", "pick": "none", "rewrite": ["Urdu language support", "localization", "app updates", "release schedule", "language settings"], "tokens": 446, "mode": "strict"}
+{"id": "K083", "pick": "none", "rewrite": ["WhatsApp bill sharing", "send invoice via WhatsApp", "digital bill sharing", "customer billing", "invoice export", "share bill link"], "tokens": 454, "mode": "strict"}
+{"id": "K085", "pick": "none", "rewrite": ["shop insurance", "business coverage", "property protection", "liability insurance", "policy types", "premium costs", "claim process"], "tokens": 445, "mode": "strict"}
+{"id": "K003", "mode": "json_object", "pick": "profit", "rewrite": ["profit calculation", "revenue", "expenses", "cost of goods", "net profit", "gross profit"], "tokens": 660}
+{"id": "K004", "mode": "json_object", "pick": "profit_low", "rewrite": ["profit calculation", "cost of goods", "expenses", "inventory valuation", "loss reasons", "margin"], "tokens": 680}
+{"id": "K005", "mode": "json_object", "pick": "profit_low", "rewrite": ["profit calculation", "hidden expenses", "cost of goods sold", "inventory valuation", "overhead costs", "reconciliation"], "tokens": 678}
+{"id": "K006", "mode": "json_object", "pick": "profit_low", "rewrite": ["negative profit", "profit calculation", "expenses", "cost of goods", "inventory valuation", "revenue recognition"], "tokens": 662}
+{"id": "K007", "mode": "json_object", "pick": "average_cost", "rewrite": ["cost of goods sold", "inventory valuation", "purchase price", "stock adjustment", "COGS calculation"], "tokens": 674}
+{"id": "K008", "mode": "json_object", "pick": "average_cost", "rewrite": ["cost of goods", "inventory valuation", "purchase price", "stock cost", "expense entry"], "tokens": 670}
+{"id": "K010", "mode": "json_object", "pick": "sales_return", "rewrite": ["return policy", "sales adjustment", "inventory update", "refund process", "bookkeeping returns"], "tokens": 668}
+{"id": "K012", "mode": "json_object", "pick": "net_sales", "rewrite": ["sales returns", "refund processing", "inventory adjustment", "net sales calculation", "return policy", "stock reconciliation"], "tokens": 662}
+{"id": "K015", "mode": "json_object", "pick": "reversal", "rewrite": ["delete sale", "undo transaction", "correct entry", "remove record", "edit sale"], "tokens": 664}
+{"id": "K017", "mode": "json_object", "pick": "sales_return", "rewrite": ["return entry", "sales return", "refund", "inventory adjustment", "damaged goods", "bookkeeping"], "tokens": 691}
+{"id": "K018", "mode": "json_object", "pick": "sales_return", "rewrite": ["return policy", "refund process", "damaged goods", "exchange procedure", "inventory adjustment", "customer complaint"], "tokens": 672}
+{"id": "K019", "mode": "json_object", "pick": "supplier_return", "rewrite": ["return expired goods", "dealer returns", "inventory write-off", "sales return entry", "expired stock adjustment", "credit note"], "tokens": 667}
+{"id": "K020", "mode": "json_object", "pick": "supplier_return", "rewrite": ["return goods", "damaged stock", "sales return", "inventory adjustment", "refund process", "dealer return"], "tokens": 670}
+{"id": "K021", "mode": "json_object", "pick": "supplier_return", "rewrite": ["return to supplier", "purchase return", "credit note", "inventory adjustment", "wholesaler refund", "stock return process"], "tokens": 671}
+{"id": "K022", "mode": "json_object", "pick": "receivable", "rewrite": ["customer credit", "udhaar", "outstanding balance", "debt tracking", "accounts receivable", "credit limit"], "tokens": 672}
+{"id": "K023", "mode": "json_object", "pick": "receivable", "rewrite": ["customer credit", "accounts receivable", "outstanding balance", "debt tracking", "ledger entry", "payment history"], "tokens": 676}
+{"id": "K024", "mode": "json_object", "pick": "receivable", "rewrite": ["outstanding balance", "credit sales", "customer ledger", "unpaid invoices", "accounts receivable", "payment due"], "tokens": 666}
+{"id": "K028", "mode": "json_object", "pick": "tenders", "rewrite": ["Easypaisa integration", "cash vs digital payments", "payment method breakdown", "transaction categorization", "daily sales report", "payment source tracking"], "tokens": 695}
+{"id": "K029", "mode": "json_object", "pick": "tenders", "rewrite": ["cash vs credit", "payment types", "debtors", "cash sales", "credit sales", "separate accounts"], "tokens": 684}
+{"id": "K031", "mode": "json_object", "pick": "opening", "rewrite": ["opening balance", "initial inventory", "starting stock", "cash on hand", "setup guide", "initial data entry"], "tokens": 688}
+{"id": "K032", "mode": "json_object", "pick": "opening", "rewrite": ["opening balance", "initial inventory", "cash on hand", "starting stock", "setup", "initial data entry"], "tokens": 681}
+{"id": "K033", "mode": "json_object", "pick": "opening", "rewrite": ["opening balance", "initial stock", "cash in hand", "starting inventory", "initial setup", "opening cash"], "tokens": 669}
+{"id": "K034", "mode": "json_object", "pick": "stock_count", "rewrite": ["inventory discrepancy", "stock adjustment", "shrinkage", "stock count", "inventory loss"], "tokens": 666}
+{"id": "K035", "mode": "json_object", "pick": "stock_count", "rewrite": ["inventory adjustment", "stock discrepancy", "shrinkage", "stock count", "loss report"], "tokens": 670}
+{"id": "K036", "mode": "json_object", "pick": "stock_count", "rewrite": ["inventory shrinkage", "stock adjustment", "physical count discrepancy", "write off loss", "inventory variance", "adjust stock levels"], "tokens": 673}
+{"id": "K039", "mode": "json_object", "pick": "expense_categories", "rewrite": ["transport expenses", "operating costs", "daily expenses", "vehicle maintenance", "cash outflow", "expense categories"], "tokens": 669}
+{"id": "K041", "mode": "json_object", "pick": "spoken_amounts", "rewrite": ["record sale", "add transaction", "invoice creation", "sales entry", "how to log sale"], "tokens": 670}
+{"id": "K042", "mode": "json_object", "pick": "typing_entry", "rewrite": ["voice to text", "natural language input", "sentence parsing", "automatic entry", "text recognition", "smart data extraction"], "tokens": 670}
+{"id": "K047", "mode": "json_object", "pick": "none", "rewrite": ["duplicate entry", "double click", "transaction log", "data integrity", "audit trail", "undo action"], "tokens": 678}
+{"id": "K050", "mode": "json_object", "pick": "none", "rewrite": ["daily sales report", "total revenue", "sales summary", "end of day report", "daily earnings"], "tokens": 677}
+{"id": "K052", "mode": "json_object", "pick": "dates", "rewrite": ["week start day", "weekly report", "date range", "accounting period", "Monday start", "Sunday start"], "tokens": 674}
+{"id": "K054", "mode": "json_object", "pick": "dates", "rewrite": ["week start day", "reporting period", "date range settings", "weekly report configuration", "calendar preferences"], "tokens": 662}
+{"id": "K055", "mode": "json_object", "pick": "discount", "rewrite": ["discount calculation", "bill discount", "percentage discount", "invoice discount", "total discount", "price reduction"], "tokens": 686}
+{"id": "K056", "mode": "json_object", "pick": "discount", "rewrite": ["bill discount", "apply discount to all items", "percentage discount", "invoice discount", "total bill discount"], "tokens": 676}
+{"id": "K057", "mode": "json_object", "pick": "discount", "rewrite": ["bill discount allocation", "proportional discount", "item-wise discount", "discount distribution", "invoice discount logic"], "tokens": 667}
+{"id": "K062", "mode": "json_object", "pick": "roles", "rewrite": ["profit calculation", "expenses", "cost of goods", "inventory management", "sales report", "daily summary"], "tokens": 678}
+{"id": "K065", "mode": "json_object", "pick": "allocation", "rewrite": ["cash payment", "invoice", "bill", "customer payment", "record sale"], "tokens": 672}
+{"id": "K066", "mode": "json_object", "pick": "allocation", "rewrite": ["payment allocation", "invoice matching", "apply payment", "customer account", "outstanding balance", "payment against invoice"], "tokens": 668}
+{"id": "K067", "mode": "json_object", "pick": "stock_value", "rewrite": ["selling price", "purchase price", "cost of goods", "inventory valuation", "profit margin", "stock value"], "tokens": 690}
+{"id": "K070", "mode": "json_object", "pick": "refused_entry", "rewrite": ["out of stock error", "inventory sync", "sale failed", "stock update", "negative stock", "save transaction"], "tokens": 682}
+{"id": "K071", "mode": "json_object", "pick": "none", "rewrite": ["save data", "sync error", "internet connection", "auto save", "troubleshooting", "data loss"], "tokens": 665}
+{"id": "K074", "mode": "json_object", "pick": "new_records", "rewrite": ["add new item", "create product", "inventory setup", "item details", "stock management"], "tokens": 666}
+{"id": "K075", "mode": "json_object", "pick": "new_records", "rewrite": ["item alias", "product nickname", "alternative name", "item naming", "product label", "custom item name"], "tokens": 670}
+{"id": "K081", "mode": "json_object", "pick": "none", "rewrite": ["export data", "Excel export", "download report", "CSV format", "data backup"], "tokens": 654}
