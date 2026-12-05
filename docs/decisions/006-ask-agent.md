@@ -110,3 +110,71 @@ Found, kept from today's design: none of today's Ask fallbacks carries over; its
 - **MCP:** a process boundary with no capability the tools need.
 - **BM25 or small embedding models alone for help:** far worse on Roman Urdu and Urdu script in the lab (report, X1).
 - **gpt-oss-120b as a product model:** owner: overkill. Used in the lab only as a reference.
+
+## Amended 5 December 2026
+
+Part 1 covers the tools and labels. It brings this ADR into line with the build plan and the [Phase 4 plan](../implementation/phases/phase-4-ask.md) before any tool is built. Part 2 covers the model role defaults and is written when task G4a merges.
+
+### Part 1: tools and labels
+
+**The tool list.** These replace the list in Decision, point 1. Every tool except `query` and `search_help` is fixed, parameterised SQL over the `ask` views of migration 010, and runs as `qwiklog_ask_reader` (Phase 4 plan, section 9.2).
+
+| Tool | What it answers |
+| --- | --- |
+| `find_records(kind: product \| party, search_words)` | Products, or parties of **every role**, customer and supplier. The role comes from the record found ("Noor ko kitne dene hain"). The single exact match is used, and similar names are listed as alternatives |
+| `balance(party, period)` | What a customer owes, or what the shop owes a supplier, now or as of a day |
+| `stock(product)` | The quantity on hand and its value at average cost |
+| `sales(period, product, measure)` | Net sales by default; also gross and returned, for the whole shop or one product. Returned goods count as returned, whether resalable or damaged |
+| `sales_by_day(period, top)` | **New.** Net sales per day, best first (the lab's S02, which needed SQL) |
+| `sales_by_customer(period, top)` | **New.** Net sales per named customer (S03) |
+| `credit_bills(period, party)` | **New.** The count, the total and the unpaid part of credit **sales** bills (S04, where the SQL counted credit purchases) |
+| `purchases(period, product, party)` | Purchase bill totals before returns, net of reversals, and what was returned to suppliers |
+| `expenses(period, category)` | Paid expenses, all or one category. The category is checked against the shop's own categories |
+| `profit(period)` | The eleven lines of `reports.profit`, in order |
+| `money_in(tender, period)` | The balance of cash, bank or wallet, now or as of a day |
+| `ranking(measure, period, top)` | Top customers, suppliers or products |
+| `party_entries(party, kind, period, last)` | A party's entries, newest first. Reversed entries and reversals are left out |
+| `entry_detail(entry)` | One entry's lines |
+| `difference(a, b)` | `a - b`, computed by PostgreSQL. A difference that uses a `u` label is a `u` label |
+| `search_help(words)` | Up to three help passages. The tool exists only when a help index is configured |
+| `query(sql, purpose)` | Guarded SQL when no tool fits. Its figures are unchecked (`u` labels) |
+| `finish(...)` | Ends the question, and is checked by code |
+
+**Labels.** Code makes every label, and a model only points at one. There are five kinds:
+- **`r` is a record:** a product, a party, or an entry. It is also how a name with digits ("Red Tea 95 g") reaches a reply: as `{r3}`, which code fills, never as text.
+- **`f` is a figure** made by a fixed tool.
+- **`d` is a date.**
+- **`u` is an unchecked figure** from `query`. It is shown only as unverified, with the code-made marker "Worked out by a search the app could not check. Open the entries to confirm."
+- **`h` is a help passage.** A passage states no figure of the shop.
+
+A label's description holds no digit and no figure. Every `r`, `f` and `d` label carries `from_search`. Labels live for one question and, through the signed thread token, for its follow-ups (Phase 4 plan, section 2.1).
+
+**Corrections and the decisions of 4 December 2026, restated:**
+- "What this reverses or replaces" names `intent._rank`. The function is `_rank` in `reporting/language.py`, which `ask/questions.py` imports. It goes with today's Ask (task 4.10).
+- The step format is native tool calls only (form A). Form B is not built.
+- The agent model is `openai/gpt-oss-20b`, provisional until the gate.
+- `QWIKLOG_ASK_SQL` is on by default. Its figures are never authoritative.
+- Viewers cannot ask. Ask needs `model.use`, which only owners hold (Phase 2, ADR 003 D10, which waits for the owner's answer).
+
+**Fallbacks.** These rows are to be added to the register in build plan section 3, each when its step merges (Phase 4 plan, section 19):
+
+| Register row | Added by |
+| --- | --- |
+| Invalid step re-asked (Ask). This covers Groq's three 400 codes, an unknown tool, ref or label, a name like `functions.finish`, more than one tool call, no tool call, and bad arguments. Each counts toward the six calls | Step 12 |
+| SQL search when no tool fits (Ask), switch `QWIKLOG_ASK_SQL` | Step 11 |
+| Ask SQL limit: no `LIMIT`, or a `LIMIT` above 51, is rewritten to `LIMIT 51`, and at most 20 rows are shown | Step 11 |
+| Reply re-asked once (Ask) | Step 14 |
+| Ask uses the single exact `find_records` match, and similar names are alternatives | Steps 7 and 12 |
+| Ask step waits: on a 429 with `Retry-After` of 60 seconds or less, it waits and repeats, up to 120 seconds in all, and the wait is not counted as a call | Step 12 |
+| Follow-up re-run: a carried figure is re-run with today's date | Step 13 |
+| Legacy bearer actors: a pre-Phase-2 token asks as the owner | Step 13 (Phase 2's row) |
+
+The three fallbacks of today's Ask are removed with `ask/questions.py`. Those are: the period taken from the words, a currency word given as a unit being ignored, and a stock or balance question with no date answered as of now.
+
+### Part 2: role defaults
+
+Not written yet. It is recorded when G4a merges: `ask_step` and `ask_reply` default to `openai/gpt-oss-20b`, and every other role uses `QWIKLOG_GROQ_MODEL` unless its own variable is set.
+
+## Gate result
+
+Left empty. Step 20 records the gate (build plan task 4.9): the model and the periods it confirms, the scores, and the owner's decision.
