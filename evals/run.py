@@ -298,7 +298,7 @@ def replay(raw, function):
             raise Problem(502, "The saved reply is not a JSON object.")
         return reply
 
-    def review(role, instruction, text, *_args):
+    def review(role, instruction, text, *_args, **_kwargs):
         assert role == "review", role
         return agree(text), {}
 

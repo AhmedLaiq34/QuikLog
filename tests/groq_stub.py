@@ -25,7 +25,13 @@ def recorded_replies():
 
 def role_of(request):
     """Which call this is, by the name of its reply schema: entry, amounts, review or question."""
-    return request["response_format"]["json_schema"]["name"]
+    if request["response_format"]["type"] == "json_schema":
+        return request["response_format"]["json_schema"]["name"]
+    # Qwen's JSON-object mode: the schema is in the instructions, so tell the role by its fields.
+    schema = request["messages"][0]["content"].split("exactly:\n", 1)[1].split("\n\nYour previous reply", 1)[0]
+    fields = json.loads(schema)["properties"]
+    return next(role for role, field in (("amounts", "amounts"), ("question", "operation"),
+                                         ("review", "missed"), ("entry", "issues")) if field in fields)
 
 
 def stub_groq(monkeypatch, reply=None, *, status=200, expected_text=None, review=agree):

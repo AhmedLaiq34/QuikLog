@@ -186,7 +186,8 @@ def _prepare(question, catalog, as_of, plan, selection, turns=()):
 
 def prepare_product(question, catalog, as_of, *, selection=None):
     """Interpret using question text alone. Local tools bind records and build SQL."""
-    raw = gateway.structured("question", INSTRUCTIONS, question, QuestionPlan.model_json_schema())
+    raw = gateway.structured("question", INSTRUCTIONS, question, QuestionPlan.model_json_schema(),
+                             check=QuestionPlan.model_validate)
     return _prepare(question, catalog, as_of, _plan(raw, question), selection)
 
 
@@ -216,7 +217,7 @@ def reply_product(question, catalog, as_of, state, reply):
                           "clarification": state["prompt"], "reply": reply}, ensure_ascii=False)
     raw = gateway.structured("question", INSTRUCTIONS + " Resolve the original question in light of the "
                              "clarification and reply. Preserve all previously established constraints.", context,
-                             QuestionPlan.model_json_schema())
+                             QuestionPlan.model_json_schema(), check=QuestionPlan.model_validate)
     plan = _plan(raw, transcript)
     if previous:
         for key in ("entity", "unit", "period"):

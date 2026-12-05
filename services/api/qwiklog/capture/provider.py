@@ -94,7 +94,8 @@ Example: "نمک خریدا، کچھ کم کر دیا"
 
 def read(text: str) -> _Extraction:
     """The model sees the words and schema only. A reply that breaks the schema is refused."""
-    result = gateway.structured("entry", _PROMPT, text, _Extraction.model_json_schema())
+    result = gateway.structured("entry", _PROMPT, text, _Extraction.model_json_schema(),
+                              check=_Extraction.model_validate)
     try:
         return _Extraction.model_validate(result)
     except ValueError:

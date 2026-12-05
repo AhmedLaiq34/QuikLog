@@ -53,7 +53,7 @@ def run(monkeypatch, text, read, catalog, *, numbers=(), review=agree, search=No
     the review was sent. `calls` collects (role, message) of each model call."""
     numbers = dict(numbers)
 
-    def completion(role, instruction, sent, response_format, output_tokens):
+    def completion(role, instruction, sent, response_format, output_tokens, check=None):
         name = role_of({"response_format": response_format})
         if calls is not None:
             calls.append((name, sent))

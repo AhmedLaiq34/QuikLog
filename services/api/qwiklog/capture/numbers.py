@@ -66,6 +66,11 @@ _NUMBER = re.compile(r"[0-9]{1,15}(?:\.[0-9]{1,6})?")
 MAX_PAISA = 2**63 - 1
 
 
+def _check(reply):
+    if not isinstance(reply.get("amounts"), list):
+        raise ValueError("amounts must be a list")
+
+
 def message(phrases: list[str]) -> str:
     return "\n".join(f"{n}: {' '.join(phrase.split())}" for n, phrase in enumerate(phrases, 1))
 
@@ -79,7 +84,8 @@ def values(phrases: list[str], *, role: str = "numbers") -> list[str | None]:
     response_format = {"type": "json_schema", "json_schema": {"name": "amounts", "strict": True, "schema": _SCHEMA}}
     # A string-or-null field made the model write broken JSON, so "" means none.
     # About 20 output tokens per phrase were measured; the cap counts against the output limit.
-    reply, _ = gateway.completion(role, PROMPT, message(phrases), response_format, 40 + 30 * len(phrases))
+    reply, _ = gateway.completion(role, PROMPT, message(phrases), response_format, 40 + 30 * len(phrases),
+                                check=_check)
     amounts = reply.get("amounts") if isinstance(reply, dict) else None
     if not isinstance(amounts, list):
         raise Problem(502, "The number reader returned an invalid reply. Your words can be retried.")

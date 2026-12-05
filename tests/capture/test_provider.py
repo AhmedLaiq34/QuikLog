@@ -42,7 +42,7 @@ _LINE = {"product_id": "chai", "quantity": "2", "unit_price_paisa": 12550}
 def test_extraction_uses_strict_schema_and_only_source_words(monkeypatch):
     from qwiklog.ai import gateway
 
-    def structured(role, instruction, text, schema):
+    def structured(role, instruction, text, schema, check=None):
         assert role == "entry" and text == _TEXT
         for obj in [schema, *schema["$defs"].values()]:
             assert obj["additionalProperties"] is False

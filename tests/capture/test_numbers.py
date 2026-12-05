@@ -9,7 +9,7 @@ from tests.capture.stub import fact, line, reading, run
 def _reader(monkeypatch, rupees, calls=None):
     from qwiklog.ai import gateway
 
-    def completion(role, instruction, text, response_format, output_tokens):
+    def completion(role, instruction, text, response_format, output_tokens, check=None):
         if calls is not None:
             calls.append((role, instruction, text, output_tokens))
         return {"amounts": [{"n": n, "rupees": value} for n, value in enumerate(rupees, 1)]}, {}
@@ -29,7 +29,7 @@ def test_reader_sends_numbered_phrases_with_the_number_words_and_returns_paisa(m
 def test_reader_with_no_phrases_makes_no_call(monkeypatch):
     from qwiklog.ai import gateway
 
-    monkeypatch.setattr(gateway, "completion", lambda *_: pytest.fail("unexpected call"))
+    monkeypatch.setattr(gateway, "completion", lambda *_, **__: pytest.fail("unexpected call"))
     assert numbers.read([]) == []
 
 
@@ -42,14 +42,14 @@ def test_reader_never_suggests_zero_or_a_malformed_amount(monkeypatch, rupees):
 def test_reader_matches_answers_by_number_not_order(monkeypatch):
     from qwiklog.ai import gateway
 
-    monkeypatch.setattr(gateway, "completion", lambda *_: ({"amounts": [{"n": 2, "rupees": "300"}]}, {}))
+    monkeypatch.setattr(gateway, "completion", lambda *_, **__: ({"amounts": [{"n": 2, "rupees": "300"}]}, {}))
     assert numbers.read(["pachpan", "teen sau"]) == [None, 30000]
 
 
 def test_a_reply_of_the_wrong_shape_is_an_error(monkeypatch):
     from qwiklog.ai import gateway
 
-    monkeypatch.setattr(gateway, "completion", lambda *_: ({"amount": "55"}, {}))
+    monkeypatch.setattr(gateway, "completion", lambda *_, **__: ({"amount": "55"}, {}))
     with pytest.raises(Problem) as raised:
         numbers.read(["pachpan"])
     assert raised.value.status == 502
