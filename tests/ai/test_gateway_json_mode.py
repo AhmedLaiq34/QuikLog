@@ -115,3 +115,57 @@ def test_the_audit_hashes_the_callers_schema_not_the_rewritten_format(monkeypatc
             gateway._exchange.reset(token)
         hashes.append(exchange["schema_hash"])
     assert hashes[0] == hashes[1]
+
+
+# One test per Groq 400 code (G1 open exit check). The tool_use_failed body is the one Groq sent in the Ask
+# lab (evals/ask/lab/runs/exchanges.jsonl, X2B Q01), with its failed_generation field; the other two follow
+# the same form (the output_parse_failed text is the one the 4 December status page quotes).
+BODIES = {
+    "json_validate_failed": {"error": {"message": "Failed to validate JSON", "type": "invalid_request_error",
+                                       "code": "json_validate_failed"}},
+    "tool_use_failed": {"error": {
+        "message": "Tool choice is none, but model called a tool", "type": "invalid_request_error",
+        "code": "tool_use_failed",
+        "failed_generation": '{"name": "step", "arguments": {"step":{"tool":"find_records","args":'
+                             '{"kind":"customer","search_words":["Aslam","اسلم"]}}}}'}},
+    "output_parse_failed": {"error": {"message": "Parsing failed. The model generated output that could not be "
+                                                 "parsed.", "type": "invalid_request_error",
+                                      "code": "output_parse_failed", "failed_generation": "Need to clarify."}},
+}
+
+
+@pytest.mark.parametrize("code", gateway.InvalidReply.CODES)
+def test_each_refusal_code_is_asked_again_once_on_qwen_with_the_code_as_reason(monkeypatch, code):
+    requests = setup(monkeypatch, QWEN, [httpx.Response(400, json=BODIES[code]), good()])
+    assert ask() == {"kind": "sale"}
+    assert len(requests) == 2
+    note = requests[1]["messages"][0]["content"]
+    assert f"previous reply was rejected: {code}." in note
+    assert "failed_generation" not in note and "Aslam" not in note     # the refused text is not echoed back
+
+
+@pytest.mark.parametrize("code", gateway.InvalidReply.CODES)
+def test_each_refusal_code_is_a_502_once_on_gpt_oss(monkeypatch, code):
+    requests = setup(monkeypatch, GPT, [httpx.Response(400, json=BODIES[code])])
+    with pytest.raises(Problem) as err:
+        ask()
+    assert err.value.status == 502 and len(requests) == 1
+
+
+@pytest.mark.parametrize("code", gateway.InvalidReply.CODES)
+def test_each_refusal_code_raises_invalid_reply_with_that_code(monkeypatch, code):
+    setup(monkeypatch, GPT, [httpx.Response(400, json=BODIES[code])])
+    with gateway.trace(SHOP, ACTOR), pytest.raises(gateway.InvalidReply) as err:
+        gateway._attempt("entry", "Return JSON.", "words",
+                         {"type": "json_schema", "json_schema": {"name": "r", "strict": True, "schema": SCHEMA}},
+                         200, None)
+    assert err.value.code == code
+
+
+@pytest.mark.parametrize("body", [{"error": {"message": "x", "code": "model_decommissioned"}}, {"error": "x"},
+                                  ["not", "an", "object"]])
+def test_another_400_is_not_a_refused_reply_and_is_not_asked_again(monkeypatch, body):
+    requests = setup(monkeypatch, QWEN, [httpx.Response(400, json=body)])
+    with pytest.raises(Problem) as err:
+        ask()
+    assert err.value.status == 503 and len(requests) == 1
