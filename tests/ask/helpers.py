@@ -1,24 +1,27 @@
-"""Read the ask views the way the product's Ask reader will (Phase 4 plan, step 6).
+"""Read the ask views the way the product's Ask reader does (Phase 4 plan, step 6).
 
-The reader session of a shop's credential, inside a read-only transaction, then SET LOCAL ROLE to
-qwiklog_ask_reader with a 3-second statement timeout. Phase 2 step 1 replaces the bare token by a Credential."""
+`as_ask_reader` is `qwiklog.ask.reader.ask_session`: the reader session of a shop's credential, inside a read-only
+transaction, then SET LOCAL ROLE to qwiklog_ask_reader with a 3-second statement timeout."""
 
-from contextlib import contextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
-from qwiklog.platform.db import session
+from qwiklog.ask.reader import ASK_READER, ask_session
 
-ASK_READER = "qwiklog_ask_reader"
 VIEWS = ("products", "parties", "entries", "entry_lines", "journal", "sale_lines")
 
-
-@contextmanager
-def as_ask_reader(token: str):
-    with session(token, readonly=True) as (conn, shop_id, actor_id):
-        conn.execute(f"SET LOCAL ROLE {ASK_READER}")
-        conn.execute("SET LOCAL statement_timeout = '3s'")
-        yield conn
+__all__ = ["ASK_READER", "VIEWS", "as_ask_reader", "ask_rows", "shop_today"]
 
 
-def ask_rows(token: str, query: str, params=()):
-    with as_ask_reader(token) as conn:
+def as_ask_reader(cred, *, capability="shop.read"):
+    return ask_session(cred, capability=capability)
+
+
+def ask_rows(cred, query: str, params=()):
+    with as_ask_reader(cred) as conn:
         return conn.execute(query, params).fetchall()
+
+
+def shop_today():
+    """Today as the shop sees it: Asia/Karachi, the zone of every business date (not the machine's zone)."""
+    return datetime.now(ZoneInfo("Asia/Karachi")).date()
