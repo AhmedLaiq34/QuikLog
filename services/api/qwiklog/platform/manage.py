@@ -21,6 +21,8 @@ if not MIGRATIONS.is_dir():
 SETUP_LOCK = 309545819499  # Shared transaction lock for setup commands in this database.
 DEMO_SHOP_ID = UUID("10000000-0000-0000-0000-000000000001")
 DEMO_ACTOR_ID = UUID("20000000-0000-0000-0000-000000000001")
+ASK_OWNER = "qwiklog_ask_owner"    # owns the ask views (migration 010)
+ASK_READER = "qwiklog_ask_reader"  # reads the ask views only
 
 
 def required_env(name: str) -> str:
@@ -44,9 +46,12 @@ def provision(conn: psycopg.Connection) -> None:
             raise ValueError(f"{env_name} must explicitly specify the migrator's database")
         if administrator in ("qwiklog_writer", "qwiklog_reader"):
             raise ValueError("The migrator must use a separate administrator role")
+        # The only membership allowed is the one provision makes: the reader in qwiklog_ask_reader.
         if conn.execute(
             "SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.member "
-            "WHERE r.rolname = %s LIMIT 1", (role,),
+            "JOIN pg_roles g ON g.oid = m.roleid "
+            "WHERE r.rolname = %s AND NOT (r.rolname = 'qwiklog_reader' AND g.rolname = %s) LIMIT 1",
+            (role, ASK_READER),
         ).fetchone():
             raise ValueError(f"{role} belongs to other roles. Use a dedicated application role")
         exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
@@ -68,7 +73,25 @@ def provision(conn: psycopg.Connection) -> None:
                 role_id, db_id, sql.SQL("on" if role == "qwiklog_reader" else "off")
             )
         )
+    _provision_ask_roles(conn)
 
+
+def _provision_ask_roles(conn: psycopg.Connection) -> None:
+    """Create the two NOLOGIN roles that migration 010's views need, and the reader's one membership.
+
+    qwiklog_ask_owner owns the views and reads their base-table columns; qwiklog_ask_reader reads the views only.
+    The API's reader connection may SET ROLE to qwiklog_ask_reader and inherits nothing from it."""
+    for role in (ASK_OWNER, ASK_READER):
+        exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
+        conn.execute(
+            sql.SQL("{} ROLE {} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE "
+                    "NOINHERIT NOREPLICATION NOBYPASSRLS").format(
+                sql.SQL("ALTER" if exists else "CREATE"), sql.Identifier(role)
+            )
+        )
+    conn.execute(
+        sql.SQL("GRANT {} TO qwiklog_reader WITH INHERIT FALSE, SET TRUE").format(sql.Identifier(ASK_READER))
+    )
 
 def migrate(conn: psycopg.Connection) -> list[str]:
     files = {}

@@ -19,7 +19,7 @@ python -m qwiklog.platform.manage create-shop --shop-name 'Ali General Store'
 
 Use a separate local PostgreSQL superuser for setup. Provisioning configures cluster-wide role attributes and passwords, migrations create objects in `public`, and seeding needs to insert records subject to forced row-level security. Keep the administrator DSN out of the API runtime.
 
-`provision` reads both application DSNs. Each must explicitly include the corresponding username, password and database. Use dedicated roles that own no objects and have no memberships or unrelated grants. Provisioning creates or reconfigures the two login roles with SCRAM passwords, direct database connection privileges, and no superuser, database creation, role creation, inheritance, replication or row-security bypass privileges. The reader defaults to read-only transactions. Migrations grant access to individual application objects. Re-running provision applies the passwords currently in the two DSNs.
+`provision` reads both application DSNs. Each must explicitly include the corresponding username, password and database. Use dedicated roles that own no objects and have no memberships or unrelated grants, except the reader's one membership in `qwiklog_ask_reader`, which `provision` makes (see "Upgrade for Ask"). Provisioning creates or reconfigures the two login roles with SCRAM passwords, direct database connection privileges, and no superuser, database creation, role creation, inheritance, replication or row-security bypass privileges. The reader defaults to read-only transactions. Migrations grant access to individual application objects. Re-running provision applies the passwords currently in the two DSNs.
 
 `migrate` applies numbered files from `db/migrations` in numeric order and records each filename and SHA-256 digest in `public.qwiklog_migrations`. A second invocation verifies existing entries and skips them. Add changes in a new, higher-numbered file. A modified, missing, renamed or reordered applied file stops the command. Each setup command uses a transaction and a database advisory lock. A failed command rolls back its own changes.
 
@@ -49,6 +49,16 @@ Run `migrate` before starting the updated API.
 **Urdu and the database locale.** `pg_trgm` takes its idea of a letter from the database's `LC_CTYPE`. In a `C` database (the local cluster made with `initdb --no-locale`) it ignores Urdu letters, so Urdu words find a record only when they equal its name or an alias. In a UTF-8 locale such as `en_US.UTF-8` or `C.UTF-8`, similar Urdu spellings are also found. Check with `SELECT similarity('دودھ', 'دودھ');`, which gives 0 in a `C` database and 1 otherwise.
 
 **Limits on search words.** A lookup uses the first 12 search words of each request, each cut to 100 characters.
+
+## Upgrade for Ask
+
+Migration 010 lets the Ask agent read the books through six views in the schema `ask` (`products`, `parties`, `entries`, `entry_lines`, `journal`, `sale_lines`), and nothing else. Run `provision` before `migrate`. If the roles are missing, the migration stops with a message naming the command. `make -C ops init-db` runs both, in that order.
+
+- `provision` creates two NOLOGIN roles. Neither has superuser, database creation, role creation, inheritance, replication or row-security bypass privileges. `qwiklog_ask_owner` owns the views. It reads exactly the base-table columns they use, under its own row-level security policy. `qwiklog_ask_reader` may read the views only.
+- `provision` grants `qwiklog_ask_reader` to `qwiklog_reader` with `INHERIT FALSE, SET TRUE`. The reader connection gains nothing from it, but may `SET LOCAL ROLE qwiklog_ask_reader` inside its read-only transaction. This is the one membership `provision` allows. Any other membership of either application role still stops it.
+- Every view filters by `public.qwiklog_current_shop()`, which needs both `app.shop_id` and the matching credential hash. Setting `app.shop_id` alone shows no rows.
+- The migration revokes `TEMPORARY` on the database from `PUBLIC`.
+- Roles belong to the whole cluster, so a second database on the same cluster migrates without running `provision` again.
 
 ## Demo records
 
