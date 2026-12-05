@@ -1,0 +1,2 @@
+{"raw": "Aslam ka udhaar {f1} hai.", "problems": [], "filled": "Aslam ka udhaar Rs 4,160.00 hai.", "tokens": 287, "seconds": 0.9743742942810059, "id": "Q01", "form": "ru", "status": "answered"}
+{"raw": "Aslam ki aakhri payment {d1} ko hui thi.", "problems": [], "filled": "Aslam ki aakhri payment 2026-11-10 ko hui thi.", "tokens": 275, "seconds": 0.6279013156890869, "id": "Q22", "form": "ru", "status": "answered"}

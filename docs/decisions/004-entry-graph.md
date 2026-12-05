@@ -15,7 +15,7 @@ An entry is read by a LangGraph pipeline whose edges are set by code, not by a m
 
 Why this shape:
 
-- **Tools without MCP.** The model never calls the database. Code runs the lookup between two reads and hands the result over as labelled candidates. Groq cannot combine strict structured output with tool calls, and a tool loop is slower and harder to test. MCP would add a process boundary and no capability here.
+- **Tools without MCP.** (For Ask, [ADR 006](006-ask-agent.md), 3 December 2026, reverses "the model never calls the database": the Ask agent calls read-only tools. Entry is unchanged; tool calling is permitted for it later, by the owner's decision.) The model never calls the database. Code runs the lookup between two reads and hands the result over as labelled candidates. Groq cannot combine strict structured output with tool calls, and a tool loop is slower and harder to test. MCP would add a process boundary and no capability here.
 - **Nothing is guessed.** The guard never fills a spoken amount. It offers the values the readings produced and the owner taps one. A quantity said in words is filled only when the number reader and the review agree. When two records could be meant, it offers both.
 - **One merged review.** The review also catches the digit, total-as-price and kind mistakes, in the same call that checks the records. A separate judge call per concern would cost another call each.
 - **Each step is recorded** in `interpretation_steps` (migration 007), with the model, prompt hash, tokens and latency. `manage purge-audit` clears the stored inputs and raw outputs.

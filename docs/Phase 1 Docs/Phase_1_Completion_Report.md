@@ -2,7 +2,7 @@
 
 **For:** the project lead orchestrator agent.
 **Status:** Phase 1 is built and merged into `main`, 2 December 2026 (pull request 21). Every acceptance item of build plan section 8 passes. The shared local database was upgraded on 3 December, and two small changes followed the merge (section 7a). No person has reviewed the code.
-**Code described:** `main` at `811d2b5` plus the two changes of section 7a. Baseline before Phase 1: `c86cbd6`.
+**Code described:** `main` at `12a858a`, which is `811d2b5` plus the documents and the two changes of section 7a. Baseline before Phase 1: `c86cbd6`.
 **Last updated:** 3 December 2026. At `811d2b5`, backend tests, lint, the research pilot, the web unit tests, types and the entry evaluation were re-run for this report. Browser tests and the production build are quoted from CI on the same commit.
 
 Start with [Phase_1_Handoff.md](Phase_1_Handoff.md) for what to do next.
@@ -96,12 +96,13 @@ The owner approved decisions D1 to D5 and asked for the lead to run a team of su
 
 Backend counts are not comparable one to one: some placeholder tests were removed when their kinds were built.
 
-| Pull request | What | Merged (2 December, Pakistan time) | Merge commit |
+| Pull request | What | Merged (Pakistan time; 2 December unless said) | Merge commit |
 | --- | --- | --- | --- |
 | #21 | Phase 1 | 22:41 | `158c5b8` |
 | #22 | Build plan: Phase 1 merged | 22:45 | `811d2b5` |
+| #23 | These documents and the two changes of section 7a (merged 3 December, 19:04) | 3 December | `12a858a`, fast-forward |
 
-Unlike Phase 0, the phase went up as one pull request, merged with a GitHub merge commit and not by fast-forward. The two merge commits carry the owner's GitHub no-reply address; every other commit carries the configured author. No commit has a co-author line.
+Unlike Phase 0, the phase went up as one pull request, merged with a GitHub merge commit and not by fast-forward (#23 was a fast-forward). The two merge commits carry the owner's GitHub no-reply address; every other commit carries the configured author. No commit has a co-author line.
 
 ---
 
@@ -400,6 +401,8 @@ Largest new test files: `test_ledger_constraints.py` (171), `test_corrections.py
 
 **CI history.** PR 21 merged at 22:41 on 2 December with no run yet visible. The first runs were created from 22:43 on. The run on `811d2b5` (46934566132) and the late pull-request run on `1a9274d` (46935084632) both succeeded; two superseded runs were cancelled. The cause of the delay is not known.
 
+PR 23 was merged on 3 December seconds after it opened, at the owner's instruction, without waiting for CI. Both runs on `12a858a` then succeeded (pull request 47122520051, `main` 47122543395).
+
 No test calls Groq, and Phase 1 spent no model quota.
 
 ---
@@ -497,6 +500,6 @@ Items carried from Phase 0 and the entry graph (Groq terms, evaluation data, pre
 - **Next migration is 010.**
 - **Phase 2 (accounts, catalogue):** add the role to an API response; owner expense categories need a migration and the category check; pack conversions must go through lines and moving-average cost; discarding drafts would clean up unused replacements.
 - **Phase 3 (language entry):** the new kinds exist with strict request bodies, so a reading step can aim at `POST /api/entries`. Teaching the pipeline bank and wallet payments means replacing the all-cash default (register row one) and revisiting `paid_source`, `spoken_paid`, the digital-payment rule and the word lists in `capture/words.py`.
-- **Phase 4 (Ask):** read figures through `ledger/reports.py` or the same journal queries, so Ask and Reports agree. Gross and returned figures separately are still to do. The reader role has no grants on the journal.
+- **Phase 4 (Ask):** read figures through `ledger/reports.py` or the same journal queries, so Ask and Reports agree. Gross and returned figures separately are still to do. The reader role reads the journal and lines, but not the expense category (corrected 3 December 2026; see [Ask_Brainstorm_Handoff.md](Ask_Brainstorm_Handoff.md)). On 3 December the owner described a larger direction for Ask, not yet designed: see [Phase_1_Handoff.md](Phase_1_Handoff.md), section 2.
 - **Phase 6 (release):** measure the guards and reports on a long history; make `pg_dump` and a restore part of the upgrade procedure.
 - Any new money figure said in words must still go through the number reader.

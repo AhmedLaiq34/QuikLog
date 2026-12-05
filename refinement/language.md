@@ -1,6 +1,6 @@
 # Qwiklog voice entry and shop vocabulary
 
-Proposed product design for the kiryana pilot, 25 November 2026. A shopkeeper can speak or type a transaction in Urdu, Roman Urdu or mixed Urdu and English, correct what Qwiklog understood, and approve the financial effect. Use one speech recognizer and one few-shot structured extractor. The primary research comparison remains database question answering. [Original research plan](../project-memory/research.md) · [Faculty feedback](../docs/proposals/Dr.Akhtar_Analysis.md)
+Proposed product design for the kiryana pilot, 25 November 2026. A shopkeeper can speak or type a transaction in Urdu, Roman Urdu or mixed Urdu and English, correct what Qwiklog understood, and approve the financial effect. Use one speech recognizer and one few-shot structured extractor. The primary research comparison remains database question answering. [Original research plan](retrieval.md) · [Faculty feedback](../docs/proposals/Dr.Akhtar_Analysis.md)
 
 ## From an utterance to a posted receipt
 
