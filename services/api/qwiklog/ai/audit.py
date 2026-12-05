@@ -50,10 +50,10 @@ def _failure(exc):
 
 
 @contextmanager
-def interpretation(token, workflow, text, *, question_id=None):
+def interpretation(cred, workflow, text, *, question_id=None):
     """Record one reading of the person's words. The caller fills parsed, issues, draft_id and steps."""
     row = uuid4()
-    with session(token, capability="audit.write") as (conn, shop, actor):
+    with session(cred, capability="audit.write") as (conn, shop, actor):
         conn.execute(
             "INSERT INTO public.interpretations (shop_id, id, actor_id, workflow, question_id, mode,"
             " input_text, code_version) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
@@ -66,7 +66,7 @@ def interpretation(token, workflow, text, *, question_id=None):
             outcome["error"] = _failure(exc)
             raise
         finally:
-            with session(token, capability="audit.write") as (conn, shop, _):
+            with session(cred, capability="audit.write") as (conn, shop, _):
                 conn.execute(
                     "UPDATE public.interpretations SET draft_id = %s, model = %s, prompt_hash = %s,"
                     " schema_hash = %s, raw_output = %s, parsed = %s, issues = %s, status = %s, error = %s,"
@@ -87,9 +87,9 @@ def interpretation(token, workflow, text, *, question_id=None):
 
 
 @contextmanager
-def question(token, question_id, *, text, as_of, reply=None, selection=None):
+def question(cred, question_id, *, text, as_of, reply=None, selection=None):
     """Record one question turn. The caller fills the plan, SQL, evidence and disposition."""
-    with session(token, capability="audit.write") as (conn, shop, actor):
+    with session(cred, capability="audit.write") as (conn, shop, actor):
         conn.execute(
             "INSERT INTO public.questions (shop_id, id, actor_id, text, reply, selection, mode, as_of)"
             " VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
@@ -101,7 +101,7 @@ def question(token, question_id, *, text, as_of, reply=None, selection=None):
         turn.update(disposition="failed", error=_failure(exc))
         raise
     finally:
-        with session(token, capability="audit.write") as (conn, shop, _):
+        with session(cred, capability="audit.write") as (conn, shop, _):
             conn.execute(
                 "UPDATE public.questions SET previous_id = %s, disposition = %s, plan = %s, answer = %s,"
                 " sql_text = %s, params = %s, evidence_ids = %s, error = %s, completed_at = statement_timestamp()"

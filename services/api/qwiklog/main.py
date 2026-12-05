@@ -20,7 +20,7 @@ from .api_models import (
 from .errors import Problem
 from .ledger import reports
 from .platform import catalog as catalogue
-from .platform.db import session
+from .platform.db import Credential, session
 from .reporting import run_prepared
 from .vocabulary import lookup
 
@@ -79,14 +79,15 @@ async def unavailable(_, exc: psycopg.OperationalError):
     return JSONResponse({"detail": "The shop database is unavailable. Try again."}, status_code=503)
 
 
-def bearer(authorization: Annotated[str | None, Header()] = None) -> str:
+def credential(authorization: Annotated[str | None, Header()] = None) -> Credential:
+    """The request's credential. Only the bearer form exists until Phase 2 step 3 adds the session cookie."""
     scheme, _, token = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not token or len(token) > 1024 or token.strip() != token:
         raise Problem(401, "Enter a valid shop token.")
-    return token
+    return Credential("bearer", token)
 
 
-Token = Annotated[str, Depends(bearer)]
+Cred = Annotated[Credential, Depends(credential)]
 
 
 @contextmanager
@@ -115,60 +116,60 @@ def ready():
 
 
 @app.get("/api/catalog")
-def catalog(token: Token):
-    with session(token, readonly=True) as (conn, shop, _):
+def catalog(cred: Cred):
+    with session(cred, readonly=True) as (conn, shop, _):
         return catalogue.catalog(conn, shop)
 
 
 @app.post("/api/products", status_code=201)
-def add_product(body: ProductInput, token: Token):
-    with session(token, capability="catalogue.write") as (conn, shop, _):
+def add_product(body: ProductInput, cred: Cred):
+    with session(cred, capability="catalogue.write") as (conn, shop, _):
         return catalogue.add_product(conn, shop, body.model_dump())
 
 
 @app.post("/api/parties", status_code=201)
-def add_party(body: PartyInput, token: Token):
-    with session(token, capability="catalogue.write") as (conn, shop, _):
+def add_party(body: PartyInput, cred: Cred):
+    with session(cred, capability="catalogue.write") as (conn, shop, _):
         return catalogue.add_party(conn, shop, body.model_dump())
 
 
 @app.get("/api/parties/{party_id}/statement", response_model=PartyStatement)
-def party_statement(party_id: UUID, token: Token, through: date | None = None, before: int | None = Query(None, ge=0),
+def party_statement(party_id: UUID, cred: Cred, through: date | None = None, before: int | None = Query(None, ge=0),
                     limit: int = Query(50, ge=1, le=100)):
-    with session(token, capability="shop.read") as (conn, shop, _):
+    with session(cred, capability="shop.read") as (conn, shop, _):
         return ledger.party_statement(conn, shop, str(party_id), through=through, before=before, limit=limit)
 
 
 @app.post("/api/settlements", status_code=201, response_model=SettlementPreview)
-def create_settlement(body: SettlementInput, token: Token):
-    with session(token, capability="entry.draft") as (conn, shop, actor):
+def create_settlement(body: SettlementInput, cred: Cred):
+    with session(cred, capability="entry.draft") as (conn, shop, actor):
         return ledger.create_settlement(conn, shop, actor, body.model_dump(mode="json"))
 
 
 @app.put("/api/settlements/{draft_id}", response_model=SettlementPreview)
-def edit_settlement(draft_id: UUID, body: SettlementEdit, token: Token):
-    with session(token, capability="entry.draft") as (conn, shop, actor):
+def edit_settlement(draft_id: UUID, body: SettlementEdit, cred: Cred):
+    with session(cred, capability="entry.draft") as (conn, shop, actor):
         return ledger.edit_settlement(
             conn, shop, actor, str(draft_id), body.version, body.model_dump(mode="json", exclude={"version"})
         )
 
 
 @app.post("/api/entries", status_code=201, response_model=EntryPreview)
-def create_entry(body: EntryInput, token: Token):
-    with session(token, capability="entry.draft") as (conn, shop, actor):
+def create_entry(body: EntryInput, cred: Cred):
+    with session(cred, capability="entry.draft") as (conn, shop, actor):
         return ledger.create_entry(conn, shop, actor, body.model_dump(mode="json", exclude_none=True))
 
 
 @app.put("/api/entries/{draft_id}", response_model=EntryPreview)
-def edit_entry(draft_id: UUID, body: EntryEdit, token: Token):
-    with session(token, capability="entry.draft") as (conn, shop, actor):
+def edit_entry(draft_id: UUID, body: EntryEdit, cred: Cred):
+    with session(cred, capability="entry.draft") as (conn, shop, actor):
         return ledger.edit_entry(conn, shop, actor, str(draft_id), body.version,
                                  body.entry.model_dump(mode="json", exclude_none=True))
 
 
 @app.post("/api/transcribe")
-def transcribe(token: Token, audio: Annotated[UploadFile, File()]):
-    with session(token, readonly=True, capability="entry.draft") as (_, shop, actor):
+def transcribe(cred: Cred, audio: Annotated[UploadFile, File()]):
+    with session(cred, readonly=True, capability="entry.draft") as (_, shop, actor):
         pass
     data = audio.file.read(MAX_AUDIO + 1)
     if len(data) > MAX_AUDIO:
@@ -178,20 +179,20 @@ def transcribe(token: Token, audio: Annotated[UploadFile, File()]):
 
 
 @app.post("/api/drafts", status_code=201)
-def create_draft(body: DraftInput, token: Token):
-    with session(token, readonly=True, capability="entry.draft") as (conn, shop, actor):
+def create_draft(body: DraftInput, cred: Cred):
+    with session(cred, readonly=True, capability="entry.draft") as (conn, shop, actor):
         inventory = catalogue.catalog(conn, shop)
     with operation("entry", shop, actor):
-        with audit.interpretation(token, "entry", body.text) as outcome:
+        with audit.interpretation(cred, "entry", body.text) as outcome:
             def search(requests):
                 # A short read-only transaction of its own: none is open while a model is called.
-                with session(token, readonly=True, capability="entry.draft") as (conn, shop, _):
+                with session(cred, readonly=True, capability="entry.draft") as (conn, shop, _):
                     return lookup.find(conn, shop, requests)
 
             steps = outcome["steps"] = []  # before reading, so a failed entry keeps its steps
             payload = capture.extract(body.text, inventory, search=search, steps=steps)
             outcome["parsed"] = payload
-            with session(token, capability="entry.draft") as (conn, shop, actor):
+            with session(cred, capability="entry.draft") as (conn, shop, actor):
                 draft = ledger.create_draft(conn, shop, actor, body.text, payload,
                                             original_transcript=body.original_transcript)
                 gateway.audit("entry.review", draft_id=draft["id"], revision=draft["version"], count=len(draft["issues"]))
@@ -200,8 +201,8 @@ def create_draft(body: DraftInput, token: Token):
 
 
 @app.put("/api/drafts/{draft_id}")
-def edit_draft(draft_id: UUID, body: EditInput, token: Token):
-    with session(token, capability="entry.draft") as (conn, shop, actor):
+def edit_draft(draft_id: UUID, body: EditInput, cred: Cred):
+    with session(cred, capability="entry.draft") as (conn, shop, actor):
         with operation("entry_edit", shop, actor):
             revised = ledger.edit_draft(conn, shop, actor, str(draft_id), body.version, body.payload)
             gateway.audit("entry.revision", draft_id=str(draft_id), revision=revised["version"], count=len(revised["issues"]))
@@ -209,8 +210,8 @@ def edit_draft(draft_id: UUID, body: EditInput, token: Token):
 
 
 @app.post("/api/drafts/{draft_id}/confirm")
-def confirm(draft_id: UUID, body: ConfirmInput, token: Token):
-    with session(token, capability="ledger.post") as (conn, shop, actor):
+def confirm(draft_id: UUID, body: ConfirmInput, cred: Cred):
+    with session(cred, capability="ledger.post") as (conn, shop, actor):
         with operation("approval", shop, actor):
             replacement = body.replacement and {"draft_id": str(body.replacement.draft_id),
                                                 "version": body.replacement.version}
@@ -220,68 +221,68 @@ def confirm(draft_id: UUID, body: ConfirmInput, token: Token):
 
 
 @app.post("/api/events/{event_id}/correction", status_code=201, response_model=CorrectionPreview)
-def correct_event(event_id: UUID, body: CorrectionInput, token: Token):
-    with session(token, capability="entry.draft") as (conn, shop, actor):
+def correct_event(event_id: UUID, body: CorrectionInput, cred: Cred):
+    with session(cred, capability="entry.draft") as (conn, shop, actor):
         return ledger.create_correction(conn, shop, actor, str(event_id), body.reason, body.replace)
 
 
 @app.get("/api/events/{event_id}")
-def event_detail(event_id: UUID, token: Token):
-    with session(token, capability="shop.read") as (conn, shop, _):
+def event_detail(event_id: UUID, cred: Cred):
+    with session(cred, capability="shop.read") as (conn, shop, _):
         return ledger.receipt_detail(conn, shop, str(event_id))
 
 
 @app.get("/api/events")
-def list_events(token: Token, kind: str | None = None, account: str | None = None, category: str | None = None,
+def list_events(cred: Cred, kind: str | None = None, account: str | None = None, category: str | None = None,
                 product_id: UUID | None = None, party_id: UUID | None = None, start: date | None = None,
                 end: date | None = None, limit: int = Query(50, ge=1, le=100), before: int | None = Query(None, ge=0)):
-    with session(token, capability="shop.read") as (conn, shop, _):
+    with session(cred, capability="shop.read") as (conn, shop, _):
         return reports.events(conn, shop, kind=kind, account=account, category=category,
                               product_id=product_id and str(product_id), party_id=party_id and str(party_id),
                               start=start, end=end, limit=limit, before=before)
 
 
 @app.get("/api/reports/profit")
-def profit_report(token: Token, start: date | None = None, end: date | None = None):
-    with session(token, capability="shop.read") as (conn, shop, _):
+def profit_report(cred: Cred, start: date | None = None, end: date | None = None):
+    with session(cred, capability="shop.read") as (conn, shop, _):
         return reports.profit(conn, shop, start, end)
 
 
 @app.get("/api/reports/tenders/{tender}")
-def tender_report(tender: Tender, token: Token, start: date | None = None, end: date | None = None,
+def tender_report(tender: Tender, cred: Cred, start: date | None = None, end: date | None = None,
                   limit: int = Query(50, ge=1, le=100), before: int | None = Query(None, ge=0)):
-    with session(token, capability="shop.read") as (conn, shop, _):
+    with session(cred, capability="shop.read") as (conn, shop, _):
         return reports.tender_book(conn, shop, tender, start=start, end=end, limit=limit, before=before)
 
 
 @app.get("/api/reports/stock")
-def stock_report(token: Token):
-    with session(token, capability="shop.read") as (conn, shop, _):
+def stock_report(cred: Cred):
+    with session(cred, capability="shop.read") as (conn, shop, _):
         return reports.stock(conn, shop)
 
 
 @app.get("/api/reports/trial-balance")
-def trial_balance_report(token: Token, through: date | None = None):
-    with session(token, capability="shop.read") as (conn, shop, _):
+def trial_balance_report(cred: Cred, through: date | None = None):
+    with session(cred, capability="shop.read") as (conn, shop, _):
         return reports.trial_balance(conn, shop, through)
 
 
 @app.get("/api/summary")
-def get_summary(token: Token):
-    with session(token, capability="shop.read") as (conn, shop, _):
+def get_summary(cred: Cred):
+    with session(cred, capability="shop.read") as (conn, shop, _):
         return ledger.summary(conn, shop)
 
 
 @app.post("/api/ask")
-def ask(body: QuestionInput, token: Token):
+def ask(body: QuestionInput, cred: Cred):
     as_of = datetime.now(SHOP_ZONE).date()
-    with session(token, readonly=True, capability="model.use") as (conn, shop, actor):
+    with session(cred, readonly=True, capability="model.use") as (conn, shop, actor):
         inventory = catalogue.catalog(conn, shop)
 
     selected = str(body.selection) if body.selection else None
     record_id = uuid4()
     with operation("question", shop, actor):
-        with audit.question(token, record_id, text=body.question, as_of=as_of,
+        with audit.question(cred, record_id, text=body.question, as_of=as_of,
                             reply=body.reply, selection=selected) as turn:
             state = None
             if body.continuation:
@@ -290,14 +291,14 @@ def ask(body: QuestionInput, token: Token):
             if state and not body.reply:  # a chosen record: no model call
                 prepared = questions.resume_product(body.question, inventory, as_of, state, selected)
             else:
-                with audit.interpretation(token, "reply" if body.reply else "question", body.reply or body.question,
+                with audit.interpretation(cred, "reply" if body.reply else "question", body.reply or body.question,
                                           question_id=record_id) as outcome:
                     if body.reply:
                         prepared = questions.reply_product(body.question, inventory, as_of, state, body.reply)
                     else:
                         prepared = questions.prepare_product(body.question, inventory, as_of, selection=selected)
                     outcome["parsed"] = prepared["plan"]
-            with session(token, readonly=True, capability="model.use") as (conn, shop, actor):
+            with session(cred, readonly=True, capability="model.use") as (conn, shop, actor):
                 answer = run_prepared(conn, shop, prepared)
             answer.pop("trace", None)
             choices = prepared.get("choices", [])
