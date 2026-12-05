@@ -2,8 +2,10 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from hashlib import sha256
 import os
+from typing import Literal
 
 import psycopg
 from psycopg.rows import dict_row
@@ -18,12 +20,44 @@ ROLE_PERMISSIONS = {
 }
 
 
+@dataclass(frozen=True)
+class Credential:
+    """What a request proves itself with: a bearer token (API clients, and every caller until Phase 2 step 2)
+    or a person's session (ADR 003). Only the digest of the secret is ever stored or sent to the database."""
+
+    kind: Literal["bearer", "session"]
+    secret: str = ""
+
+    def __post_init__(self):
+        if self.kind not in ("bearer", "session"):
+            raise ValueError("A credential is a bearer token or a session")
+
+    def __repr__(self):                                     # never print the secret
+        return f"Credential(kind={self.kind!r})"
+
+    @property
+    def digest(self) -> str:
+        return sha256(self.secret.encode("utf-8")).hexdigest()
+
+
+def as_credential(credential: "str | Credential") -> Credential:
+    """A plain string is a bearer token, so older callers and the tests keep working."""
+    return credential if isinstance(credential, Credential) else Credential("bearer", credential)
+
+
 @contextmanager
-def session(token: str, *, readonly: bool = False, capability: str | None = None) -> Iterator[tuple[psycopg.Connection, str, str]]:
-    if not isinstance(token, str) or not token.strip():
+def session(credential: str | Credential, *, readonly: bool = False,
+            capability: str | None = None) -> Iterator[tuple[psycopg.Connection, str, str]]:
+    if not isinstance(credential, (str, Credential)):
         raise Problem(401, "A valid shop token is required.")
+    cred = as_credential(credential)
+    if not isinstance(cred.secret, str) or not cred.secret.strip():
+        raise Problem(401, "A valid shop token is required.")
+    if cred.kind != "bearer":
+        # Sessions arrive with Phase 2 step 2 (user_sessions); until then nothing can check one.
+        raise Problem(401, "Sign in again.")
     required = capability if capability is not None else ("shop.read" if readonly else "ledger.post")
-    digest = sha256(token.encode("utf-8")).hexdigest()
+    digest = cred.digest
     target = "READER" if readonly else "WRITER"
     dsn = os.environ.get(f"QWIKLOG_{target}_DSN")
     if not dsn:
@@ -50,9 +84,11 @@ def session(token: str, *, readonly: bool = False, capability: str | None = None
             raise Problem(401, "A valid shop token is required.")
         if required not in ROLE_PERMISSIONS.get(identity["actor_role"], ()):
             raise Problem(403, "Your shop role does not permit this operation.")
-        shop_id = str(identity["shop_id"])
+        shop_id, actor_id = str(identity["shop_id"]), str(identity["actor_id"])
+        # One of the two hashes is set; the other is the empty string, which matches no credential.
         conn.execute(
-            "SELECT set_config('app.shop_id', %s, true), set_config('app.token_hash', %s, true)",
-            (shop_id, digest),
+            "SELECT set_config('app.shop_id', %s, true), set_config('app.token_hash', %s, true), "
+            "set_config('app.session_hash', %s, true), set_config('app.actor_id', %s, true)",
+            (shop_id, digest if cred.kind == "bearer" else "", digest if cred.kind == "session" else "", actor_id),
         )
-        yield conn, shop_id, str(identity["actor_id"])
+        yield conn, shop_id, actor_id
