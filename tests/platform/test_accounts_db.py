@@ -224,3 +224,35 @@ def test_sign_in_rehashes_old_parameters(disposable_database):
     with migrator() as conn:
         stored = conn.execute("SELECT password_hash FROM users WHERE id = %s", (user_id,)).fetchone()["password_hash"]
     assert stored != old and stored.startswith("$argon2id$")
+
+
+def test_a_session_reads_the_names_of_its_own_shops_only(disposable_database):
+    user_id, _ = person()
+    stranger, _ = person()
+    first, second, theirs = shop_with(user_id), shop_with(user_id, "viewer"), shop_with(stranger)
+    made = signed_in(user_id)
+    with psycopg.connect(os.environ["QWIKLOG_READER_DSN"], row_factory=dict_row) as conn:
+        conn.execute("SELECT set_config('app.session_hash', %s, true)", (accounts.digest(made.secret),))
+        seen = {str(row["id"]) for row in conn.execute("SELECT id FROM shops").fetchall()}
+        roles = {str(row["shop_id"]): row["role"] for row in conn.execute(
+            "SELECT * FROM qwiklog_session_memberships(%s)", (accounts.digest(made.secret),)).fetchall()}
+    assert seen == {first, second} and theirs not in seen
+    assert roles == {first: "owner", second: "viewer"}
+    accounts.logout(made.secret)
+    with psycopg.connect(os.environ["QWIKLOG_READER_DSN"], row_factory=dict_row) as conn:
+        conn.execute("SELECT set_config('app.session_hash', %s, true)", (accounts.digest(made.secret),))
+        assert conn.execute("SELECT id FROM shops").fetchall() == []
+
+
+def test_auth_counts_by_kind_identifier_and_ip(disposable_database):
+    with accounts.writer() as conn:
+        for kind, ok in (("sign_in", False), ("sign_in", False), ("sign_in", True), ("register", True)):
+            accounts.record_event(conn, kind, ok, identifier="a@b.test", ip="10.0.0.1")
+        accounts.record_event(conn, "sign_in", False, identifier="c@d.test", ip="10.0.0.1")
+        since = conn.execute("SELECT now() - interval '1 minute' AS t").fetchone()["t"]
+        counts = conn.execute("SELECT * FROM qwiklog_auth_counts('sign_in', true, %s, %s, %s)",
+                              (accounts.digest("a@b.test"), accounts.digest("10.0.0.1"), since)).fetchone()
+        registers = conn.execute("SELECT * FROM qwiklog_auth_counts('register', false, NULL, %s, %s)",
+                                 (accounts.digest("10.0.0.1"), since)).fetchone()
+    assert (counts["by_identifier"], counts["by_ip"]) == (2, 3)
+    assert registers["by_ip"] == 1

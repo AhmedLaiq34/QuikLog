@@ -211,15 +211,42 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS 
     VALUES (event_kind, event_ok, event_user, event_identifier_hash, event_ip_hash)
 $$;
 
-CREATE FUNCTION public.qwiklog_auth_failures(event_identifier_hash text, event_ip_hash text, since timestamptz)
+-- Events in a window, by identifier and by IP: failures only for sign-in, reset and invitation codes, all of
+-- them for registration (ADR 003, D8).
+CREATE FUNCTION public.qwiklog_auth_counts(event_kind text, failures_only boolean, event_identifier_hash text,
+                                           event_ip_hash text, since timestamptz)
 RETURNS TABLE (by_identifier bigint, by_ip bigint)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
     SELECT count(*) FILTER (WHERE identifier_hash = event_identifier_hash),
            count(*) FILTER (WHERE ip_hash = event_ip_hash)
     FROM public.auth_events
-    WHERE NOT ok AND at > since
+    WHERE kind = event_kind AND (NOT failures_only OR NOT ok) AND at > since
       AND (identifier_hash = event_identifier_hash OR ip_hash = event_ip_hash)
 $$;
+
+-- Who a live session is, and the shops the person belongs to (for the session body and the shop switch).
+CREATE FUNCTION public.qwiklog_session_user(session_digest text)
+RETURNS TABLE (user_id uuid, kind text, identifier text, display_name text)
+LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT u.id, u.kind, u.identifier, u.display_name
+    FROM public.qwiklog_authenticate_session(session_digest) s JOIN public.users u ON u.id = s.user_id
+$$;
+
+CREATE FUNCTION public.qwiklog_session_memberships(session_digest text)
+RETURNS TABLE (shop_id uuid, role text)
+LANGUAGE sql STABLE STRICT SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT a.shop_id, a.role
+    FROM public.user_sessions s
+    JOIN public.users u ON u.id = s.user_id
+    JOIN public.shop_actors a ON a.actor_id = s.user_id AND a.removed_at IS NULL
+    WHERE s.token_hash = session_digest AND s.revoked_at IS NULL AND s.expires_at > statement_timestamp()
+      AND u.disabled_at IS NULL
+$$;
+
+-- A person may read the names of the shops they belong to, through their live session.
+CREATE POLICY shops_member_select ON public.shops FOR SELECT TO qwiklog_writer, qwiklog_reader
+    USING (id IN (SELECT m.shop_id FROM public.qwiklog_session_memberships(
+        current_setting('app.session_hash', true)) m));
 
 REVOKE ALL ON FUNCTION
     public.qwiklog_authenticate_session(text),
@@ -232,9 +259,12 @@ REVOKE ALL ON FUNCTION
     public.qwiklog_issue_reset(text, text, timestamptz),
     public.qwiklog_redeem_reset(text, text),
     public.qwiklog_record_auth_event(text, boolean, uuid, text, text),
-    public.qwiklog_auth_failures(text, text, timestamptz)
+    public.qwiklog_auth_counts(text, boolean, text, text, timestamptz),
+    public.qwiklog_session_user(text),
+    public.qwiklog_session_memberships(text)
 FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.qwiklog_authenticate_session(text) TO qwiklog_writer, qwiklog_reader;
+GRANT EXECUTE ON FUNCTION public.qwiklog_authenticate_session(text), public.qwiklog_session_memberships(text)
+    TO qwiklog_writer, qwiklog_reader;
 GRANT EXECUTE ON FUNCTION
     public.qwiklog_register_user(text, text, text, text),
     public.qwiklog_login_record(text),
@@ -244,6 +274,7 @@ GRANT EXECUTE ON FUNCTION
     public.qwiklog_revoke_user_sessions(uuid, text),
     public.qwiklog_redeem_reset(text, text),
     public.qwiklog_record_auth_event(text, boolean, uuid, text, text),
-    public.qwiklog_auth_failures(text, text, timestamptz)
+    public.qwiklog_auth_counts(text, boolean, text, text, timestamptz),
+    public.qwiklog_session_user(text)
 TO qwiklog_writer;
 -- qwiklog_issue_reset has no grant: only the operator's command (the migrator) issues reset codes.
