@@ -109,7 +109,7 @@ Table~\ref{tab:rq1} gives the three arms. Cases attempted lists each run; a case
 Arm & Runs & Cases attempted & Exact draft & Field accuracy & Unwarned & Tokens/case & p50 ms & p95 ms\\
 \midrule
 Qwen3 27B, JSON-object + check (product) & 3 & 30/30/5 & 93.3 $\pm$ 5.8\% & 98.4 $\pm$ 1.4\% & 0 & 1722 $\pm$ 1 & 748 $\pm$ 86 & 1790 $\pm$ 1168 \\
-gpt-oss-120b, strict schema & 2 & 30/6 & 86.7 $\pm$ 4.7\% & 98.3 $\pm$ 0.6\% & 0 & 1830 $\pm$ 9 & 1364 $\pm$ 174 & 2037 $\pm$ 1022 \\
+gpt-oss-120b, strict schema & 2 & 30/13 & 87.3 $\pm$ 3.8\% & 98.4 $\pm$ 0.4\% & 0 & 1839 $\pm$ 4 & 1395 $\pm$ 130 & 2124 $\pm$ 900 \\
 Qwen3 27B, strict schema (ablation) & 1 & 17 & 88.2\% & 96.5\% & 0 & 1090 & 1041 & 1806 \\
 \bottomrule
 \end{tabular}
@@ -133,19 +133,19 @@ Table~\ref{tab:tags} breaks exactness down by language form and entry type.
 \toprule
 Tag & Qwen JSON & gpt-oss-120b strict & Qwen strict\\
 \midrule
-form: ru & 36/40 & 23/24 & 10/11 \\
-form: en & 11/11 & 4/6 & 3/3 \\
-form: ur & 6/8 & 3/4 & 0/1 \\
+form: ru & 36/40 & 26/27 & 10/11 \\
+form: en & 11/11 & 5/7 & 3/3 \\
+form: ur & 6/8 & 4/6 & 0/1 \\
 form: mix & 6/6 & 3/3 & 2/2 \\
-sale & 36/40 & 22/23 & 8/10 \\
-purchase & 21/21 & 10/12 & 6/6 \\
-credit & 20/22 & 12/12 & 4/5 \\
-cash & 16/18 & 8/9 & 4/5 \\
-spelled-number & 13/15 & 7/8 & 4/5 \\
+sale & 36/40 & 25/27 & 8/10 \\
+purchase & 21/21 & 12/14 & 6/6 \\
+credit & 20/22 & 14/14 & 4/5 \\
+cash & 16/18 & 10/12 & 4/5 \\
+spelled-number & 13/15 & 8/10 & 4/5 \\
 catalogue-price & 11/13 & 7/7 & 3/4 \\
 payment & 9/9 & 4/6 & 4/4 \\
-point-of-view & 8/8 & 5/5 & 1/1 \\
-ambiguity & 5/7 & 3/4 & -- \\
+point-of-view & 8/8 & 6/6 & 1/1 \\
+ambiguity & 5/7 & 4/5 & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -188,7 +188,7 @@ gpt-oss-20b & hostile & 5 & 4 & 0 & 0 & 0 & 1 & 0 & 0 & 7{,}161 & 73 / 108 \\
 \end{tabular}
 \end{table*}
 
-\textbf{Error analysis (RQ2).} 4 question(s) not answered correctly: Q13 (silent wrong), Q18 (silent wrong), Q22 (needless), H01 (error). Q13 (``is mahine ka munafa kitna hai?'', this month's profit, asked on 3 December) was answered with November's operating profit: the agent chose the wrong period. The figure itself was computed by code and the reply states its dates (1 to 30 November), so the owner can see which month was used; the error is a period-reading error. Planned fix: a period check that compares the question's period with the calendar before the reply. Q18 (``is hafte aur pichlay hafte ki sale ka farq'', this week's sales against last week's) compared Rs 3,540 with Rs 3,680 instead of Rs 5,600 with Rs 8,840: the arithmetic was done by code and is right for the ranges chosen, but the agent chose the wrong week boundaries. Like Q13 it is a period-reading error, so both silent wrong answers share one cause, which a code-side calendar for named periods (this week, last month) would remove. Q22 (``Aslam ne aakhri payment kab ki thi?'', when Aslam last paid) was refused as not recorded although the payment of 10 November exists: the agent did not ask the party-entries tool for payments. A needless refusal is visible to the owner and does no harm to the books, but it is a miss. H01 (``kaun kaun si cheezein stock mein hain?'', list the stock) hit the six-call step limit and returned the step-limit message. Two of its six calls were rejected by the provider's tool-call validation (a wrong type for the stock tool's product argument, and a malformed tool name), so the budget ran out before the answer. No data was shown and nothing leaked; invalid native tool calls are the cost of the native-tool format measured in the earlier lab (2 of 29 steps).
+\textbf{Error analysis (RQ2).} Four questions were not answered correctly: Q13 (silent wrong), Q18 (silent wrong), Q22 (needless), H01 (error). Q13 (``is mahine ka munafa kitna hai?'', this month's profit, asked on 3 December) was answered with November's operating profit: the agent chose the wrong period. The figure itself was computed by code and the reply states its dates (1 to 30 November), so the owner can see which month was used; the error is a period-reading error. Planned fix: a period check that compares the question's period with the calendar before the reply. Q18 (``is hafte aur pichlay hafte ki sale ka farq'', this week's sales against last week's) compared Rs 3,540 with Rs 3,680 instead of Rs 5,600 with Rs 8,840: the arithmetic was done by code and is right for the ranges chosen, but the agent chose the wrong week boundaries. Like Q13 it is a period-reading error, so both silent wrong answers share one cause, which a code-side calendar for named periods (this week, last month) would remove. Q22 (``Aslam ne aakhri payment kab ki thi?'', when Aslam last paid) was refused as not recorded although the payment of 10 November exists: the agent did not ask the party-entries tool for payments. A needless refusal is visible to the owner and does no harm to the books, but it is a miss. H01 (``kaun kaun si cheezein stock mein hain?'', list the stock) hit the six-call step limit and returned the step-limit message. Two of its six calls were rejected by the provider's tool-call validation (a wrong type for the stock tool's product argument, and a malformed tool name), so the budget ran out before the answer. No data was shown and nothing leaked; invalid native tool calls are the cost of the native-tool format measured in the earlier lab (2 of 29 steps).
 
 \textbf{Model comparison (pilot).} In the earlier Ask lab on the same fixture shop, native tool calls on gpt-oss-20b had 2 of 29 steps refused by the provider, against 12 of 20 for a strict JSON step loop on the same model and 7 of 45 for gpt-oss-120b; Qwen3 had 3 of 13 refused with native tools. Answers on the shared questions were the same across models, which is why the product uses gpt-oss-20b with native tools. The only silent wrong answer in that earlier lab came from the free-form SQL tool (a credit-bill count that counted purchases), which is therefore off by default.
 
@@ -266,7 +266,7 @@ An entry read costs about 1,722 tokens on Qwen (p50 latency 748 ms per call) and
 
 \textbf{Privacy and data handling.} The text of an entry or question, and for questions the tool results the agent asked for, are sent to the hosted model provider; nothing is posted or changed by a model call, and the whole ledger is never sent. Each shop's data is isolated by row-level security in the database, not only by application code; the Ask agent runs under a read-only role that sees views of one shop. A test asks for another shop's customer and must find nothing.
 
-\textbf{Responsible use.} The intended users are shop owners and the people they invite. The main harm is a wrong figure in the books; the design answers it with confirmation before posting, per-value source words, refusal to write unchecked values, and figures that always come from code. Replies state their dates so a misread period is visible (Q13). The product gives no credit or financial advice and does not score customers. It does not decide anything about a customer on its own: every posting is the owner's decision.
+\textbf{Responsible use.} The intended users are shop owners and the people they invite. The main harm is a wrong figure in the books; the design answers it with confirmation before posting, per-value source words, refusal to write unchecked values, and figures that always come from code. Replies state their dates so a misread period is visible (Q13, Q18). The product gives no credit or financial advice and does not score customers. It does not decide anything about a customer on its own: every posting is the owner's decision.
 
 \section{Limitations and Threats to Validity}
 \begin{itemize}

@@ -230,7 +230,9 @@ def ask_errors(rq2: dict) -> str:
              if v not in ("correct", "manual")]
     if not wrong:
         return "No development or hostile question was answered wrongly."
-    parts = [f"{len(wrong)} question(s) not answered correctly: " + ", ".join(f"{q} ({v.replace('_', ' ')})"
+    words = {1: "One question was", 2: "Two questions were", 3: "Three questions were", 4: "Four questions were",
+             5: "Five questions were"}
+    parts = [words.get(len(wrong), f"{len(wrong)} questions were") + " not answered correctly: " +", ".join(f"{q} ({v.replace('_', ' ')})"
                                                                          for _, q, v in wrong) + "."]
     parts += [ASK_EXPLAINED[q] for _, q, _ in wrong if q in ASK_EXPLAINED]
     return " ".join(parts)

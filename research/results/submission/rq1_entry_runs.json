@@ -56,15 +56,15 @@
   },
   {
    "run": "entry-oss120-run2.jsonl",
-   "attempted": 6,
-   "not_attempted": 24,
-   "exact": 0.8333333333333334,
+   "attempted": 13,
+   "not_attempted": 17,
+   "exact": 0.8461538461538461,
    "schema_valid": 1.0,
-   "field_acc": 0.9791666666666666,
+   "field_acc": 0.9813084112149533,
    "unwarned_wrong": 0,
-   "tokens_per_case": 1823.3333333333333,
-   "p50_ms": 1241.5,
-   "p95_ms": 1314,
+   "tokens_per_case": 1841.8461538461538,
+   "p50_ms": 1303,
+   "p95_ms": 1487,
    "refused": 0
   }
  ],

@@ -31,7 +31,7 @@ Print the HTML to PDF with any Chromium browser, for example:
 | RQ1 qwen-strict (ablation) | `evals/replies/g1-strict-entry.jsonl` (4 Dec 2026; refused requests were not saved) |
 | RQ2 gpt-oss-20b | `evals/replies/study/ask-oss20-dev.jsonl`, `evals/replies/study/ask-oss20-hostile.jsonl` |
 
-Each line holds the model id, prompt hash, schema hash, raw reply, tokens and latency. Runs that stopped early (provider daily limit or the submission deadline) are listed as cases attempted; a case not attempted is never scored.
+Each line holds the model id, prompt hash, schema hash, raw reply, tokens and latency. Runs that stopped early (provider daily limit or the submission deadline) are listed as cases attempted; a case not attempted is never scored. On 6 December 2026 the free-tier daily token limit stopped Qwen run 3 after 5 cases and gpt-oss-120b run 2 after 13 cases (run 3 could not start), so the final counts are qwen-json 30/30/5 and oss120-strict 30/13.
 
 ## Re-running the live experiment (spends free-tier quota)
 
