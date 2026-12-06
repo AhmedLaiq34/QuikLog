@@ -13,6 +13,7 @@ import pytest
 
 from qwiklog.platform import manage
 from tests.groq_stub import stub_groq
+from tests.ask.scripted import aslam_balance, script
 
 pytestmark = pytest.mark.anyio
 
@@ -241,8 +242,9 @@ async def test_cash_sale_without_an_amount_is_paid_in_full(client, groq):
     assert (await draft(client, CASH_WORDS))["payload"]["paid_paisa"] == 30000
 
 
-async def test_abhi_missed_by_the_model_does_not_ask_for_a_period(client, groq):
-    groq({"operation": "receivable", "entity": "Aslam", "period": None, "unit": None, "whole_shop": False})
+async def test_abhi_missed_by_the_model_does_not_ask_for_a_period(client, monkeypatch):
+    await named(client, "parties", "Aslam")
+    script(monkeypatch, aslam_balance())
     response = await client.post("/api/ask", json={"question": "Aslam se abhi kitne paise lene hain?"})
     assert response.json()["status"] == "answered", response.text
 

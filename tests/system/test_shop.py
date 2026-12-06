@@ -8,6 +8,7 @@ import pytest
 from qwiklog import research
 from qwiklog.platform.catalog import catalog
 from qwiklog.platform.db import session
+from tests.ask.scripted import aslam_balance, script
 
 pytestmark = pytest.mark.anyio
 
@@ -17,7 +18,7 @@ def ok(response):
     return response.json()
 
 
-async def test_review_post_retry_and_trace(client, recorded):
+async def test_review_post_retry_and_trace(client, recorded, monkeypatch):
     assert ok(await client.get("/api/summary"))["cash_paisa"] == 100000
     product = ok(await client.post("/api/products", json={"name": "Tea", "unit": "packet", "sale_price_paisa": 20000}))
     products = ok(await client.get("/api/catalog"))["products"]
@@ -53,8 +54,9 @@ async def test_review_post_retry_and_trace(client, recorded):
             summary["receivable_paisa"], summary["inventory_paisa"]) == (0, 30000, 20000, 30000, 80000)
     assert next(p["quantity"] for p in summary["stock"] if "Milk" in p["name"]) == "8"
     question = "aaj Aslam ka kitna udhaar baqi hai?"
+    script(monkeypatch, aslam_balance())
     answer = ok(await client.post("/api/ask", json={"question": question}))
-    assert (answer["status"], answer["value"], answer["evidence"]) == ("answered", 30000, [posted["event_id"]])
+    assert (answer["status"], answer["figures"][0]["raw"]) == ("answered", 30000)
     # The experiment runs outside the API, here against the same posted books.
     token = client.headers["Authorization"].removeprefix("Bearer ")
     with session(token, readonly=True) as (conn, shop, _):

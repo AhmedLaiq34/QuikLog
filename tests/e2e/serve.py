@@ -18,13 +18,32 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 import uvicorn
 
+from tests.ask.scripted import _default_reply, _json_reply, _message, _tool_call
 from tests.groq_stub import URL, agree, chat_response, recorded_replies, role_of
 
 DSN_NAMES = ("QWIKLOG_MIGRATOR_DSN", "QWIKLOG_WRITER_DSN", "QWIKLOG_READER_DSN")
 REPLIES = recorded_replies()
 
 
+ASLAM = [("find_records", {"kind": "party", "search_words": ["Aslam"]}), ("balance", {"party": "r1"}),
+         ("finish", {"status": "answered", "figures": ["f1"]})]
+
+
+def scripted_ask(request):
+    """The Ask agent, scripted: a question naming Aslam finds him, reads his balance and finishes; any other
+    question is refused as unsupported. The reply sentence places every label it is given."""
+    if "response_format" in request:
+        return _json_reply(_default_reply(request))
+    asked = " ".join(m["content"] or "" for m in request["messages"] if m["role"] == "user")
+    steps = ASLAM if "Aslam" in asked else [("finish", {"status": "refuse", "refuse_reason": "unsupported"})]
+    done = sum(1 for m in request["messages"] if m["role"] == "tool")
+    name, arguments = steps[min(done, len(steps) - 1)]
+    return _message(None, [_tool_call(done, name, arguments)])
+
+
 def recorded(url, **kwargs):
+    if url == URL and ("tools" in kwargs["json"] or role_of(kwargs["json"]) == "reply"):
+        return scripted_ask(kwargs["json"])
     words = kwargs["json"]["messages"][-1]["content"]
     if url == URL and role_of(kwargs["json"]) == "review":
         return chat_response(agree(words))

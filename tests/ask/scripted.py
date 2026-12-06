@@ -79,6 +79,12 @@ def _json_reply(words):
         "usage": {"total_tokens": TOKENS, "prompt_tokens": 0, "completion_tokens": TOKENS}})
 
 
+def aslam_balance():
+    """The agent finds Aslam, reads his balance and answers with it (the system tests' Ask question)."""
+    return [call("find_records", {"kind": "party", "search_words": ["Aslam"]}), call("balance", {"party": "r1"}),
+            call("finish", {"status": "answered", "figures": ["f1"]})]
+
+
 def script(monkeypatch, steps):
     """Answer model calls from `steps` in order. Returns the request bodies sent."""
     queue, requests = list(steps), []

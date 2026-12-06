@@ -31,9 +31,10 @@ test("buy on credit, sell on credit, take a payment and ask the balance", async 
 
   await open(page, "Ask Qwiklog");
   await page.getByLabel("Your question").fill("Aslam se abhi kitne paise lene hain?");
-  await page.getByRole("button", { name: "Ask question" }).click();
-  await expect(page.getByText(/Balance owed for Aslam .* is PKR 200\.00\./)).toBeVisible();
-  await expect(page.getByRole("button", { name: /^View receipt for event/ }).filter({ visible: true })).toHaveCount(2);
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  const answer = page.getByRole("region", { name: "Answer" });
+  await expect(answer.getByRole("heading", { name: "Answer" })).toBeVisible();
+  await expect(answer.locator("strong").filter({ hasText: "Rs 200.00" })).toBeVisible();
 
   const books = await summary(page, shop.owner);
   expect(books).toMatchObject({ receivable_paisa: 20000, payable_paisa: 100000, net_sales_paisa: 30000 });
@@ -70,6 +71,6 @@ test("a viewer reads the books but cannot draft an entry or ask", async ({ page,
   await expect(page.getByRole("alert").filter({ hasText: "does not permit" })).toBeVisible();
   await open(page, "Ask Qwiklog");
   await page.getByLabel("Your question").fill("Aslam se abhi kitne paise lene hain?");
-  await page.getByRole("button", { name: "Ask question" }).click();
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "does not permit" }).filter({ visible: true })).toBeVisible();
 });

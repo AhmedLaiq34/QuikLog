@@ -18,6 +18,7 @@ from httpx import ASGITransport, AsyncClient
 from qwiklog.main import app
 from qwiklog.platform.manage import create_shop
 from tests.groq_stub import stub_groq
+from tests.ask.scripted import aslam_balance, script
 
 pytestmark = pytest.mark.anyio
 
@@ -360,11 +361,10 @@ async def test_the_milk_fixture_noors_partial_purchase_and_aslams_200_balance(cl
     assert (await client.get("/api/reports/trial-balance")).json()["total_paisa"] == 0
     assert (await client.get("/api/events/" + receipt)).json()["allocations"][0]["invoice_id"] == sale
 
-    # Ask reads the same books, through the recorded reply for the words (no model is called).
-    stub_groq(monkeypatch)
+    # Ask reads the same books, through a scripted agent (no model is called).
+    script(monkeypatch, aslam_balance())
     answer = (await client.post("/api/ask", json={"question": "aaj Aslam ka kitna udhaar baqi hai?"})).json()
-    assert (answer["status"], answer["value"]) == ("answered", 20000)
-    assert set(answer["evidence"]) == {sale, receipt}
+    assert (answer["status"], answer["figures"][0]["raw"]) == ("answered", 20000)
 
 
 async def test_the_milk_return_fixture_of_the_build_plan(client, monkeypatch):
