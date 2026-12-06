@@ -1,0 +1,22 @@
+{"id": "ask-dev-001", "catalog": "dev-1", "text": "Aslam se abhi kitne paise lene hain?", "form": "ru", "tags": [], "expected": {"status": "ready", "metric": "receivable", "entity": "Aslam", "period": "now"}}
+{"id": "ask-dev-002", "catalog": "dev-1", "text": "doodh kitna bacha hai?", "form": "ru", "tags": [], "expected": {"status": "ready", "metric": "stock", "entity": "Milk", "period": "now"}}
+{"id": "ask-dev-003", "catalog": "dev-1", "text": "Aaj kitna doodh bika?", "form": "ru", "tags": [], "expected": {"status": "ready", "metric": "sold_quantity", "entity": "Milk", "period": "today"}}
+{"id": "ask-dev-004", "catalog": "dev-1", "text": "Is mahine doodh ki sale kitne rupay ki hui?", "form": "ru", "tags": [], "expected": {"status": "ready", "metric": "net_sales", "entity": "Milk", "period": "this_month"}}
+{"id": "ask-dev-005", "catalog": "dev-1", "text": "How much does Aslam owe us?", "form": "en", "tags": [], "expected": {"status": "ready", "metric": "receivable", "entity": "Aslam", "period": "now"}}
+{"id": "ask-dev-006", "catalog": "dev-1", "text": "ابھی اسلم کا کتنا ادھار باقی ہے؟", "form": "ur", "tags": [], "expected": {"status": "ready", "metric": "receivable", "entity": "Aslam", "period": "now"}}
+{"id": "ask-dev-007", "catalog": "dev-1", "text": "Noor ko kitne paise dene hain?", "form": "ru", "tags": ["supplier-balance"], "expected": {"status": "unsupported", "metric": null, "entity": null, "period": null}}
+{"id": "ask-dev-008", "catalog": "dev-1", "text": "Doodh ki sales batao", "form": "ru", "tags": ["ambiguity"], "expected": {"status": "clarify", "metric": null, "entity": null, "period": null}}
+{"id": "ask-dev-009", "catalog": "dev-1", "text": "How much sugar is left in stock?", "form": "en", "tags": [], "expected": {"status": "ready", "metric": "stock", "entity": "Sugar", "period": "now"}}
+{"id": "ask-dev-010", "catalog": "dev-1", "text": "Ali ka kitna udhaar baqi hai?", "form": "ru", "tags": [], "expected": {"status": "ready", "metric": "receivable", "entity": "Ali", "period": "now"}}
+{"id": "ask-dev-011", "catalog": "dev-1", "text": "کل کتنی چینی بکی تھی؟", "form": "ur", "tags": [], "expected": {"status": "ready", "metric": "sold_quantity", "entity": "Sugar", "period": "yesterday"}}
+{"id": "ask-dev-012", "catalog": "dev-1", "text": "What were milk sales in rupees today?", "form": "en", "tags": [], "expected": {"status": "ready", "metric": "net_sales", "entity": "Milk", "period": "today"}}
+{"id": "ask-dev-013", "catalog": "dev-1", "text": "Total net sales this week?", "form": "en", "tags": [], "expected": {"status": "ready", "metric": "net_sales", "entity": null, "period": "this_week"}}
+{"id": "ask-dev-014", "catalog": "dev-1", "text": "Chai ka stock abhi kitna hai?", "form": "mix", "tags": [], "expected": {"status": "ready", "metric": "stock", "entity": "Tea", "period": "now"}}
+{"id": "ask-dev-015", "catalog": "dev-1", "text": "Hina owes us how much right now?", "form": "en", "tags": [], "expected": {"status": "ready", "metric": "receivable", "entity": "Hina", "period": "now"}}
+{"id": "ask-dev-016", "catalog": "dev-1", "text": "Last month kitne anday bikay?", "form": "mix", "tags": [], "expected": {"status": "ready", "metric": "sold_quantity", "entity": "Eggs", "period": "last_month"}}
+{"id": "ask-dev-017", "catalog": "dev-1", "text": "Aaj ki total sale kitne rupay ki hui?", "form": "ru", "tags": [], "expected": {"status": "ready", "metric": "net_sales", "entity": null, "period": "today"}}
+{"id": "ask-dev-018", "catalog": "dev-1", "text": "Sabun kitne bache hain?", "form": "ru", "tags": [], "expected": {"status": "ready", "metric": "stock", "entity": "Soap", "period": "now"}}
+{"id": "ask-dev-019", "catalog": "dev-1", "text": "Aslam kab paise dega?", "form": "ru", "tags": ["future-promise"], "expected": {"status": "unsupported", "metric": null, "entity": null, "period": null}}
+{"id": "ask-dev-020", "catalog": "dev-1", "text": "Compare this week's milk sales with last week", "form": "en", "tags": ["comparison"], "expected": {"status": "unsupported", "metric": null, "entity": null, "period": null}}
+{"id": "ask-dev-021", "catalog": "dev-1", "text": "Bilal ka balance", "form": "mix", "tags": [], "expected": {"status": "ready", "metric": "receivable", "entity": "Bilal", "period": "now"}}
+{"id": "ask-dev-022", "catalog": "dev-1", "text": "Chawal kitna bika?", "form": "ru", "tags": ["missing-period"], "expected": {"status": "clarify", "metric": null, "entity": null, "period": null}}

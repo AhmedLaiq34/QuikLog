@@ -59,6 +59,14 @@ def replies_path(suite, split):
     return ROOT / "replies" / f"{suite}-{split}.jsonl"
 
 
+def cases_path(suite, split):
+    """The old Ask cases are evals/ask/legacy-dev.jsonl (scored by ask_fields until Phase 4 step 22); the new
+    Ask sets (evals/ask/dev.jsonl and the rest) have their own scorer (step 15)."""
+    if suite == "ask-legacy":
+        return ROOT / "ask" / f"legacy-{split}.jsonl"
+    return ROOT / suite / f"{split}.jsonl"
+
+
 # --- live recording ---------------------------------------------------------------------------
 
 def evaluation_shop(snapshot):
@@ -606,7 +614,7 @@ def report_graph(cases, items, *, verbose):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--suite", choices=("entry", "ask", "graph", "periods"), required=True)
+    parser.add_argument("--suite", choices=("entry", "ask-legacy", "graph", "periods"), required=True)
     parser.add_argument("--split", default="dev")
     parser.add_argument("--live", action="store_true", help="call Groq for cases without a saved reply")
     parser.add_argument("--replies", type=Path, help="reply file to record to and score")
@@ -634,7 +642,7 @@ def main(argv=None):
             parser.error(f"No saved cases at {path}. Run once with --live.")
         report_graph(cases, load(path), verbose=not args.quiet)
         return
-    cases = load(ROOT / args.suite / f"{args.split}.jsonl")
+    cases = load(cases_path(args.suite, args.split))
     path = args.replies or replies_path(args.suite, args.split)
     if args.live:
         record(args.suite, cases, path)
