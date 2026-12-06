@@ -93,6 +93,7 @@ class Session:
     sql_rejections: int = 0
     finish: dict | None = None      # the checked arguments of the tool "finish", once called
     carried: dict[str, Carried] = field(default_factory=dict)    # earlier turns' figures, not yet re-run
+    passages: dict[str, object] = field(default_factory=dict)    # h labels: help passages search_help returned
 
     def ref(self, kind, id, name, *, unit=None, exact=False, from_search=False) -> Ref:
         """The record's ref. A record found again keeps its first ref (an exact match is remembered, and a fixed
@@ -128,5 +129,14 @@ class Session:
         """For periods.resolve: a period may name a date label a tool returned."""
         return {label: d.value for label, d in self.dates.items()}
 
+    def passage(self, passage) -> str:
+        """The passage's h label; a passage found again keeps its first label."""
+        for label, known in self.passages.items():
+            if known.id == passage.id:
+                return label
+        label = _next("h", self.passages)
+        self.passages[label] = passage
+        return label
+
     def labels(self) -> list[str]:
-        return [*self.refs, *self.figures, *self.carried, *self.dates]
+        return [*self.refs, *self.figures, *self.carried, *self.dates, *self.passages]

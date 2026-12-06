@@ -1,0 +1,17 @@
+{
+ "id": "voice",
+ "title": "Speaking an entry",
+ "version": 1,
+ "text": "Tap the microphone and say the sale as you would tell a helper. The app writes a draft for you to check. Nothing is posted until you confirm the draft.",
+ "asks": [
+  "bol kar entry kaise karun",
+  "awaaz se sale likhna",
+  "آواز سے اندراج",
+  "can I speak an entry"
+ ],
+ "sources": [
+  "services/api/qwiklog/capture.py"
+ ],
+ "checks": [],
+ "reviewed_by": null
+}

@@ -65,6 +65,9 @@ def material(question: str, status: str, session: Session, finish: dict) -> str:
         lines.append(f"Ask: {finish['clarify_question']}")
     if finish["status"] == "refuse":
         lines.append(f"Reason: {REASONS[finish['refuse_reason']]}")
+    for label in finish.get("passages", []):
+        passage = session.passages[label]
+        lines.append(f"Help passage (explain from it, in the question's language): {passage.title}. {passage.text}")
     labels = chosen(finish)
     if labels:
         lines.append("Labels:")
@@ -74,7 +77,7 @@ def material(question: str, status: str, session: Session, finish: dict) -> str:
     return "\n".join(lines)
 
 
-def guard(text: str, chosen_labels: list[str], known: set[str], *, answered: bool) -> list[str]:
+def guard(text: str, chosen_labels: list[str], known: set[str], *, answered: bool, cites: bool = False) -> list[str]:
     """Problems (fixed phrases), empty when the reply passes. Characters only: it never reads words."""
     problems = []
     rest = PLACEHOLDER.sub("", text)
@@ -85,7 +88,7 @@ def guard(text: str, chosen_labels: list[str], known: set[str], *, answered: boo
         problems.append("unknown label")
     if any(label not in used for label in chosen_labels):
         problems.append("label left out")
-    if answered and not used:
+    if answered and not used and not cites:
         problems.append("answered with no figure")
     if "{" in rest or "}" in rest:
         problems.append("stray brace")
@@ -154,7 +157,8 @@ def write(question: str, status: str, session: Session, finish: dict, steps: lis
                 if step["latency_ms"] is None:
                     step["latency_ms"] = round((time.monotonic() - started) * 1000)
                 steps.append(step)
-        problems = ["no reply"] if text is None else guard(text, labels, known, answered=answered)
+        problems = ["no reply"] if text is None else guard(text, labels, known, answered=answered,
+                                                                       cites=bool(finish.get("passages")))
         steps.append({"node": "ask_guard", "status": "ok" if not problems else "failed",
                       "parsed": {"attempt": attempt, "problems": problems}})
         if not problems:

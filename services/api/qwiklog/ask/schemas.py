@@ -50,7 +50,8 @@ DESCRIPTIONS: dict[str, tuple[type[BaseModel], str]] = {
                       "Returns r labels for entries and names the kinds the party has."),
     "entry_detail": (t.EntryDetailArgs, "The item lines of one entry (an r label from party_entries)."),
     "difference": (t.DifferenceArgs, "a minus b for two figure labels in the same unit, worked out exactly."),
-    "finish": (t.Finish, "End the question. answered: the f, u, d or r labels the reply uses. clarify: one "
+    "finish": (t.Finish, "End the question. answered: the f, u, d or r labels the reply uses (and passages: h "
+               "labels, for a help answer). clarify: one "
                "question with no digit, and r or f labels as options. refuse: a reason."),
 }
 
@@ -106,13 +107,20 @@ QUERY = (t.QueryArgs, "Last resort when no tool fits: one PostgreSQL SELECT over
          "purpose: what it finds, no digit.")
 
 
+SEARCH_HELP = (t.SearchHelpArgs, "How the app works (not the shop's figures): English search words. Returns up to "
+               "three help passages as h labels with their text.")
+
+
 def tool_specs(*, sql: bool = True, help: bool = False) -> list[dict]:
     """The tools for one question. `query` is left out when `sql` is false (QWIKLOG_ASK_SQL=0); `search_help`
-    (step 17) when there is no help index, and it is not built yet."""
+    (step 17) is added only when a help index is set (QWIKLOG_ASK_HELP_INDEX)."""
     tools = dict(DESCRIPTIONS)
+    finish = tools.pop("finish")
     if sql:
-        tools = {**{name: item for name, item in tools.items() if name != "finish"}, "query": QUERY,
-                 "finish": tools["finish"]}
+        tools["query"] = QUERY
+    if help:
+        tools["search_help"] = SEARCH_HELP
+    tools["finish"] = finish
     return [{"type": "function", "function": {"name": name, "description": text, "parameters": parameters(model)}}
             for name, (model, text) in tools.items()]
 

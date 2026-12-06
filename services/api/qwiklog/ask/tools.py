@@ -4,7 +4,7 @@ Step 7 builds the core (`Tools.run`) and `find_records`, `balance` and `stock`; 
 (`sales`, `sales_by_day`, `sales_by_customer`, `credit_bills`); step 9 the books (`purchases`, `expenses`,
 `profit`, `money_in`); step 10 the lists (`ranking`, `party_entries`, `entry_detail`), `difference` and
 `finish`; step 11 the guarded SQL search `query` (its figures are u labels, never authoritative).
-`search_help` follows in step 17.
+Step 17 adds `search_help` (help passages as h labels), present only when a help index is set.
 Every tool validates its arguments with a strict pydantic model, resolves the refs it was given, reads through
 `AskReader` (the Ask role, read-only, one shop) and answers with one line per label (section 2.2). The
 `compute_*` functions are the same reads by id, with no refs and no text, for code such as the dashboard.
@@ -22,6 +22,7 @@ import psycopg
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from qwiklog.ask import format as fmt
+from qwiklog.ask import help_index
 from qwiklog.ask.errors import InvalidStep, SearchUnusable, ToolError
 from qwiklog.ask.labels import Ref, Session
 from qwiklog.ask.periods import Period, resolve
@@ -137,6 +138,10 @@ class DifferenceArgs(_Args):
 
 
 ClarifyText = Annotated[str, StringConstraints(min_length=1, max_length=300)]
+
+
+class SearchHelpArgs(_Args):
+    words: Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
 
 class QueryArgs(_Args):
@@ -471,7 +476,8 @@ class Tools:
     """One question's tools. `run` never raises for a refusal: it returns the text the model reads. Only a second
     rejected search raises (SearchUnusable), which ends the question."""
 
-    def __init__(self, reader: AskReader, today: date, session: Session | None = None, *, sql: bool | None = None):
+    def __init__(self, reader: AskReader, today: date, session: Session | None = None, *, sql: bool | None = None,
+                 help: help_index.HelpIndex | None | bool = None):
         self.reader = reader
         self.today = today
         self.session = session or Session(today)
@@ -495,6 +501,10 @@ class Tools:
         }
         if sql_enabled() if sql is None else sql:
             self._tools["query"] = (QueryArgs, self.query)
+        # The help index: the one QWIKLOG_ASK_HELP_INDEX names when not given (False: none). No index, no tool.
+        self.help = help_index.current() if help is None else (help or None)
+        if self.help is not None:
+            self._tools["search_help"] = (SearchHelpArgs, self.search_help)
 
     @property
     def names(self) -> list[str]:
@@ -901,12 +911,16 @@ class Tools:
         for label in [*args.figures, *args.options]:
             if label not in known:
                 raise InvalidStep(f'unknown label "{label}". Use labels the tools returned.')
+            if label in self.session.passages:
+                raise ToolError(f"{label} is a help passage: name it in passages, not figures or options.")
         for label in args.options:
             if label[0] not in "rf":
                 raise ToolError(f"options are record or figure labels, not {label}.")
         for label in args.passages:
             if not label.startswith("h"):
                 raise ToolError(f"passages are h labels, not {label}.")
+            if label not in self.session.passages:
+                raise InvalidStep(f'unknown passage "{label}". Use h labels search_help returned.')
         if args.status == "answered" and not (args.figures or args.passages):
             raise ToolError("an answer names the figures or passages it uses.")
         if args.status != "clarify" and (args.clarify_question or args.options):
@@ -926,6 +940,13 @@ class Tools:
         self.session.finish = args.model_dump(mode="json")
         return "Finished."
 
+
+    def search_help(self, args: SearchHelpArgs) -> str:
+        """Up to three help passages (step 17). A passage explains the app; it never gives a figure."""
+        found = self.help.search(args.words, k=3)
+        if not found:
+            return "No help passage matches."
+        return "\n\n".join(f"{self.session.passage(passage)}: {passage.title}\n{passage.text}" for passage in found)
 
     # --- the SQL search (step 11) ---------------------------------------------------------------------------
 
