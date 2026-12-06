@@ -43,3 +43,7 @@ Contributed to migration 010's Ask views and the read-only `qwiklog_ask_reader` 
 ### 9. Fixed read tools
 
 Worked on the fixed tools the Ask agent can call, including `find_records`, `balance`, `stock`, `sales`, `ranking`, and `difference`. The application runs defined queries and PostgreSQL computes the ledger figures the tool results cite. [Fixed tool implementation](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ask/tools.py) [Tool schema tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ask/test_tool_schemas.py)
+
+### 10. Guarded SQL search
+
+Worked on the guarded, read-only SQL tool. A result derived from the search is classified as unchecked. Application code attaches the fixed notice to the answer and its flagged cards so users can verify the underlying entries. [SQL guard](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ask/sqlguard.py) [Response marker](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ask/response.py) [Marker tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ask/test_response.py)
