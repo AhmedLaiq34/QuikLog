@@ -123,7 +123,9 @@ def record(suite, cases, path):
                 if wait > 300:
                     raise SystemExit(f"Stopped at {case['id']}: {response.json()['detail']} Saved replies are kept.")
                 refusals += 1
-                time.sleep(wait + 1)
+                # At least a minute: a refusal part-way through a draft (the review step) is retried from the
+                # read step, so a short wait spends the read again and is refused again at the same step.
+                time.sleep(max(wait, 60) + 1)
             with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"], row_factory=dict_row) as conn:
                 row = conn.execute("SELECT model, prompt_hash, schema_hash, raw_output, status, error, created_at"
                                    " FROM interpretations WHERE shop_id = %s ORDER BY created_at DESC LIMIT 1",
