@@ -321,56 +321,99 @@ _INVALID = "Groq returned an incomplete or invalid result."
 
 
 def completion(role, instruction, text, response_format, output_tokens, *, check=None):
-    """One model call. `check`, if given, takes the parsed reply and raises ValueError (pydantic's
-    ValidationError is one) when its shape is wrong. It runs on Qwen only (JSON-object mode); other models
-    are strict and the caller validates anyway. A refused or wrong-shaped Qwen reply is asked for once
-    more, with the reason; if the second reply is still the wrong shape it is returned, so the caller's own
-    validation gives its specific message. A reply Groq refused twice, or once on another model, is a 502."""
+    """One model call with one system and one user message. `check`, if given, takes the parsed reply and raises
+    ValueError (pydantic's ValidationError is one) when its shape is wrong. It runs on Qwen only (JSON-object
+    mode); other models are strict and the caller validates anyway. A refused or wrong-shaped Qwen reply is
+    asked for once more, with the reason; if the second reply is still the wrong shape it is returned, so the
+    caller's own validation gives its specific message. A reply Groq refused twice, or once on another model,
+    is a 502."""
+    messages = [{"role": "system", "content": instruction}, {"role": "user", "content": text}]
+    return chat(role, messages, output_tokens, response_format=response_format, check=check)
+
+
+def chat(role, messages, output_tokens, *, response_format=None, tools=None, check=None):
+    """The general call (Task G, G3): a message history, and exactly one of `response_format` and `tools`.
+
+    messages[0] is the system message. With response_format the result is (parsed JSON object, meta), exactly
+    as `completion`. With tools, tool_choice is "required" and no response_format is sent on any model; the
+    result is ({"content": str | None, "tool_calls": [...]}, meta). A Groq refusal of a tool step raises
+    InvalidReply to the caller, with no re-ask and no 502. meta = {"usage", "provider_model", "model", "role"}."""
     if role not in ROLES:
         raise ValueError("Unknown model role")
+    if (response_format is None) == (tools is None):
+        raise ValueError("Give exactly one of response_format and tools")
+    _check_messages(messages)
     if role != "research" and not _uuid((_context.get() or (None, None, None))[1]):
         # Every shop call counts against that shop's allowance, so none may go uncounted.
         raise Problem(503, "This model call does not name its shop, so it was refused.")
     if _context.get() is None:
         with trace():
-            return completion(role, instruction, text, response_format, output_tokens, check=check)
+            return chat(role, messages, output_tokens, response_format=response_format, tools=tools, check=check)
+    if tools is not None:
+        return _attempt(role, messages, None, tools, output_tokens, None)
     try:
-        return _attempt(role, instruction, text, response_format, output_tokens, check)
+        return _attempt(role, messages, response_format, None, output_tokens, check)
     except (InvalidReply, _Rejected) as err:
         if not (model_name(role).startswith("qwen/") and response_format.get("type") == "json_schema"):
             raise Problem(502, _INVALID) from None
         reason = " ".join(str(err).split())[:300]
     note = f"\n\nYour previous reply was rejected: {reason}. Reply again with JSON matching the schema."
+    again = [{**messages[0], "content": messages[0]["content"] + note}, *messages[1:]]
     try:
-        return _attempt(role, instruction + note, text, response_format, output_tokens, check, final=True)
+        return _attempt(role, again, response_format, None, output_tokens, check, final=True)
     except InvalidReply:
         raise Problem(502, _INVALID) from None
 
 
-def _attempt(role, instruction, text, response_format, output_tokens, check, final=False):
+def _check_messages(messages):
+    """system first; user, assistant and tool after it; a tool message answers a call the assistant made."""
+    if not messages or not isinstance(messages[0], dict) or messages[0].get("role") != "system":
+        raise ValueError("The first message must be the system message")
+    calls = set()
+    for message in messages[1:]:
+        role = message.get("role") if isinstance(message, dict) else None
+        if role == "assistant":
+            calls = {call.get("id") for call in message.get("tool_calls") or []}
+        elif role == "tool":
+            if message.get("tool_call_id") not in calls:
+                raise ValueError("A tool message must answer a tool call of the assistant message before it")
+        elif role != "user":
+            raise ValueError("Messages after the first are user, assistant or tool messages")
+
+
+def _hash(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _attempt(role, messages, response_format, tools, output_tokens, check, final=False):
     model, key = model_settings(role)
+    instruction = messages[0]["content"]
     original_format = response_format
-    json_mode = model.startswith("qwen/") and response_format.get("type") == "json_schema"
+    json_mode = (response_format is not None and model.startswith("qwen/")
+                 and response_format.get("type") == "json_schema")
     if json_mode:
         # Qwen's strict mode is refused by Groq on ~18% of calls (Dec 2026); JSON-object mode with code checking the shape was not. Remove when strict mode is reliable again.
         schema = response_format["json_schema"]["schema"]
         instruction += ("\n\nReply with one JSON object only, no other text. It must match this JSON Schema exactly:\n"
                         + json.dumps(schema, ensure_ascii=False, separators=(",", ":")))
         response_format = {"type": "json_object"}
+    shape = json.dumps(tools if tools is not None else original_format, sort_keys=True)
     exchange = _exchange.get()
     if exchange is None:
         exchange = {}
     for field in ("tokens", "latency_ms"):  # not "key": that is the API key
         exchange.pop(field, None)  # never an earlier call's figures
-    exchange.update(model=model, prompt_hash=hashlib.sha256(instruction.encode()).hexdigest(),
-                    schema_hash=hashlib.sha256(json.dumps(original_format, sort_keys=True).encode()).hexdigest())
+    exchange.update(model=model, prompt_hash=_hash(instruction), schema_hash=_hash(shape))
     limits = _limits(model)
     if role == "numbers":  # its cap is sized for the reply alone, whichever model reads it
         output_tokens += _reasoning_room(role, model)
     output_tokens = min(output_tokens, limits.get("OTPM", output_tokens))
-    messages = [{"role": "system", "content": instruction}, {"role": "user", "content": text}]
-    request = {"model": model, "temperature": 0, "max_completion_tokens": output_tokens,
-               "response_format": response_format, "messages": messages}
+    sent = [{**messages[0], "content": instruction}, *messages[1:]]
+    request = {"model": model, "temperature": 0, "max_completion_tokens": output_tokens}
+    if tools is not None:
+        request.update(messages=sent, tools=tools, tool_choice="required")
+    else:
+        request.update(response_format=response_format, messages=sent)
     if model.startswith("openai/gpt-oss"):
         request["reasoning_effort"] = "low"
     request_bytes = len(json.dumps(request, ensure_ascii=False, separators=(",", ":")).encode())
@@ -380,8 +423,7 @@ def _attempt(role, instruction, text, response_format, output_tokens, check, fin
         _reserve(db, model, estimated_input, output_tokens, limits, call_id, role)
     started = time.monotonic()
     # The gateway log's prompt version names the model too; the audit's prompt_hash stays the instruction's.
-    prompt_version = hashlib.sha256((model + "\n" + instruction
-                                     + json.dumps(original_format, sort_keys=True)).encode()).hexdigest()
+    prompt_version = _hash(model + "\n" + instruction + shape)
     fields = {"model": model, "role": role, "call_id": call_id, "prompt_version": prompt_version}
     observed = written = None
     try:
@@ -427,15 +469,35 @@ def _attempt(role, instruction, text, response_format, output_tokens, check, fin
                     fields[part] = usage[part]
             written = fields.get("completion_tokens")
         choice = result["choices"][0]
-        if choice.get("finish_reason") in ("stop", "length", "tool_calls", "content_filter"):
-            fields["finish_reason"] = choice["finish_reason"]
-        raw = choice["message"]["content"]
+        finish = choice.get("finish_reason")
+        if finish in ("stop", "length", "tool_calls", "content_filter"):
+            fields["finish_reason"] = finish
+        message = choice["message"]
+        meta = {"usage": usage, "provider_model": result.get("model"), "model": model, "role": role}
+        if tools is not None:
+            exchange["raw_output"] = json.dumps(message, ensure_ascii=False)[:32768]
+            if finish == "length":
+                raise Problem(422, "The model's step was cut off.")
+            content, calls = message.get("content"), message.get("tool_calls") or []
+            if finish not in ("tool_calls", "stop") or not (content is None or isinstance(content, str)):
+                raise ValueError()
+            for item in calls:
+                function = item["function"]
+                if not (isinstance(item.get("id"), str) and isinstance(function.get("name"), str)
+                        and isinstance(function.get("arguments"), str)):
+                    raise ValueError()
+            fields["status"] = "ok"
+            return {"content": content, "tool_calls": [{"id": item["id"], "type": "function",
+                                                        "function": {"name": item["function"]["name"],
+                                                                     "arguments": item["function"]["arguments"]}}
+                                                       for item in calls]}, meta
+        raw = message["content"]
         if isinstance(raw, str):
             exchange["raw_output"] = raw[:32768]  # kept even when the reply was cut off
-        if choice.get("finish_reason") == "length":
+        if finish == "length":
             raise Problem(422, "This is too long to read in one go on the current model limit. "
                                "Split it into smaller entries.")
-        if choice.get("finish_reason") != "stop" or not isinstance(raw, str) or len(raw) > 32768:
+        if finish != "stop" or not isinstance(raw, str) or len(raw) > 32768:
             raise ValueError()
         obj = json.loads(raw)
         if not isinstance(obj, dict):
@@ -446,7 +508,7 @@ def _attempt(role, instruction, text, response_format, output_tokens, check, fin
             except ValueError as err:
                 raise _Rejected(str(err)) from None
         fields["status"] = "ok"
-        return obj, {"usage": usage, "provider_model": result.get("model"), "model": model}
+        return obj, meta
     except httpx.RequestError:
         raise Problem(503, "Groq could not be reached. Your input can be retried.") from None
     except (ValueError, KeyError, IndexError, AttributeError, TypeError):
