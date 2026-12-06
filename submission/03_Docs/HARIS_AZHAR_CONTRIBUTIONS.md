@@ -7,3 +7,7 @@ Haris Azhar (GitHub: `Harris-05`) reported the following work with the QuikLog t
 ### 1. Accounts and sessions
 
 Contributed to account and session work using Argon2id password hashes, HttpOnly session cookies, sign-in rate limits, and CSRF checks for cookie-authenticated requests that change state. [Password hashing](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/platform/passwords.py) [Session and sign-in code](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/platform/auth.py) [Authentication tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/system/test_auth_api.py)
+
+### 2. Shop vocabulary
+
+Worked on the design for an owner to choose "remember this name in my shop" after a record selection. The Phase 2 plan defines alias revisions, retirement, and a per-shop vocabulary version that can be used as a snapshot ID. The versioned workflow was deferred for submission. [Phase 2 alias revisions and snapshots](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/docs/implementation/phases/phase-2-accounts.md#step-15-aliases-table-versions-snapshot-23) [Remember this name workflow](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/docs/implementation/phases/phase-2-accounts.md#step-16-remember-this-name-collisions-affected-receipts-23)
