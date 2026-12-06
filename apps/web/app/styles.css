@@ -902,3 +902,9 @@ tbody tr:last-child > * {
     opacity: 0.72;
   }
 }
+
+/* Ask figure cards (Phase 4 step 19): the value code wrote, large. */
+.figure-value strong {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
