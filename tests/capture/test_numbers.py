@@ -23,7 +23,39 @@ def test_reader_sends_numbered_phrases_with_the_number_words_and_returns_paisa(m
     assert numbers.read(["pachpan  mein", "paisay de diye", "saadhe baarah", "x"]) == [5500, None, 1250, None]
     (role, instruction, text, cap), = calls
     assert role == "numbers" and text == "1: pachpan mein\n2: paisay de diye\n3: saadhe baarah\n4: x"
-    assert "55 pachpan" in instruction and "55 پچپن" in instruction and cap == 160
+    assert "55 pachpan" in instruction and "55 پچپن" not in instruction and cap == 160
+    assert instruction == numbers.instructions(["pachpan mein"])
+
+
+@pytest.mark.parametrize(("phrases", "roman", "urdu"), [
+    (["pachpan mein"], True, False),
+    (["پچپن میں"], False, True),
+    (["pachpan", "پچپن میں"], True, True),
+    (["5 sau", "۵۵"], True, False),  # Urdu digits are not letters
+    (["۵۵ روپے"], False, True),
+    (["55", "1,200"], True, False),  # digits only count as Roman
+    (["ﻻ"], False, True),  # a presentation form is Arabic script
+])
+def test_the_script_is_told_by_characters(phrases, roman, urdu):
+    assert numbers.scripts(phrases) == (roman, urdu)
+
+
+def test_each_script_gets_only_its_own_number_list_and_both_keep_the_tail():
+    roman, urdu, both = (numbers.instructions(p) for p in (["pachpan"], ["پچپن"], ["pachpan", "پچپن"]))
+    assert "Urdu script numbers" not in roman and "55 پچپن" not in roman and "55 pachpan" in roman
+    assert "Roman Urdu numbers" not in urdu and "55 pachpan" not in urdu and "55 پچپن" in urdu
+    assert both == numbers.PROMPT and "55 pachpan" in both and "55 پچپن" in both
+    for text in (roman, urdu, both):  # the larger amounts, examples and reply format in both scripts
+        assert "sau or سو is 100" in text and "hazaar or ہزار is 1000" in text and '{"amounts":[' in text
+    # The Roman call is shorter by the whole Urdu list (about 700 tokens).
+    assert len(both) - len(roman) == len(numbers._URDU_LIST)
+    assert numbers.instructions(["55"]) == roman
+
+
+def test_the_instructions_are_the_same_text_for_the_same_scripts():
+    """Byte for byte, so a provider can cache them (3.1 step 5)."""
+    assert numbers.instructions(["pachpan mein"]) == numbers.instructions(["teen sau", "do"])
+    assert numbers.instructions(["پچپن"]) == numbers.instructions(["تین سو روپے"])
 
 
 def test_reader_with_no_phrases_makes_no_call(monkeypatch):
