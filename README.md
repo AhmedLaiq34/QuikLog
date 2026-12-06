@@ -27,6 +27,38 @@ In a second terminal, run `make -C ops web`. Open [the shop dashboard](http://12
 
 To create a real shop with no demo records, run `make -C ops create-shop SHOP_NAME="Ali General Store"`. It has no products, parties or opening balances (the owner enters those on the **Other entries** page), and its owner token is printed once. Only the token's digest is stored, so a lost token cannot be shown again. This lasts until self-service accounts arrive.
 
+## Run the packaged stack (Docker)
+
+A clean machine needs only Git, Docker with Compose v2, and Python 3 (for the one setup script). Nothing else is installed on the host. From a fresh clone:
+
+```bash
+git clone https://github.com/AhmedLaiq34/QuikLog.git && cd QuikLog
+python3 scripts/configure.py        # writes .env (mode 0600) with fresh database passwords and a demo token
+docker compose up -d --wait         # builds both images the first time (several minutes), then starts everything
+docker compose run --rm manage seed-demo                                  # optional: the fictional demo shop
+docker compose run --rm manage create-shop --shop-name "Ali General Store" # a real shop; prints its token once
+```
+
+Open <https://localhost:8443>. The certificate comes from Caddy's own local authority, so the browser warns until you trust it; to trust it, copy the root certificate out with `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt .` and add it to your system or browser store. The demo shop's token is `QWIKLOG_DEMO_TOKEN` in `.env` (`make -s -C ops shop-token`). To read entries and questions, add the Groq settings to `.env` as in [Model setup](#model-setup) and run `docker compose up -d` again.
+
+| Service | What it is | Receives |
+| --- | --- | --- |
+| `db` | PostgreSQL 16 (Debian image, UTF-8 `en_US.utf8` locale for Urdu-script matching), volume `pgdata` | its administrator password only |
+| `migrate` | Runs once per `up`: `provision`, then `migrate` | the three database DSNs |
+| `api` | The FastAPI service, one worker, as uid 10001, read-only root file system; the quota store and follow-up key on volume `api-data` | the writer and reader DSNs, the Groq key and model, quota and sign-in settings set in `.env` |
+| `web` | The dashboard (Next.js standalone server) as uid 1000 | nothing secret |
+| `proxy` | Caddy: HTTPS on 8443 (HTTP 8080 redirects), `/api/*` to the API, the rest to the dashboard | the site name and ports |
+| `manage` | Setup commands, only with `docker compose run` (profile `tools`) | the three DSNs and the demo token |
+| `bot` | Placeholder for the Telegram bot (not built yet; profile `telegram`, never started by `up`) | nothing |
+
+- **Nothing is exposed beyond this machine by default.** Only the proxy publishes ports, on 127.0.0.1. To show the stack on a local network, set `QWIKLOG_BIND_ADDRESS=0.0.0.0` and `QWIKLOG_SITE` to the host's name in `.env`; a phone must then trust the local certificate. For a public name that points at the host, set `QWIKLOG_TLS` to an email address and Caddy fetches a public certificate. Hosting it publicly is not part of this setup.
+- **Secrets stay in `.env`**, which Git and the image build both ignore. Each service lists the variables it receives in `compose.yaml`; none reads the whole file. The database container never sees the model key, and the dashboard sees no secret.
+- **Ports and names:** `QWIKLOG_HTTPS_PORT` (8443), `QWIKLOG_HTTP_PORT` (8080), `QWIKLOG_SITE` (localhost). The API's memory limit is `QWIKLOG_HOST_MEMORY_API` (3g until the help search's embedding model is sized).
+- **An existing checkout:** `python3 scripts/configure.py` never rewrites an existing `.env`; it only appends `QWIKLOG_WRITER_PASSWORD` and `QWIKLOG_READER_PASSWORD`, which the stack needs, taken from the DSNs already there. The stack's database is its own volume and does not touch the native database on port 55432.
+- **Check it:** `ops/smoke.sh` (or `make -C ops smoke`) checks health and readiness through the proxy, the dashboard, a structured entry posted and read back, the Urdu-script locale, non-root users and that no secret is where it should not be. CI builds the images and runs it whenever packaging files change.
+- **Stop or remove:** `docker compose down` stops the stack and keeps the data; `docker compose down -v` deletes the volumes and with them every shop's books.
+- **Help search:** the knowledge base's passages are not written yet, so the packaged stack runs Ask without help search and does not pass `QWIKLOG_ASK_HELP_INDEX` (a path in `.env` names a file on the host, not in the container).
+
 ## Reconcile a purchase and a credit sale
 
 | In the dashboard | What to check |

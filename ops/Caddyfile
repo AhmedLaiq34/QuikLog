@@ -1,0 +1,41 @@
+# The HTTPS front door for one host (compose.yaml, service "proxy").
+# QWIKLOG_SITE is the name the browser uses (default localhost). QWIKLOG_TLS is "internal" (Caddy's own local
+# certificate authority: the browser warns until its root certificate is trusted) or, for a public name that
+# points at this host, an email address for a public certificate.
+# The listening ports equal the published ones, so Caddy's redirects and the API's allowed origin agree.
+{
+	http_port {$QWIKLOG_HTTP_PORT:8080}
+	https_port {$QWIKLOG_HTTPS_PORT:8443}
+	# The container cannot install a root certificate on the host; see the README to trust it by hand.
+	skip_install_trust
+	admin off
+}
+
+{$QWIKLOG_SITE:localhost} {
+	tls {$QWIKLOG_TLS:internal}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		Permissions-Policy "camera=(), geolocation=(), microphone=(self)"
+		-Server
+	}
+
+	# The API directly: a voice note may be up to 10 MiB, and an Ask question may wait minutes for the model.
+	handle /api/* {
+		request_body {
+			max_size 11MB
+		}
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

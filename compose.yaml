@@ -1,0 +1,190 @@
+# The packaged Qwiklog stack on one host: database, setup, API, dashboard and an HTTPS proxy.
+#   python3 scripts/configure.py      # once: writes .env (mode 0600) with fresh passwords
+#   docker compose up -d --wait       # then open https://localhost:8443
+# Secrets come from .env at run time only; none is in this file or in an image. Every service lists the
+# variables it receives (no env_file), so the database never sees the model key and the dashboard sees no
+# secret. Nothing is published except the proxy, on 127.0.0.1 unless QWIKLOG_BIND_ADDRESS says otherwise.
+# The native development setup (ops/compose.yaml, make -C ops ...) is separate and keeps its own database.
+name: qwiklog
+
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-api-image: &api-image
+  image: qwiklog-api:local
+  build:
+    context: .
+    dockerfile: ops/Dockerfile.api
+
+services:
+  db:
+    # Debian, not Alpine: pg_trgm needs a UTF-8 LC_CTYPE for Urdu-script matching (db/README.md).
+    image: postgres:16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
+    environment:
+      POSTGRES_DB: qwiklog
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run python3 scripts/configure.py first}
+      POSTGRES_INITDB_ARGS: "--locale=en_US.utf8 --encoding=UTF8"
+      LANG: en_US.utf8
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "qwiklog"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # One shot: create the application roles from the two DSNs, then apply the migrations.
+  migrate:
+    <<: *api-image
+    command: ["sh", "-c", "python -m qwiklog.platform.manage provision && python -m qwiklog.platform.manage migrate"]
+    environment:
+      QWIKLOG_MIGRATOR_DSN: postgresql://postgres:${POSTGRES_PASSWORD:?}@db:5432/qwiklog
+      QWIKLOG_WRITER_DSN: postgresql://qwiklog_writer:${QWIKLOG_WRITER_PASSWORD:?Run python3 scripts/configure.py}@db:5432/qwiklog
+      QWIKLOG_READER_DSN: postgresql://qwiklog_reader:${QWIKLOG_READER_PASSWORD:?Run python3 scripts/configure.py}@db:5432/qwiklog
+    depends_on:
+      db: {condition: service_healthy}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
+  api:
+    <<: [*hardened, *api-image]
+    environment:
+      QWIKLOG_WRITER_DSN: postgresql://qwiklog_writer:${QWIKLOG_WRITER_PASSWORD:?}@db:5432/qwiklog
+      QWIKLOG_READER_DSN: postgresql://qwiklog_reader:${QWIKLOG_READER_PASSWORD:?}@db:5432/qwiklog
+      # Behind the proxy only: the cookie is Secure, the origin is the proxy's, the client IP is Caddy's header.
+      QWIKLOG_COOKIE_SECURE: "1"
+      QWIKLOG_TRUST_FORWARDED: "1"
+      QWIKLOG_ALLOWED_ORIGINS: ${QWIKLOG_ALLOWED_ORIGINS:-https://${QWIKLOG_SITE:-localhost}:${QWIKLOG_HTTPS_PORT:-8443}}
+      # Optional settings: passed only when set in .env (see .env.example); unset ones keep the code's defaults.
+      GROQ_API_KEY:
+      QWIKLOG_GROQ_FREE_PLAN_CONFIRMED:
+      QWIKLOG_TRANSCRIPTION_MODE:
+      QWIKLOG_GROQ_MODEL:
+      QWIKLOG_GROQ_MODEL_ENTRY:
+      QWIKLOG_GROQ_MODEL_NUMBERS:
+      QWIKLOG_GROQ_MODEL_REVIEW:
+      QWIKLOG_GROQ_MODEL_QUESTION:
+      QWIKLOG_GROQ_MODEL_CLARIFY:
+      QWIKLOG_GROQ_MODEL_ASK_STEP:
+      QWIKLOG_GROQ_MODEL_ASK_REPLY:
+      QWIKLOG_ASK_SQL:
+      QWIKLOG_ASK_CALENDAR:
+      QWIKLOG_GROQ_RPM:
+      QWIKLOG_GROQ_RPD:
+      QWIKLOG_GROQ_TPM:
+      QWIKLOG_GROQ_TPD:
+      QWIKLOG_GROQ_OTPM:
+      QWIKLOG_SHOP_DAILY_TOKENS:
+      QWIKLOG_ACTOR_RPM:
+      QWIKLOG_RESEARCH_DAILY_TOKENS:
+      QWIKLOG_BUDGET:
+      QWIKLOG_GROQ_AUDIO_RPM:
+      QWIKLOG_GROQ_AUDIO_RPD:
+      QWIKLOG_GROQ_AUDIO_ASH:
+      QWIKLOG_GROQ_AUDIO_ASD:
+      QWIKLOG_SESSION_HOURS:
+      QWIKLOG_LOGIN_MAX_FAILURES:
+      QWIKLOG_LOGIN_WINDOW_MINUTES:
+      QWIKLOG_RESET_HOURS:
+      QWIKLOG_INVITE_DAYS:
+    volumes:
+      - api-data:/data
+    read_only: true
+    tmpfs: ["/tmp"]
+    # The help search's embedding model must fit here (build plan section 13); 3g until the Ask gate declares it.
+    mem_limit: ${QWIKLOG_HOST_MEMORY_API:-3g}
+    depends_on:
+      db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      # Ready, not only up: the database, the quota store and the follow-up key.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=5)"]
+      interval: 5s
+      timeout: 6s
+      start_period: 20s
+      retries: 12
+
+  web:
+    <<: *hardened
+    image: qwiklog-web:local
+    build:
+      context: .
+      dockerfile: ops/Dockerfile.web
+      args:
+        QWIKLOG_API_URL: http://api:8000
+    read_only: true
+    tmpfs: ["/tmp", "/app/.next/cache:uid=1000,gid=1000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      start_period: 15s
+      retries: 12
+
+  proxy:
+    <<: *hardened
+    image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    # The caddy binary carries the bind capability as a file capability, which must stay in the bounding set.
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      QWIKLOG_SITE: ${QWIKLOG_SITE:-localhost}
+      QWIKLOG_TLS: ${QWIKLOG_TLS:-internal}
+      QWIKLOG_HTTP_PORT: ${QWIKLOG_HTTP_PORT:-8080}
+      QWIKLOG_HTTPS_PORT: ${QWIKLOG_HTTPS_PORT:-8443}
+    ports:
+      - "${QWIKLOG_BIND_ADDRESS:-127.0.0.1}:${QWIKLOG_HTTP_PORT:-8080}:${QWIKLOG_HTTP_PORT:-8080}"
+      - "${QWIKLOG_BIND_ADDRESS:-127.0.0.1}:${QWIKLOG_HTTPS_PORT:-8443}:${QWIKLOG_HTTPS_PORT:-8443}"
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    read_only: true
+    depends_on:
+      api: {condition: service_healthy}
+      web: {condition: service_healthy}
+
+  # Administrator commands, not started by `up`:
+  #   docker compose run --rm manage create-shop --shop-name "Ali General Store"
+  #   docker compose run --rm manage purge-audit --days 180
+  manage:
+    <<: *api-image
+    profiles: [tools]
+    entrypoint: ["python", "-m", "qwiklog.platform.manage"]
+    command: ["--help"]
+    environment:
+      QWIKLOG_MIGRATOR_DSN: postgresql://postgres:${POSTGRES_PASSWORD:?}@db:5432/qwiklog
+      QWIKLOG_WRITER_DSN: postgresql://qwiklog_writer:${QWIKLOG_WRITER_PASSWORD:?}@db:5432/qwiklog
+      QWIKLOG_READER_DSN: postgresql://qwiklog_reader:${QWIKLOG_READER_PASSWORD:?}@db:5432/qwiklog
+      QWIKLOG_DEMO_TOKEN:
+    volumes:
+      - api-data:/data
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  # Placeholder for the Telegram bot (Phase 6 Stream B, not built yet). It is in the "telegram" profile,
+  # so `up` never starts it. When it is built it gets TELEGRAM_BOT_TOKEN, the API address and its own store,
+  # and no database DSN and no model key.
+  bot:
+    <<: *api-image
+    profiles: [telegram]
+    command: ["python", "-c", "raise SystemExit('The Telegram bot is not built yet (Phase 6, Stream B).')"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
+volumes:
+  pgdata:
+  api-data:
+  caddy-data:
+  caddy-config:
