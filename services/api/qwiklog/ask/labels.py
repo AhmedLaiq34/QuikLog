@@ -70,6 +70,7 @@ class Session:
     dates: dict[str, DateLabel] = field(default_factory=dict)
     calls: list[dict] = field(default_factory=list)
     sql_rejections: int = 0
+    finish: dict | None = None      # the checked arguments of the tool "finish", once called
 
     def ref(self, kind, id, name, *, unit=None, exact=False, from_search=False) -> Ref:
         """The record's ref. A record found again keeps its first ref (an exact match is remembered)."""
