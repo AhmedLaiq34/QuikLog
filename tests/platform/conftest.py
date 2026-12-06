@@ -48,6 +48,8 @@ def tenants():
     finally:
         with psycopg.connect(migrator) as conn:
             for tenant in shops:
+                for audit_table in ("interpretation_steps", "interpretations", "questions"):
+                    conn.execute(f"DELETE FROM {audit_table} WHERE shop_id = %s", (tenant.shop,))
                 conn.execute("DELETE FROM products WHERE shop_id = %s", (tenant.shop,))
                 conn.execute("DELETE FROM parties WHERE shop_id = %s", (tenant.shop,))
                 conn.execute("DELETE FROM shop_credentials WHERE shop_id = %s", (tenant.shop,))
