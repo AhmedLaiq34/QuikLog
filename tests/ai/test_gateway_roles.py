@@ -124,7 +124,7 @@ def test_output_cap_per_role_model():
 
 
 def test_role_default_starts_empty_and_safeguard_is_allowed(store, sent, monkeypatch):
-    assert gateway.ROLE_DEFAULT == {}
+    assert not set(gateway.ROLE_DEFAULT) & set(G2_ROLES)           # G4a gives the Ask roles theirs
     assert SAFEGUARD in gateway.MODELS
     monkeypatch.setenv("QWIKLOG_GROQ_MODEL_REVIEW", SAFEGUARD)
     call("review")

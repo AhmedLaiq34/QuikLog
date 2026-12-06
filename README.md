@@ -68,7 +68,7 @@ GROQ_API_KEY=your-key
 QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1
 ```
 
-The model choice, its measured limits and its risks are recorded in [ADR 001](docs/Phase%200%20Docs/001-groq-free-tier-measurements.md). `qwen/qwen3.8-27b` is the code default, so the model line is optional. Each model role can run on its own model: `QWIKLOG_GROQ_MODEL_ENTRY`, `_NUMBERS`, `_REVIEW`, `_QUESTION`, `_RESEARCH` and `_CLARIFY`. Unset means `QWIKLOG_GROQ_MODEL`. A model outside the allowed list is refused before any call; there is no automatic switch to another model. Do not set `QWIKLOG_GROQ_MODEL_RESEARCH` while the frozen research experiment runs.
+The model choice, its measured limits and its risks are recorded in [ADR 001](docs/Phase%200%20Docs/001-groq-free-tier-measurements.md). `qwen/qwen3.8-27b` is the code default, so the model line is optional. Each model role can run on its own model: `QWIKLOG_GROQ_MODEL_ENTRY`, `_NUMBERS`, `_REVIEW`, `_QUESTION`, `_RESEARCH` and `_CLARIFY`. Unset means `QWIKLOG_GROQ_MODEL`. Ask's two roles, `QWIKLOG_GROQ_MODEL_ASK_STEP` and `QWIKLOG_GROQ_MODEL_ASK_REPLY`, default to `openai/gpt-oss-20b` instead, so the global setting does not move them. A model outside the allowed list is refused before any call; there is no automatic switch to another model. Do not set `QWIKLOG_GROQ_MODEL_RESEARCH` while the frozen research experiment runs.
 
 **Why the free-plan confirmation is needed.** The project spends no money. Qwiklog refuses every Groq call unless it has both `GROQ_API_KEY` and `QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1`. The code cannot tell from a key whether the account is free or pay-as-you-go, so a person checks and records it. Without this, a key from a paid account would be billed for every typed entry and question.
 

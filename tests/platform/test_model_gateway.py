@@ -328,7 +328,7 @@ def test_research_has_its_own_budget_and_cannot_use_up_the_shops(store, monkeypa
     interpret()
 
 
-@pytest.mark.parametrize("role", ["entry", "question", "review"])
+@pytest.mark.parametrize("role", ["entry", "question", "review", "ask_step", "ask_reply"])
 @pytest.mark.parametrize("shop", [None, "not-a-shop"])
 def test_a_shop_call_without_a_shop_is_refused(store, monkeypatch, role, shop):
     monkeypatch.setattr(gateway.httpx, "post", lambda *a, **k: pytest.fail("unexpected network call"))

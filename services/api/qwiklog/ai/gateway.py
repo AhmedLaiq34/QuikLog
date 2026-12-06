@@ -36,11 +36,14 @@ OUTPUT_CEILINGS = {DEFAULT_MODEL: 1000}
 # Bytes of request per input token, on the safe side: measured requests ran 4 to 8 (ADR 001).
 BYTES_PER_TOKEN = 3.5
 # gpt-oss writes its reasoning within the reply limit, so each of its replies gets this much more.
-REASONING_ROOM = {"entry": 350, "numbers": 350, "review": 350, "question": 280, "clarify": 280}
-ROLES = {"entry", "numbers", "question", "research", "review", "clarify"}
+REASONING_ROOM = {"entry": 350, "numbers": 350, "review": 350, "question": 280, "clarify": 280, "ask_step": 350,
+                  "ask_reply": 280}
+ROLES = {"entry", "numbers", "question", "research", "review", "clarify", "ask_step", "ask_reply"}
 # Each role may run on its own model (Task G, G2). Unset, a role uses its own default, else QWIKLOG_GROQ_MODEL.
 ROLE_MODEL_ENV = {role: "QWIKLOG_GROQ_MODEL_" + role.upper() for role in ROLES}
-ROLE_DEFAULT: dict[str, str] = {}
+# The Ask roles default to gpt-oss-20b (the owner, 4 December 2026; provisional until the Phase 4 gate), so the
+# global setting cannot move the agent onto Qwen, which may write only 1,000 output tokens a minute.
+ROLE_DEFAULT: dict[str, str] = {"ask_step": "openai/gpt-oss-20b", "ask_reply": "openai/gpt-oss-20b"}
 _context = ContextVar("qwiklog_model_trace", default=None)
 _exchange = ContextVar("qwiklog_model_exchange", default=None)
 
@@ -533,8 +536,10 @@ def output_cap(role: str, text: str, model: str, lines: int = 1) -> int:
     entry reading wrote 127 to 247 tokens for one or two items, and a question under 40. The gpt-oss
     room is not measured against these caps. The number reader sizes its own."""
     room = _reasoning_room(role, model)
-    if role in ("question", "clarify"):
+    if role in ("question", "clarify", "ask_reply"):
         return 120 + room
+    if role == "ask_step":
+        return 350 + room
     if role == "review":
         # Labels and numbers per item, whatever the words' length (measured: 94 for one item, 145 for
         # two). It shares a minute's output limit with the reading before it.
