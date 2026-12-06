@@ -26,7 +26,8 @@ from qwiklog.platform import passwords
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _PHONE = re.compile(r"^\+?[0-9]{7,15}$")
 _PHONE_PUNCTUATION = re.compile(r"[\s().-]")
-SIGN_IN_FAILED = "That identifier and password do not match an account."
+SIGN_IN_FAILED = "The identifier or password is wrong."
+RESET_FAILED = "That reset code is not valid. Ask the operator for a new one."
 
 
 def digest(secret: str) -> str:
@@ -148,14 +149,48 @@ def session_for(secret: str, *, conn=None) -> dict | None:
     return conn.execute("SELECT * FROM public.qwiklog_authenticate_session(%s)", (digest(secret),)).fetchone()
 
 
-def redeem_reset(code: str, password: str) -> str:
-    """Set a new password with an operator's one-time code; every session of the user ends. 400 otherwise."""
+def redeem_reset(code: str, password: str, *, ip: str | None = None) -> str:
+    """Set a new password with an operator's one-time code; every session of the user ends. A wrong, used or
+    expired code is one 404 (recorded, for the rate limit)."""
     hashed = passwords.hash(password)
-    try:
-        with writer() as conn:
-            user_id = conn.execute("SELECT public.qwiklog_redeem_reset(%s, %s) AS id",
-                                   (digest(code or ""), hashed)).fetchone()["id"]
-            record_event(conn, "password_reset", True, user_id=user_id)
-    except psycopg.errors.InsufficientPrivilege:
-        raise Problem(400, "That reset code is not valid. Ask the operator for a new one.") from None
+    with writer() as conn:
+        try:
+            with conn.transaction():
+                user_id = conn.execute("SELECT public.qwiklog_redeem_reset(%s, %s) AS id",
+                                       (digest(code or ""), hashed)).fetchone()["id"]
+        except psycopg.errors.InsufficientPrivilege:
+            record_event(conn, "password_reset", False, ip=ip)
+            conn.commit()
+            raise Problem(404, RESET_FAILED) from None
+        record_event(conn, "password_reset", True, user_id=user_id, ip=ip)
     return str(user_id)
+
+
+def change_password(secret: str, current: str, new: str) -> None:
+    """Check the current password, set the new one, and end the user's other sessions."""
+    hashed = passwords.hash(new)
+    with writer() as conn:
+        me = conn.execute("SELECT * FROM public.qwiklog_session_user(%s)", (digest(secret),)).fetchone()
+        if me is None:
+            raise Problem(401, "Sign in again.")
+        record = conn.execute("SELECT * FROM public.qwiklog_login_record(%s)", (me["identifier"],)).fetchone()
+        ok, _ = passwords.verify(record["password_hash"] if record else None, current)
+        if not ok:
+            record_event(conn, "password_change", False, user_id=me["user_id"])
+            conn.commit()
+            raise Problem(403, "The current password is wrong.")
+        changed = conn.execute("SELECT public.qwiklog_rehash_password(%s, %s, %s) AS ok",
+                               (me["user_id"], record["password_hash"], hashed)).fetchone()["ok"]
+        if not changed:
+            raise Problem(409, "The password changed meanwhile. Sign in again.")
+        conn.execute("SELECT public.qwiklog_revoke_user_sessions(%s, %s)", (me["user_id"], digest(secret)))
+        record_event(conn, "password_change", True, user_id=me["user_id"])
+
+
+def revoke_all(secret: str) -> None:
+    """Sign out everywhere: every session of this session's user."""
+    with writer() as conn:
+        found = session_for(secret, conn=conn)
+        if found:
+            conn.execute("SELECT public.qwiklog_revoke_user_sessions(%s, NULL)", (found["user_id"],))
+            record_event(conn, "sign_out", True, user_id=found["user_id"])

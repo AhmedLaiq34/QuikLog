@@ -298,3 +298,32 @@ class CorrectionInput(Body):
 class CorrectionPreview(BaseModel):
     reversal: EntryPreview
     replacement: dict[str, Any] | None  # the replacement draft as its own kind of card shows it
+
+
+# Accounts (Phase 2 step 3). Password length is checked by platform.passwords, so the message is one place.
+Secret = Annotated[str, StringConstraints(min_length=1, max_length=128)]
+
+
+class RegisterInput(Body):
+    identifier: Annotated[str, StringConstraints(min_length=1, max_length=254)]
+    password: Secret
+    display_name: Annotated[str, StringConstraints(max_length=80)] | None = None
+
+
+class LoginInput(Body):
+    identifier: Annotated[str, StringConstraints(min_length=1, max_length=254)]
+    password: Secret
+
+
+class ResetInput(Body):
+    code: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    new_password: Secret
+
+
+class LogoutInput(Body):
+    all: bool = False
+
+
+class PasswordInput(Body):
+    current: Secret
+    new: Secret

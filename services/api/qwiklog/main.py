@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import psycopg
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -17,9 +17,11 @@ from .ask import service as ask_service
 from .api_models import (
     ConfirmInput, CorrectionInput, CorrectionPreview, DraftInput, EditInput, EntryEdit, EntryInput, EntryPreview, PartyInput, PartyStatement,
     AskInput, ProductInput, QuestionInput, SettlementEdit, SettlementInput, SettlementPreview, Tender,
+    LoginInput, LogoutInput, PasswordInput, RegisterInput, ResetInput,
 )
 from .errors import Problem
 from .ledger import reports
+from .platform import accounts, auth, csrf, ratelimit
 from .platform import catalog as catalogue
 from .platform.db import Credential, session
 from .reporting import run_prepared
@@ -80,12 +82,23 @@ async def unavailable(_, exc: psycopg.OperationalError):
     return JSONResponse({"detail": "The shop database is unavailable. Try again."}, status_code=503)
 
 
-def credential(authorization: Annotated[str | None, Header()] = None) -> Credential:
-    """The request's credential. Only the bearer form exists until Phase 2 step 3 adds the session cookie."""
-    scheme, _, token = (authorization or "").partition(" ")
-    if scheme.lower() != "bearer" or not token or len(token) > 1024 or token.strip() != token:
-        raise Problem(401, "Enter a valid shop token.")
-    return Credential("bearer", token)
+def credential(request: Request, authorization: Annotated[str | None, Header()] = None) -> Credential:
+    """The request's credential: an Authorization: Bearer header wins (API clients); otherwise the session
+    cookie, whose requests other than GET, HEAD and OPTIONS must pass the CSRF checks (ADR 003, D7)."""
+    if authorization is not None:
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not token or len(token) > 1024 or token.strip() != token:
+            raise Problem(401, "Enter a valid shop token.")
+        return Credential("bearer", token)
+    secret = request.cookies.get(auth.COOKIE)
+    if not secret or len(secret) > 256:
+        raise Problem(401, "Sign in to continue.")
+    if request.method not in csrf.SAFE:
+        live = accounts.session_for(secret)
+        if live is None:
+            raise Problem(401, "Sign in again.")
+        csrf.check(request, live["csrf_token"])
+    return Credential("session", secret)
 
 
 Cred = Annotated[Credential, Depends(credential)]
@@ -100,6 +113,54 @@ def operation(role, shop, actor):
         except Problem as exc:
             gateway.audit("workflow.failed", role=role, http_status=exc.status)
             raise
+
+
+@app.post("/api/auth/register", status_code=202)
+def register(body: RegisterInput, request: Request):
+    csrf.check_origin(request)
+    auth.register(body.identifier, body.password, body.display_name, ip=ratelimit.client_ip(request))
+    return {"detail": auth.REGISTERED}
+
+
+@app.post("/api/auth/login")
+def login(body: LoginInput, request: Request, response: Response):
+    csrf.check_origin(request)
+    made = auth.login(body.identifier, body.password, ip=ratelimit.client_ip(request))
+    auth.set_cookie(response, made)
+    return auth.body(Credential("session", made.secret))
+
+
+@app.post("/api/auth/reset", status_code=204)
+def reset_password(body: ResetInput, request: Request):
+    csrf.check_origin(request)
+    auth.reset(body.code, body.new_password, ip=ratelimit.client_ip(request))
+    return Response(status_code=204)
+
+
+@app.post("/api/auth/logout", status_code=204)
+def logout(body: LogoutInput, cred: Cred):
+    if cred.kind != "session":
+        raise Problem(400, "An API token is signed out by revoking it.")
+    if body.all:
+        accounts.revoke_all(cred.secret)
+    else:
+        accounts.logout(cred.secret)
+    response = Response(status_code=204)
+    auth.clear_cookie(response)
+    return response
+
+
+@app.get("/api/session")
+def get_session(cred: Cred):
+    return auth.body(cred)
+
+
+@app.post("/api/account/password", status_code=204)
+def change_password(body: PasswordInput, cred: Cred):
+    if cred.kind != "session":
+        raise Problem(403, "Sign in on the Qwiklog page to change your password.")
+    accounts.change_password(cred.secret, body.current, body.new)
+    return Response(status_code=204)
 
 
 @app.get("/api/health")
