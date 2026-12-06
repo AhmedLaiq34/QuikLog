@@ -327,3 +327,22 @@ class LogoutInput(Body):
 class PasswordInput(Body):
     current: Secret
     new: Secret
+
+
+Label = Annotated[str, StringConstraints(min_length=1, max_length=80)]
+
+
+class ShopInput(Body):
+    name: Annotated[str, StringConstraints(min_length=1, max_length=80)]
+
+
+class ChooseShopInput(Body):
+    shop_id: RecordID
+
+
+class LabelInput(Body):
+    label: Label | None = None
+
+
+class AcceptInput(Body):
+    code: Secret

@@ -3,7 +3,7 @@
 import os
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
@@ -256,3 +256,73 @@ def test_auth_counts_by_kind_identifier_and_ip(disposable_database):
                                  (accounts.digest("10.0.0.1"), since)).fetchone()
     assert (counts["by_identifier"], counts["by_ip"]) == (2, 3)
     assert registers["by_ip"] == 1
+
+
+# Migration 013: shops, members, invitations and tokens through definer functions only.
+
+def writer():
+    return psycopg.connect(os.environ["QWIKLOG_WRITER_DSN"], row_factory=dict_row)
+
+
+def test_the_application_roles_cannot_read_invitations_or_insert_members(disposable_database):
+    for dsn in ("QWIKLOG_WRITER_DSN", "QWIKLOG_READER_DSN"):
+        with psycopg.connect(os.environ[dsn]) as conn:
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute("SELECT 1 FROM public.invitations LIMIT 0")
+        with psycopg.connect(os.environ[dsn]) as conn:
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute("INSERT INTO public.shop_actors (shop_id, actor_id, role) "
+                             "VALUES (gen_random_uuid(), gen_random_uuid(), 'owner')")
+    with psycopg.connect(os.environ["QWIKLOG_READER_DSN"]) as conn:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute("SELECT public.qwiklog_create_shop('', 'Reader shop')")
+
+
+def test_the_owner_functions_refuse_a_viewer_a_stranger_and_a_dead_session(disposable_database):
+    owner_id, _ = person()
+    shop = shop_with(owner_id)
+    viewer_id, _ = person()
+    with migrator() as conn:
+        conn.execute("INSERT INTO shop_actors (shop_id, actor_id, role) VALUES (%s, %s, 'viewer')", (shop, viewer_id))
+    viewer = signed_in(viewer_id, shop)
+    stranger = signed_in(person()[0])
+    calls = ("SELECT * FROM public.qwiklog_members(%s)", "SELECT * FROM public.qwiklog_tokens(%s)",
+             "SELECT * FROM public.qwiklog_invitations(%s)",
+             "SELECT public.qwiklog_issue_token(%s, 'x', repeat('e', 64))",
+             "SELECT public.qwiklog_create_invitation(%s, repeat('f', 64), NULL, now() + interval '1 day')")
+    for digest in (cred(viewer).digest, cred(stranger).digest, "0" * 64):
+        for call in calls:
+            with writer() as conn:
+                with pytest.raises(psycopg.Error) as err:
+                    conn.execute(call, (digest,))
+            assert err.value.sqlstate == "QW403", call
+
+
+def test_create_shop_makes_the_person_its_only_owner_and_chooses_it(disposable_database):
+    user_id, _ = person()
+    made = signed_in(user_id)
+    with writer() as conn:
+        shop = conn.execute("SELECT public.qwiklog_create_shop(%s, '  Corner Shop ') AS id",
+                            (cred(made).digest,)).fetchone()["id"]
+    with migrator() as conn:
+        assert conn.execute("SELECT name FROM shops WHERE id = %s", (shop,)).fetchone()["name"] == "Corner Shop"
+        assert conn.execute("SELECT actor_id, role FROM shop_actors WHERE shop_id = %s", (shop,)).fetchall() == [
+            {"actor_id": UUID(user_id), "role": "owner"}]
+    assert accounts.session_for(made.secret)["shop_id"] == shop
+    with writer() as conn:
+        with pytest.raises(psycopg.errors.CheckViolation):
+            conn.execute("SELECT public.qwiklog_create_shop(%s, '   ')", (cred(made).digest,))
+
+
+def test_an_accepted_invitation_cannot_promote_an_existing_owner(disposable_database):
+    owner_id, _ = person()
+    shop = shop_with(owner_id)
+    me = signed_in(owner_id, shop)
+    code_hash = "a" * 64
+    with writer() as conn:
+        conn.execute("SELECT public.qwiklog_create_invitation(%s, %s, NULL, now() + interval '1 day')",
+                     (cred(me).digest, code_hash))
+        conn.execute("SELECT public.qwiklog_accept_invitation(%s, %s)", (cred(me).digest, code_hash))
+    with migrator() as conn:
+        assert conn.execute("SELECT role FROM shop_actors WHERE shop_id = %s AND actor_id = %s",
+                            (shop, owner_id)).fetchone()["role"] == "owner"
