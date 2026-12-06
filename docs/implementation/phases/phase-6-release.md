@@ -1,5 +1,7 @@
 # Phase 6: Telegram, packaging and release, detailed plan
 
+> **Cut for submission (owner, 6 December 2026).** The [submission plan](../../../NEW_PROPOSED_CUT_DOWN_PLAN.md) governs until submission. **Only unbuilt work is cut.** Steps 6.1 to 6.3 are built (PR 57, CI green) and are reviewed and merged; the demo runs from that Compose file. Steps 6.4 to 6.14 are cut until after submission. This plan is kept for then and is unchanged.
+
 Written 5 December 2026 for build plan section 13 (approved). It details that section and does not change it. Where the plan and the code differ, the code is right and the difference is under "Found on the code" or "Questions for the owner". A plan survives only while the phase is being built; delete this file when Phase 6 closes.
 
 **Telegram facts in this plan** (Bot API behaviour, limits, terms) are from memory and **not verified** unless a line says otherwise. Each is marked "(unverified)". Step 6.8 starts by reading the current Bot API documentation and terms.

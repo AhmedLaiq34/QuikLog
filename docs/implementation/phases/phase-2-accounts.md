@@ -1,5 +1,7 @@
 # Phase 2 plan: accounts, catalogue and vocabulary
 
+> **Cut for submission (owner, 6 December 2026).** The [submission plan](../../../NEW_PROPOSED_CUT_DOWN_PLAN.md) governs until submission. Steps 1 to 6 are merged (PRs 30, 52 to 54; migrations 012 and 013) and stay. **Steps 7 to 29 (web sign-in pages, catalogue, vocabulary, packs) are cut until after submission.** This plan is kept for then; the rest of it is unchanged.
+
 Written 5 December 2026 for build plan section 9 (`QWIKLOG_BUILD_PLAN.md`). The build plan is approved. This plan details it and does not change it. Where the plan and the code disagree, section 12 says so. Every claim about code was checked on branch `plan/rebuild` (main at `12a858a`).
 
 ## 1. Summary
