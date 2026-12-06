@@ -334,13 +334,15 @@ def completion(role, instruction, text, response_format, output_tokens, *, check
     return chat(role, messages, output_tokens, response_format=response_format, check=check)
 
 
-def chat(role, messages, output_tokens, *, response_format=None, tools=None, check=None):
+def chat(role, messages, output_tokens, *, response_format=None, tools=None, check=None, raise_refused=False):
     """The general call (Task G, G3): a message history, and exactly one of `response_format` and `tools`.
 
     messages[0] is the system message. With response_format the result is (parsed JSON object, meta), exactly
     as `completion`. With tools, tool_choice is "required" and no response_format is sent on any model; the
     result is ({"content": str | None, "tool_calls": [...]}, meta). A Groq refusal of a tool step raises
-    InvalidReply to the caller, with no re-ask and no 502. meta = {"usage", "provider_model", "model", "role"}."""
+    InvalidReply to the caller, with no re-ask and no 502. meta = {"usage", "provider_model", "model", "role"}.
+    `raise_refused` makes a refused JSON reply raise InvalidReply too, in place of the 502, for a caller that
+    counts it as a failed attempt of its own (the Ask reply)."""
     if role not in ROLES:
         raise ValueError("Unknown model role")
     if (response_format is None) == (tools is None):
@@ -351,13 +353,16 @@ def chat(role, messages, output_tokens, *, response_format=None, tools=None, che
         raise Problem(503, "This model call does not name its shop, so it was refused.")
     if _context.get() is None:
         with trace():
-            return chat(role, messages, output_tokens, response_format=response_format, tools=tools, check=check)
+            return chat(role, messages, output_tokens, response_format=response_format, tools=tools, check=check,
+                        raise_refused=raise_refused)
     if tools is not None:
         return _attempt(role, messages, None, tools, output_tokens, None)
     try:
         return _attempt(role, messages, response_format, None, output_tokens, check)
     except (InvalidReply, _Rejected) as err:
         if not (model_name(role).startswith("qwen/") and response_format.get("type") == "json_schema"):
+            if raise_refused and isinstance(err, InvalidReply):
+                raise
             raise Problem(502, _INVALID) from None
         reason = " ".join(str(err).split())[:300]
     note = f"\n\nYour previous reply was rejected: {reason}. Reply again with JSON matching the schema."
@@ -365,6 +370,8 @@ def chat(role, messages, output_tokens, *, response_format=None, tools=None, che
     try:
         return _attempt(role, again, response_format, None, output_tokens, check, final=True)
     except InvalidReply:
+        if raise_refused:
+            raise
         raise Problem(502, _INVALID) from None
 
 

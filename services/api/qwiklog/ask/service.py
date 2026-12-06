@@ -2,7 +2,7 @@
 
 `answer()` checks the credential may use the model (a viewer gets 403 before any model call), reads the thread
 token (shop, person and 30 minutes), opens the audit rows, runs the agent with the earlier turns, records every
-step and issues the next thread token. Step 14 adds the reply sentence, its guard and the figure cards.
+step, writes the reply sentence and its cards (step 14) and issues the next thread token.
 
 The thread carries how each figure was made, never its value. Refs and dates keep their labels, so `r1` in a
 follow-up is still the same record; a carried figure the new answer uses is worked out again by code.
@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from qwiklog import continuation
 from qwiklog.ai import audit, gateway
+from qwiklog.ask import reply, response
 from qwiklog.ask.graph import AgentResult, run_agent
 from qwiklog.ask.labels import Carried, DateLabel, Ref, Session
 from qwiklog.ask.reader import AskReader
@@ -103,8 +104,7 @@ def _selected(thread: dict | None, selection: str | None, session_: Session) -> 
 
 def answer(cred: str | Credential, question: str, *, today: date, selection: str | None = None,
            continuation_token: str | None = None, sleep: Callable[[float], None] = time.sleep) -> tuple[dict, AgentResult]:
-    """Run one question. Returns the body so far (status, finish, options, continuation, as_of) and the agent's
-    result, which step 14 turns into the reply and the cards."""
+    """Run one question. Returns the /api/ask body of section 2.4 and the agent's result."""
     with session(cred, readonly=True, capability="model.use") as (_, shop, actor):
         pass                       # a viewer stops here: no quota spent, no model call
     thread = continuation.read_thread(continuation_token, shop, actor) if continuation_token else None
@@ -125,13 +125,15 @@ def answer(cred: str | Credential, question: str, *, today: date, selection: str
                                  "error": result.error}
             if result.error:
                 raise Problem(502, ERRORS[result.error])
+            with gateway.trace(shop, actor):
+                sentence, reply_error = reply.write(question, result.status, result.session, result.finish, steps)
         turn["disposition"] = result.status
         turn["plan"] = outcome["parsed"]
         turn["evidence"] = result.finish["figures"]
+        turn["answer"] = sentence
     finish = result.finish
     new_turn = {"question": question, "status": result.status, "record": str(record), "finish": finish}
     token = continuation.issue_thread(shop, actor, {"turns": [*(thread["turns"] if thread else []), new_turn],
                                                     "labels": carry(result.session)})
-    body = {"status": result.status, "options": finish["options"], "refuse_reason": finish["refuse_reason"],
-            "continuation": token, "as_of": today.isoformat()}
-    return body, result
+    return response.body(result.status, sentence, reply_error, result.session, finish, token,
+                         today.isoformat()), result

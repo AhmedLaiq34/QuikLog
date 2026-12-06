@@ -9,6 +9,10 @@
 - `calls(call(...), call(...))`: two tool calls in one message;
 - `raw("finish", "{not json")`: a call whose arguments are the given text;
 - `limited(seconds)`: a 429 with that Retry-After.
+
+A reply call (role `ask_reply`, with a response_format) takes the next step when it is `say("...")` or
+`refused(...)`; otherwise it gets a default reply that places every label it was given, so a test that is not
+about the reply need not script one.
 """
 
 import json
@@ -58,6 +62,23 @@ def limited(seconds):
     return ("limited", seconds)
 
 
+def say(words):
+    return ("say", words)
+
+
+def _default_reply(request):
+    material = request["messages"][1]["content"]
+    labels = [line.split(":", 1)[0] for line in material.splitlines() if line.startswith("{")]
+    return "Jawab: " + " ".join(labels) if labels else "Maaf kijiye, yeh nahin bata sakte."
+
+
+def _json_reply(words):
+    return httpx.Response(200, json={
+        "choices": [{"finish_reason": "stop", "message": {"role": "assistant",
+                                                          "content": json.dumps({"reply": words}, ensure_ascii=False)}}],
+        "usage": {"total_tokens": TOKENS, "prompt_tokens": 0, "completion_tokens": TOKENS}})
+
+
 def script(monkeypatch, steps):
     """Answer model calls from `steps` in order. Returns the request bodies sent."""
     queue, requests = list(steps), []
@@ -67,8 +88,12 @@ def script(monkeypatch, steps):
 
     def post(url, *, headers, json, timeout):
         requests.append(json)
+        if "response_format" in json and not (queue and queue[0][0] in ("say", "refused")):
+            return _json_reply(_default_reply(json))
         assert queue, "the agent made more model calls than the script has steps"
         kind, value = queue.pop(0)
+        if kind == "say":
+            return _json_reply(value)
         if kind == "refused":
             return httpx.Response(400, json={"error": {"message": "refused", "type": "invalid_request_error",
                                                        "code": value}})
