@@ -24,7 +24,7 @@ from ..errors import Problem
 
 ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "qwen/qwen3.8-27b"  # ADR 001
-MODELS = {"openai/gpt-oss-20b", "openai/gpt-oss-120b", DEFAULT_MODEL}
+MODELS = {"openai/gpt-oss-20b", "openai/gpt-oss-120b", "openai/gpt-oss-safeguard-20b", DEFAULT_MODEL}
 # Published free-plan ceilings; the account's limits may be lower.
 CEILINGS = {"RPM": 30, "RPD": 1000, "TPM": 8000, "TPD": 200000}
 # The shop's own allowances, beneath the account's limits. Each can be set higher or lower.
@@ -36,8 +36,11 @@ OUTPUT_CEILINGS = {DEFAULT_MODEL: 1000}
 # Bytes of request per input token, on the safe side: measured requests ran 4 to 8 (ADR 001).
 BYTES_PER_TOKEN = 3.5
 # gpt-oss writes its reasoning within the reply limit, so each of its replies gets this much more.
-REASONING_ROOM = {"entry": 350, "numbers": 350, "review": 350, "question": 280}
-ROLES = {"entry", "numbers", "question", "research", "review"}
+REASONING_ROOM = {"entry": 350, "numbers": 350, "review": 350, "question": 280, "clarify": 280}
+ROLES = {"entry", "numbers", "question", "research", "review", "clarify"}
+# Each role may run on its own model (Task G, G2). Unset, a role uses its own default, else QWIKLOG_GROQ_MODEL.
+ROLE_MODEL_ENV = {role: "QWIKLOG_GROQ_MODEL_" + role.upper() for role in ROLES}
+ROLE_DEFAULT: dict[str, str] = {}
 _context = ContextVar("qwiklog_model_trace", default=None)
 _exchange = ContextVar("qwiklog_model_exchange", default=None)
 
@@ -133,7 +136,17 @@ def audit(event, **fields):
         _event(db, event, safe)
 
 
-def model_name():
+def model_name(role=None):
+    """The role's own setting; else the role's default (ROLE_DEFAULT); else QWIKLOG_GROQ_MODEL; else
+    DEFAULT_MODEL. No role means the global model (research code and tests that name none)."""
+    if role is not None:
+        if role not in ROLES:
+            raise ValueError("Unknown model role")
+        own = os.getenv(ROLE_MODEL_ENV[role], "").strip()
+        if own:
+            return own
+        if role in ROLE_DEFAULT:
+            return ROLE_DEFAULT[role]
     return os.getenv("QWIKLOG_GROQ_MODEL", DEFAULT_MODEL).strip()
 
 
@@ -141,8 +154,8 @@ def _reasoning_room(role, model):
     return REASONING_ROOM.get(role, 0) if model.startswith("openai/gpt-oss") else 0
 
 
-def model_settings():
-    model = model_name()
+def model_settings(role=None):
+    model = model_name(role)
     if model not in MODELS:
         raise Problem(503, "Select a supported Groq free-plan text model.")
     key = os.getenv("GROQ_API_KEY", "").strip()
@@ -324,7 +337,7 @@ def completion(role, instruction, text, response_format, output_tokens, *, check
     try:
         return _attempt(role, instruction, text, response_format, output_tokens, check)
     except (InvalidReply, _Rejected) as err:
-        if not (model_name().startswith("qwen/") and response_format.get("type") == "json_schema"):
+        if not (model_name(role).startswith("qwen/") and response_format.get("type") == "json_schema"):
             raise Problem(502, _INVALID) from None
         reason = " ".join(str(err).split())[:300]
     note = f"\n\nYour previous reply was rejected: {reason}. Reply again with JSON matching the schema."
@@ -335,7 +348,7 @@ def completion(role, instruction, text, response_format, output_tokens, *, check
 
 
 def _attempt(role, instruction, text, response_format, output_tokens, check, final=False):
-    model, key = model_settings()
+    model, key = model_settings(role)
     original_format = response_format
     json_mode = model.startswith("qwen/") and response_format.get("type") == "json_schema"
     if json_mode:
@@ -366,7 +379,9 @@ def _attempt(role, instruction, text, response_format, output_tokens, check, fin
     with _store() as db:
         _reserve(db, model, estimated_input, output_tokens, limits, call_id, role)
     started = time.monotonic()
-    prompt_version = hashlib.sha256((instruction + json.dumps(original_format, sort_keys=True)).encode()).hexdigest()
+    # The gateway log's prompt version names the model too; the audit's prompt_hash stays the instruction's.
+    prompt_version = hashlib.sha256((model + "\n" + instruction
+                                     + json.dumps(original_format, sort_keys=True)).encode()).hexdigest()
     fields = {"model": model, "role": role, "call_id": call_id, "prompt_version": prompt_version}
     observed = written = None
     try:
@@ -456,7 +471,7 @@ def output_cap(role: str, text: str, model: str, lines: int = 1) -> int:
     entry reading wrote 127 to 247 tokens for one or two items, and a question under 40. The gpt-oss
     room is not measured against these caps. The number reader sizes its own."""
     room = _reasoning_room(role, model)
-    if role == "question":
+    if role in ("question", "clarify"):
         return 120 + room
     if role == "review":
         # Labels and numbers per item, whatever the words' length (measured: 94 for one item, 145 for
@@ -469,6 +484,6 @@ def output_cap(role: str, text: str, model: str, lines: int = 1) -> int:
 
 def structured(role: str, instruction: str, text: str, schema: dict, *, check=None) -> dict:
     response_format = {"type": "json_schema", "json_schema":{"name": role, "strict": True, "schema": schema}}
-    result, _ = completion(role, instruction, text, response_format, output_cap(role, text, model_name()),
+    result, _ = completion(role, instruction, text, response_format, output_cap(role, text, model_name(role)),
                            check=check)
     return result
