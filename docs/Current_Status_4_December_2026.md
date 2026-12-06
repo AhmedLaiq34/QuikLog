@@ -299,7 +299,9 @@ Next free numbers are fixed in [section 7](#migration-numbering-010-to-028).
 
 ## 5. G1 live check: results, and what is still unchecked
 
-**The owner merged G1 with the check partly run.** The graph sentences ran; **none of the 30 entry cases has run with the merged code.** The second account's daily limit was used up.
+**Update, 6 December 2026: the entry check ran on 27 of the 30 cases, and G1 meets the merge rule on them.** Wrong values without a warning: 0 (strict 0). Exact cases: 26 of 27 scored (strict 15 of 17). Fields right: 218 of 219 (strict 137 of 142). Refused by Groq: 0 (strict about 13 of 30). The one wrong field is the strict run's own miss (entry-dev-008, a cash total of a half kilo). Cases 28 to 30 wait for the research allowance to renew; the strict run's one failure among them is entry-dev-028. Tokens per read call: 1,727 (strict 1,090: **58% more**). The saved replies are `evals/replies/g1-json-entry.jsonl`. A runner bug spent about 100,000 tokens on 6 cases first (a refusal at the review step retried the whole draft every few seconds); fixed in PR 37.
+
+**The owner merged G1 with the check partly run.** The graph sentences ran; the 30 entry cases ran on 6 December (above).
 
 | Run | Saved | Failed | Wrong values | Refused by Groq |
 | --- | ---: | ---: | ---: | --- |
@@ -307,7 +309,7 @@ Next free numbers are fixed in [section 7](#migration-numbering-010-to-028).
 | Strict mode, 30 entry cases, 4 December | 17 (15 exact, 137 of 142 fields) | | 0 | about 13 of 30 |
 | JSON mode **before** the label fix, entry, 4 December | 9 | 6 of 9 (the review named records instead of labels) | | 0 |
 | **Merged code, graph sentences, 5 December** | **12 of 15** | **0** | **0** | **0** |
-| **Merged code, 30 entry cases** | **not run** | | | |
+| **Merged code, 30 entry cases, 6 December** | **27 of 30 (26 exact, 218 of 219 fields)** | **0** | **0** | **0** |
 
 On the 7 sentences both modes saved, the quality scores are identical. In one other sentence the review offered a price of 150 where the right answer was blank (offered, not filled). Of the 3 sentences not saved, 2 could not reach Groq and 1 hit the daily limit.
 
