@@ -1,6 +1,6 @@
 # ADR 003: Accounts, sessions and who may use which credential
 
-Status: **proposed, 6 December 2026.** It records the recommendations of the [Phase 2 plan](../implementation/phases/phase-2-accounts.md), section 4, as the defaults ("the recommendation is the default if the owner does not object"). **Waiting for the owner's answers to Phase 2 plan section 13, questions 1, 2 and 5** (D10, D6 and D12 below). Only the credential type (step 1) is built. Nothing else here is built until step 2, and an answer that differs from a default changes this ADR first.
+Status: **accepted, 6 December 2026.** The project lead confirmed that the owner agrees and asked for the work to go ahead, so the recommendations of the [Phase 2 plan](../implementation/phases/phase-2-accounts.md), section 4, are the decisions (its section 13 questions 1, 2 and 5 take the defaults: D10, D6 and D12 below). Step 1 built the credential type; step 2 builds the accounts, sessions and migration 012. An owner's answer that differs later changes this ADR first.
 
 ## Context
 

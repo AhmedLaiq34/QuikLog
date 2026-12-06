@@ -201,11 +201,15 @@ def purge_audit(conn: psycopg.Connection, days: int) -> int:
         "AND created_at < statement_timestamp() - make_interval(days => %s)",
         (days,),
     )
-    return conn.execute(
+    cleared = conn.execute(
         "UPDATE public.interpretations SET raw_output = NULL "
         "WHERE raw_output IS NOT NULL AND created_at < statement_timestamp() - make_interval(days => %s)",
         (days,),
     ).rowcount
+    # Sign-in records (ADR 003, D13) are kept for the same days, then deleted.
+    conn.execute("DELETE FROM public.auth_events WHERE at < statement_timestamp() - make_interval(days => %s)",
+                 (days,))
+    return cleared
 
 
 def main() -> int:

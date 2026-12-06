@@ -48,10 +48,22 @@ def test_an_empty_or_malformed_credential_is_refused(credential):
     assert refused.value.status == 401
 
 
-def test_a_session_credential_is_refused_until_sessions_exist(tenants):
-    """Phase 2 step 2 adds user_sessions. Until then a session cannot be checked, so it is refused, even one
-    whose secret is a valid bearer token."""
-    with pytest.raises(Problem) as refused, session(Credential("session", tenants[0].token)):
+def test_a_bearer_secret_is_not_a_session(disposable_database):
+    """A session is checked against user_sessions (Phase 2 step 2), so a valid bearer token sent as a session
+    proves nothing."""
+    import os
+    from uuid import uuid4
+
+    import psycopg
+
+    token, shop = uuid4().hex, uuid4()
+    with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
+        conn.execute("INSERT INTO shops (id, name) VALUES (%s, 'Credential')", (shop,))
+        conn.execute("INSERT INTO shop_credentials (token_hash, shop_id, actor_id) VALUES (%s, %s, %s)",
+                     (sha256(token.encode()).hexdigest(), shop, uuid4()))
+    with session(token, readonly=True):
+        pass
+    with pytest.raises(Problem) as refused, session(Credential("session", token)):
         pass
     assert refused.value.status == 401
 
