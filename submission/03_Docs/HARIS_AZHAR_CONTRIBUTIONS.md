@@ -51,3 +51,7 @@ Worked on the guarded, read-only SQL tool. A result derived from the search is c
 ### 11. Typed periods
 
 Worked on converting typed requests such as `last_week` into explicit date ranges in code. The conversion uses Asia/Karachi business dates and Monday as the start of the week. [Period calculations](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ask/periods.py) [Period boundary tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ask/test_periods.py)
+
+### 12. Ask agent graph
+
+Worked on the path from question intake through the LangGraph step and tool-run loop to the reply. The loop caps model calls at six, including refused calls. The service then builds the reply and its supporting cards. [Ask agent loop](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ask/graph.py) [Intake and reply orchestration](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ask/service.py)
