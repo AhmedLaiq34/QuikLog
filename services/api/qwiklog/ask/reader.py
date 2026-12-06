@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import psycopg
+import psycopg.rows
 
 from qwiklog.platform.db import Credential, session
 
@@ -32,3 +33,10 @@ class AskReader:
     def rows(self, sql: str, params: dict | tuple = ()) -> list[dict]:
         with ask_session(self.cred, capability=self.capability) as conn:
             return conn.execute(sql, params).fetchall()
+
+    def table(self, sql: str) -> tuple[list[str], list[tuple]]:
+        """Column names and rows as tuples, in order: two columns of one name both survive (the SQL tool)."""
+        with ask_session(self.cred, capability=self.capability) as conn:
+            with conn.cursor(row_factory=psycopg.rows.tuple_row) as cursor:
+                cursor.execute(sql)
+                return [column.name for column in cursor.description or []], cursor.fetchall()

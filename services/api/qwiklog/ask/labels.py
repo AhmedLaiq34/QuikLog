@@ -44,6 +44,8 @@ class Figure:
     entries: dict | None
     from_search: bool = False
     unchecked: bool = False
+    sources: tuple[str, ...] = ()   # the search labels a fixed tool computed this figure from
+    search: dict | None = None      # for a u label: {"purpose", "sql", "event_ids"}
 
 
 @dataclass(frozen=True)
@@ -73,11 +75,14 @@ class Session:
     finish: dict | None = None      # the checked arguments of the tool "finish", once called
 
     def ref(self, kind, id, name, *, unit=None, exact=False, from_search=False) -> Ref:
-        """The record's ref. A record found again keeps its first ref (an exact match is remembered)."""
+        """The record's ref. A record found again keeps its first ref (an exact match is remembered, and a fixed
+        tool finding a record first seen in a search confirms it: from_search becomes False)."""
         for ref in self.refs.values():
             if ref.id == str(id) and ref.kind == kind:
-                if exact and not ref.exact:
-                    ref = Ref(ref.label, ref.kind, ref.id, ref.name, ref.unit, True, ref.from_search)
+                confirmed = ref.from_search and not from_search
+                if (exact and not ref.exact) or confirmed:
+                    ref = Ref(ref.label, ref.kind, ref.id, ref.name, ref.unit, ref.exact or exact,
+                              ref.from_search and from_search)
                     self.refs[ref.label] = ref
                 return ref
         label = f"r{len(self.refs) + 1}"
@@ -85,11 +90,11 @@ class Session:
         return self.refs[label]
 
     def figure(self, value, unit, description, *, start, end, tool, args, entries=None,
-               from_search=False, unchecked=False) -> Figure:
+               from_search=False, unchecked=False, sources=(), search=None) -> Figure:
         prefix = "u" if unchecked else "f"
         label = f"{prefix}{sum(1 for f in self.figures.values() if f.unchecked == unchecked) + 1}"
         self.figures[label] = Figure(label, value, unit, _plain(description), start, end, tool, dict(args), entries,
-                                     from_search, unchecked)
+                                     from_search, unchecked, tuple(sources), search)
         return self.figures[label]
 
     def date(self, value: date, description: str, *, from_search=False) -> DateLabel:

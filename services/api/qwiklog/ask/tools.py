@@ -3,7 +3,8 @@
 Step 7 builds the core (`Tools.run`) and `find_records`, `balance` and `stock`; step 8 the sales family
 (`sales`, `sales_by_day`, `sales_by_customer`, `credit_bills`); step 9 the books (`purchases`, `expenses`,
 `profit`, `money_in`); step 10 the lists (`ranking`, `party_entries`, `entry_detail`), `difference` and
-`finish`. The SQL tool (step 11) and `search_help` (step 17) follow.
+`finish`; step 11 the guarded SQL search `query` (its figures are u labels, never authoritative).
+`search_help` follows in step 17.
 Every tool validates its arguments with a strict pydantic model, resolves the refs it was given, reads through
 `AskReader` (the Ask role, read-only, one shop) and answers with one line per label (section 2.2). The
 `compute_*` functions are the same reads by id, with no refs and no text, for code such as the dashboard.
@@ -11,27 +12,31 @@ Every tool validates its arguments with a strict pydantic model, resolves the re
 
 from __future__ import annotations
 
-from datetime import date
-from decimal import Decimal
+import os
+from dataclasses import replace
+from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 
 import psycopg
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from qwiklog.ask import format as fmt
-from qwiklog.ask.errors import ToolError
+from qwiklog.ask.errors import SearchUnusable, ToolError
 from qwiklog.ask.labels import Ref, Session
 from qwiklog.ask.periods import Period, resolve
 from qwiklog.ask.reader import AskReader
+from qwiklog.ask.sqlguard import exp, guard
 from qwiklog.ledger.reports import CATEGORIES, NOTE
 from qwiklog.text import normalize
 
-__all__ = ["CATEGORIES", "PROFIT_LINES", "Finish", "Tools", "ToolError", "compute_balance",
+__all__ = ["CATEGORIES", "PROFIT_LINES", "Finish", "SearchUnusable", "Tools", "ToolError", "compute_balance",
            "compute_credit_bills", "compute_entry_lines", "compute_expenses", "compute_money_in", "compute_party_entries",
            "compute_profit", "compute_purchases", "compute_ranking", "compute_sales", "compute_stock", "find"]
 
 MAX_TEXT = 3000
 MAX_STOCK_ROWS = 30
+MAX_SEARCH_ROWS = 20
 SIMILAR = 0.2
 DATABASE_REFUSED = "the database refused this."
 
@@ -132,6 +137,11 @@ class DifferenceArgs(_Args):
 
 
 ClarifyText = Annotated[str, StringConstraints(min_length=1, max_length=300)]
+
+
+class QueryArgs(_Args):
+    sql: Annotated[str, StringConstraints(min_length=1, max_length=4000)]
+    purpose: Annotated[str, StringConstraints(min_length=1, max_length=200)]
 
 
 class Finish(_Args):
@@ -452,10 +462,16 @@ def _invalid(error: ValidationError) -> str:
     return "invalid arguments (" + "; ".join(problems) + ")"
 
 
-class Tools:
-    """One question's tools. `run` never raises for a refusal: it returns the text the model reads."""
+def sql_enabled() -> bool:
+    """QWIKLOG_ASK_SQL=0 removes the query tool (Phase 4 plan, section 2.6)."""
+    return os.getenv("QWIKLOG_ASK_SQL", "1") != "0"
 
-    def __init__(self, reader: AskReader, today: date, session: Session | None = None):
+
+class Tools:
+    """One question's tools. `run` never raises for a refusal: it returns the text the model reads. Only a second
+    rejected search raises (SearchUnusable), which ends the question."""
+
+    def __init__(self, reader: AskReader, today: date, session: Session | None = None, *, sql: bool | None = None):
         self.reader = reader
         self.today = today
         self.session = session or Session(today)
@@ -477,13 +493,16 @@ class Tools:
             "difference": (DifferenceArgs, self.difference),
             "finish": (Finish, self.finish),
         }
+        if sql_enabled() if sql is None else sql:
+            self._tools["query"] = (QueryArgs, self.query)
 
     @property
     def names(self) -> list[str]:
         return list(self._tools)
 
     def run(self, name: str, args: dict) -> str:
-        ok = False
+        ok, ended = False, None
+        figures, dates = len(self.session.figures), len(self.session.dates)
         try:
             if name not in self._tools:
                 raise ToolError(f'unknown tool "{str(name)[:40]}". Use one of: {", ".join(self._tools)}')
@@ -492,14 +511,45 @@ class Tools:
                 parsed = model.model_validate(args)
             except ValidationError as error:
                 raise ToolError(_invalid(error)) from None
+            sources = self._search_labels(parsed.model_dump()) if name not in ("query", "finish") else []
             text, ok = method(parsed), True
+            if sources:
+                self._from_search(figures, dates, sources)
         except ToolError as error:
             text = f"Error: {error}"
+        except SearchUnusable as error:
+            text, ended = f"Error: {error}", error
         except psycopg.Error:
             text = f"Error: {DATABASE_REFUSED}"     # never the SQL or the database's own words
         text = _cut(text)
         self.session.calls.append({"tool": name, "args": args, "ok": ok, "result": text})
+        if ended is not None:
+            raise ended
         return text
+
+    def _search_labels(self, value) -> list[str]:
+        """The search refs and dates an argument points at, so that what a fixed tool computes from them is
+        marked from_search (Phase 4 plan, section 10.4)."""
+        found = []
+        if isinstance(value, dict):
+            for item in value.values():
+                found += self._search_labels(item)
+        elif isinstance(value, list):
+            for item in value:
+                found += self._search_labels(item)
+        elif isinstance(value, str):
+            label = self.session.refs.get(value) or self.session.dates.get(value)
+            if label is not None and label.from_search:
+                found.append(value)
+        return found
+
+    def _from_search(self, figures: int, dates: int, sources: list[str]) -> None:
+        for label in list(self.session.figures)[figures:]:
+            figure = self.session.figures[label]
+            self.session.figures[label] = replace(figure, from_search=True,
+                                                  sources=tuple(dict.fromkeys(figure.sources + tuple(sources))))
+        for label in list(self.session.dates)[dates:]:
+            self.session.dates[label] = replace(self.session.dates[label], from_search=True)
 
     def _ref(self, label: str, kinds: tuple[str, ...], what: str) -> Ref:
         ref = self.session.refs.get(label)
@@ -841,6 +891,91 @@ class Tools:
         return "Finished."
 
 
+    # --- the SQL search (step 11) ---------------------------------------------------------------------------
+
+    def query(self, args: QueryArgs) -> str:
+        if any(ch.isdigit() for ch in args.purpose):
+            raise ToolError("purpose may not hold a digit.")
+        try:
+            checked, tree = guard(args.sql)
+        except ToolError:
+            self.session.sql_rejections += 1
+            if self.session.sql_rejections >= 2:
+                raise SearchUnusable() from None
+            raise
+        columns, rows = self.reader.table(checked)
+        if not rows:
+            return "The search found no rows."
+        units = _units(tree, len(columns))
+        shown = rows[:MAX_SEARCH_ROWS]
+        names = self._search_names(columns, shown)
+        event_ids = [str(row[i]) for row in shown for i, column in enumerate(columns)
+                     if column == "event_id" and row[i] is not None][:MAX_SEARCH_ROWS]
+        search = {"purpose": args.purpose, "sql": checked, "event_ids": event_ids}
+        lines = []
+        for number, row in enumerate(shown, 1):
+            lines += self._search_row(number, columns, units, row, names, search, args)
+        if len(rows) > MAX_SEARCH_ROWS:
+            lines.append(f"(more rows exist: only the first {MAX_SEARCH_ROWS} are shown)")
+        return "\n".join(lines)
+
+    def _search_names(self, columns: list[str], rows: list[tuple]) -> dict[str, dict]:
+        """Names for the ids a search returned, by a fixed lookup over the views."""
+        wanted = {kind: sorted({str(row[i]) for row in rows for i, column in enumerate(columns)
+                                if column == kind and row[i] is not None})
+                  for kind in ("party_id", "product_id", "event_id")}
+        found = {}
+        if wanted["party_id"]:
+            for item in self.reader.rows("SELECT party_id::text AS id, name, role FROM ask.parties "
+                                         "WHERE party_id = ANY(%s::uuid[])", (wanted["party_id"],)):
+                found[item["id"]] = {"kind": item["role"], "name": item["name"], "unit": None}
+        if wanted["product_id"]:
+            for item in self.reader.rows("SELECT product_id::text AS id, name, unit FROM ask.products "
+                                         "WHERE product_id = ANY(%s::uuid[])", (wanted["product_id"],)):
+                found[item["id"]] = {"kind": "product", "name": item["name"], "unit": item["unit"]}
+        if wanted["event_id"]:
+            for item in self.reader.rows("SELECT event_id::text AS id, kind, business_date FROM ask.entries "
+                                         "WHERE event_id = ANY(%s::uuid[])", (wanted["event_id"],)):
+                found[item["id"]] = {"kind": "entry", "name": f"{item['kind']} of {item['business_date']}",
+                                     "unit": None}
+        return found
+
+    def _search_row(self, number, columns, units, row, names, search, args) -> list[str]:
+        where = _ORDINALS[number - 1] + " row of the search"
+        texts, context, labels = [], [], []
+        for column, value in zip(columns, row):
+            if value is None or isinstance(value, (bool, int, float, Decimal)) and not isinstance(value, bool):
+                continue
+            if column in ("party_id", "product_id", "event_id") and str(value) in names:
+                item = names[str(value)]
+                ref = self.session.ref(item["kind"], str(value), item["name"], unit=item["unit"], from_search=True)
+                context.append(f"{_hide(column)} {{{ref.label}}}")
+                suffix = ", from a search" if ref.from_search else ""
+                labels.append(f"{ref.label}: {item['name']} ({item['kind']}{suffix})")
+            elif isinstance(value, (date, datetime)):
+                day = value.date() if isinstance(value, datetime) else value
+                label = self.session.date(day, f"{_hide(column)}, {where}", from_search=True)
+                context.append(f"{_hide(column)} {{{label.label}}}")
+                labels.append(f"{label.label} = {day.isoformat()} | {label.description}")
+            else:
+                text = str(value)[:80]
+                texts.append(f"{column} = {text}")
+                context.append(f"{_hide(column)} {_hide(text)}")
+        about = f" ({', '.join(context)})" if context else ""
+        for index, (column, value) in enumerate(zip(columns, row)):
+            if value is None or isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+                continue
+            unit = units[index]
+            number_value, shown = _search_value(value, unit)
+            description = f"{_hide(column)}, {where}{about}" + ("; unit unknown" if unit == "unknown" else "")
+            figure = self.session.figure(number_value, unit, description, start=None, end=None, tool="query",
+                                         args=args.model_dump(mode="json"), from_search=True, unchecked=True,
+                                         search=search)
+            labels.append(f"{figure.label} = {shown} | {description} | unchecked, from a search")
+        head = f"row {number}:" + (" " + "; ".join(texts) if texts else "")
+        return [head, *labels]
+
+
 _RANK_WORDS = {
     "receivable": "what {ref} owes the shop",
     "payable": "what the shop owes {ref}",
@@ -867,3 +1002,50 @@ _PROFIT_WORDS = {
     "count_gains": "stock found extra at counts",
     "operating_profit": "operating profit. " + NOTE,
 }
+
+
+_ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth",
+             "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth", "seventeenth",
+             "eighteenth", "nineteenth", "twentieth")
+
+
+def _hide(text: str) -> str:
+    """A search's own words in a description: every digit becomes #, so no figure reaches the reply model."""
+    return "".join("#" if ch.isdigit() else ch for ch in str(text))
+
+
+def _units(tree, width: int) -> list[str]:
+    """The unit of each output column. Only a plain aggregate of one column has one: COUNT is count; SUM, AVG,
+    MIN or MAX of a *_paisa column is paisa, of quantity or stock_delta a plain number. Anything else, and every
+    column of a SELECT *, is unknown (never shown as money)."""
+    selects = list(tree.selects)
+    if len(selects) != width or any(isinstance(item, exp.Star) or isinstance(item, exp.Column)
+                                    and isinstance(item.this, exp.Star) for item in selects):
+        return ["unknown"] * width
+    units = []
+    for item in selects:
+        node = item.this if isinstance(item, exp.Alias) else item
+        if isinstance(node, exp.Filter):
+            node = node.this
+        unit = "unknown"
+        if isinstance(node, exp.Count):
+            unit = "count"
+        elif isinstance(node, (exp.Sum, exp.Avg, exp.Min, exp.Max)) and isinstance(node.this, exp.Column):
+            column = node.this.name.lower()
+            if column.endswith("_paisa"):
+                unit = "paisa"
+            elif column in ("quantity", "stock_delta"):
+                unit = "number"
+        units.append(unit)
+    return units
+
+
+def _search_value(value, unit: str):
+    """The figure's value and its text: money only for paisa, a whole count, else a plain number."""
+    number = Decimal(str(value))
+    if unit == "paisa":
+        paisa = int(number.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+        return paisa, fmt.money(paisa)
+    if unit == "count":
+        return int(number), fmt.count(int(number))
+    return number, fmt.quantity(number, "").strip()
