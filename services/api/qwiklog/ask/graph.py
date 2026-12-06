@@ -255,12 +255,15 @@ _GRAPH = _build()
 
 
 def run_agent(tools: Tools, question: str, *, history: list[dict] | tuple = (), selection: str | None = None,
-              sleep: Callable[[float], None] = time.sleep) -> AgentResult:
+              sleep: Callable[[float], None] = time.sleep, steps: list[dict] | None = None) -> AgentResult:
     """Run one question. `history` is the thread's earlier turns as user and assistant messages (step 13);
-    `selection` is an option the shopkeeper tapped. The caller opens the gateway trace (shop and actor)."""
+    `selection` is an option the shopkeeper tapped. The caller opens the gateway trace (shop and actor). Step
+    records are appended to `steps` when given, so the caller keeps them even when a model call raises."""
     messages = [{"role": "system", "content": system_prompt()}, *history,
                 {"role": "user", "content": first_message(question, tools.today, selection=selection)}]
     run = _Run(tools, messages, tool_specs(sql="query" in tools.names), sleep)
+    if steps is not None:
+        run.steps = steps
     # LangSmith would send the shop's words out if the environment switched tracing on.
     with tracing_context(enabled=False):
         _GRAPH.invoke({"run": run}, {"recursion_limit": 4 * MAX_CALLS + 8})

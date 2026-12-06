@@ -56,6 +56,25 @@ class DateLabel:
     from_search: bool = False
 
 
+def _next(prefix: str, labels) -> str:
+    """The label after the highest of this prefix, so labels carried from earlier turns are never reused."""
+    numbers = [int(label[1:]) for label in labels if label[0] == prefix and label[1:].isdigit()]
+    return f"{prefix}{max(numbers, default=0) + 1}"
+
+
+@dataclass(frozen=True)
+class Carried:
+    """A figure of an earlier turn of the thread (step 13): how it was made, never its value. Code re-runs it
+    when the agent uses it, so the answer shows a fresh value."""
+
+    label: str
+    tool: str
+    args: dict
+    description: str
+    unit: str
+    as_of: str
+
+
 def _plain(description: str) -> str:
     if _DIGIT.search(without_labels(description)):
         raise ValueError(f"A label description may not hold a digit: {description!r}")
@@ -73,6 +92,7 @@ class Session:
     calls: list[dict] = field(default_factory=list)
     sql_rejections: int = 0
     finish: dict | None = None      # the checked arguments of the tool "finish", once called
+    carried: dict[str, Carried] = field(default_factory=dict)    # earlier turns' figures, not yet re-run
 
     def ref(self, kind, id, name, *, unit=None, exact=False, from_search=False) -> Ref:
         """The record's ref. A record found again keeps its first ref (an exact match is remembered, and a fixed
@@ -85,14 +105,13 @@ class Session:
                               ref.from_search and from_search)
                     self.refs[ref.label] = ref
                 return ref
-        label = f"r{len(self.refs) + 1}"
+        label = _next("r", self.refs)
         self.refs[label] = Ref(label, kind, str(id), name, unit, exact, from_search)
         return self.refs[label]
 
     def figure(self, value, unit, description, *, start, end, tool, args, entries=None,
                from_search=False, unchecked=False, sources=(), search=None) -> Figure:
-        prefix = "u" if unchecked else "f"
-        label = f"{prefix}{sum(1 for f in self.figures.values() if f.unchecked == unchecked) + 1}"
+        label = _next("u" if unchecked else "f", [*self.figures, *self.carried])
         self.figures[label] = Figure(label, value, unit, _plain(description), start, end, tool, dict(args), entries,
                                      from_search, unchecked, tuple(sources), search)
         return self.figures[label]
@@ -101,7 +120,7 @@ class Session:
         for existing in self.dates.values():
             if existing.value == value and existing.description == description:
                 return existing
-        label = f"d{len(self.dates) + 1}"
+        label = _next("d", self.dates)
         self.dates[label] = DateLabel(label, value, _plain(description), from_search)
         return self.dates[label]
 
@@ -110,4 +129,4 @@ class Session:
         return {label: d.value for label, d in self.dates.items()}
 
     def labels(self) -> list[str]:
-        return [*self.refs, *self.figures, *self.dates]
+        return [*self.refs, *self.figures, *self.carried, *self.dates]
