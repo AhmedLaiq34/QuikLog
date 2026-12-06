@@ -21,6 +21,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 from collections import Counter, defaultdict
 from contextlib import contextmanager
@@ -364,8 +365,32 @@ def cases_for(split: str, ids: list[str] | None) -> list[dict]:
     return cases
 
 
+RETRIES = 3
+LONGEST_WAIT = 300      # seconds; a longer quota refusal stops the run (the daily allowance)
+_RETRY_IN = re.compile(r"Retry in (\d+) second")
+
+
+def attempt(case: dict, token: str, run: int, sleep=time.sleep) -> dict:
+    """Record a case, retrying a short quota refusal or an unreachable Groq rather than saving it. A long
+    refusal stops the run; the cases saved so far are kept and the next run resumes."""
+    for tries in range(RETRIES + 1):
+        item = record(case, token, run=run)
+        error = item["error"] or ""
+        if error.startswith("429"):
+            found = _RETRY_IN.search(error)
+            wait = int(found.group(1)) if found else LONGEST_WAIT + 1
+            if wait > LONGEST_WAIT or tries == RETRIES:
+                raise SystemExit(f"Stopped at {case['id']}: {error} Saved cases are kept.")
+            sleep(max(wait, 5) + 1)
+        elif error.startswith("503") and tries < RETRIES:
+            sleep(30)
+        else:
+            return item
+    return item
+
+
 def run(split: str, path: Path, *, live: bool, ids=None, repeat: int = 1, show_words: bool = False,
-        verbose: bool = True, step_model=None, reply_model=None) -> dict:
+        verbose: bool = True, step_model=None, reply_model=None, sleep=time.sleep) -> dict:
     """Build the fixture shop, record what is missing (live), replay every saved case, judge and report."""
     from evals.ask.fixture.seed import build, throwaway_database
 
@@ -380,9 +405,7 @@ def run(split: str, path: Path, *, live: bool, ids=None, repeat: int = 1, show_w
                     for n in range(1, repeat + 1):
                         if (case["id"], n) in saved:
                             continue
-                        item = record(case, fixture.token, run=n)
-                        if item["error"] and item["error"].startswith("429"):
-                            raise SystemExit(f"Stopped at {case['id']}: {item['error']} Saved cases are kept.")
+                        item = attempt(case, fixture.token, n, sleep)
                         out.write(json.dumps(item, ensure_ascii=False) + "\n")
                         out.flush()
                         saved[(case["id"], n)] = item

@@ -381,6 +381,34 @@ const accountLabels: Record<string, string> = {
 export function accountLabel(account: string): string {
   return accountLabels[account] ?? account;
 }
+// One figure as Ask's cards show it (Phase 4 plan, section 2.4); the measure endpoint returns the same shape.
+export interface FigureCard {
+  label: string;
+  kind: "figure" | "unchecked" | "date" | "record";
+  description: string;
+  value: string; // written by code, ready to show
+  raw: number | string;
+  unit: string | null;
+  start: string | null;
+  end: string | null;
+  record: { id: string; name: string; kind: string } | null;
+  alternatives: { id: string; name: string; kind: string }[];
+  entries: Record<string, string | null> | null;
+  unchecked: boolean;
+  search: { purpose: string; sql: string } | null;
+  marker: string | null;
+}
+export interface Measure {
+  figures: FigureCard[];
+  as_of: string;
+}
+// The card's entries filter without its empty fields, as the events list takes it.
+export function entriesFilter(entries: FigureCard["entries"]): EventFilter | null {
+  if (!entries) return null;
+  const filter: EventFilter = {};
+  for (const [key, value] of Object.entries(entries)) if (value !== null && value !== "") filter[key] = value;
+  return filter;
+}
 export interface AskResult {
   status: "answered" | "clarify" | "partial" | "unsupported";
   answer: string;
