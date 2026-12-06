@@ -5,7 +5,7 @@ AI-4009 Generative AI, Assignment 4 (R&D Product track), FAST-NUCES
 **Team:** Syed Ashher Majid, Ahmed Laiq, Haris Azhar
 **Supervisor:** Dr. Akhtar Jamil
 **Repository (public):** https://github.com/AhmedLaiq34/QuikLog
-**Deployed product:** no permanent public link. See "Deployment" below.
+**Deployed product (temporary, laptop-hosted):** https://auction-consultants-signatures-cleared.trycloudflare.com. See "Deployment" below.
 
 QuikLog is a bookkeeping product for small shops in Pakistan. Owners type or speak entries and questions in Roman Urdu, English or Urdu script. A language model only reads words; code checks every value, computes every figure and posts to a double-entry ledger only after the owner confirms.
 
@@ -27,7 +27,7 @@ QuikLog is a bookkeeping product for small shops in Pakistan. Owners type or spe
 | 1 | Research paper, as PDF and source files | `01_Paper/QuikLog_Paper.pdf` (6 pages, IEEE two-column); source `01_Paper/QuikLog_Paper_IEEE.tex` (IEEEtran, compiles on Overleaf); generator `02_Reproducibility/scripts/main.tex` + `build.py` | Done |
 | 2 | Reproducibility package | `02_Reproducibility/`, including `scripts/README.md`. It has the code, data, configuration template (`scripts/env.example`) and experiment logs (`replies/`). One command, `python -m research.study.make_tables`, regenerates every results table. | Done |
 | 3 | Shared documentation: README, architecture document, AI card | `03_Docs/README.md`, `03_Docs/ARCHITECTURE.md`, `03_Docs/AI_CARD.md`. Also included: `03_Docs/ENGINEERING_EVIDENCE.md` (CI, Docker, secrets, observability, deployment) and `03_Docs/PRD.md` | Done |
-| 4 | Links to the GitHub repository and the deployed product | `LINKS.md` | Repository done. There is no permanent deployment; the demo uses a temporary tunnel (see below). |
+| 4 | Links to the GitHub repository and the deployed product | `LINKS.md` | Done. The deployment link is a temporary tunnel from a laptop (see below). |
 | 5 | AI evaluation datasets and results | Datasets: `02_Reproducibility/datasets/`. Results: `02_Reproducibility/results/` (`rq1_entry.md`, `rq2_ask.md`, `retrieval.md`, `results.json`) | Done |
 | 6 | Investor pitch slides with the updated Lean Canvas | `04_Pitch/QuikLog_Investor_Pitch.pptx`: 10 slides, with the updated Lean Canvas as slide 11 (appendix). Also `04_Pitch/Lean_Canvas.md`. | Done (Haris's role on slide 9 is still blank) |
 | 7 | AI tool declaration | `03_Docs/AI_TOOL_DECLARATION.md`; also the last section of the paper | Done |
@@ -85,7 +85,9 @@ QuikLog is a bookkeeping product for small shops in Pakistan. Owners type or spe
 
 ## Deployment
 
-There is no permanent public deployment. To run the product with one command:
+Live link: **https://auction-consultants-signatures-cleared.trycloudflare.com**. It is a Cloudflare quick tunnel to the Docker Compose stack on a team laptop. Its readiness check and web page returned 200 on 6 December 2026 at 21:15 PKT. The link stays up only while that laptop runs, and it changes on every restart. There is no permanent hosting.
+
+To run the product yourself with one command:
 
 ```
 python3 scripts/configure.py && docker compose up -d --wait     # then open https://localhost:8443
@@ -101,7 +103,7 @@ For the live demo, a temporary public link can be made from the laptop running t
 - [ ] Human ratings, if time allows:
   - Two members rate `02_Reproducibility/results/human_eval_sheet.csv` independently.
   - Then run `python -m research.study.human_eval score` for Cohen's kappa.
-- [ ] Deployment link, if a tunnel is started for the evaluation period.
+- [ ] Keep the laptop, Docker Desktop and the tunnel running during the evaluation period. If the link changes, update `LINKS.md` and the portal text.
 - [ ] Optional: compile `01_Paper/QuikLog_Paper_IEEE.tex` on Overleaf if a LaTeX-built PDF is preferred over the included one.
 
 ## Folder map
