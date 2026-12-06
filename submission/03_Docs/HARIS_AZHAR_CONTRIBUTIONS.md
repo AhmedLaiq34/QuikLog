@@ -11,3 +11,7 @@ Contributed to account and session work using Argon2id password hashes, HttpOnly
 ### 2. Shop vocabulary
 
 Worked on the design for an owner to choose "remember this name in my shop" after a record selection. The Phase 2 plan defines alias revisions, retirement, and a per-shop vocabulary version that can be used as a snapshot ID. The versioned workflow was deferred for submission. [Phase 2 alias revisions and snapshots](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/docs/implementation/phases/phase-2-accounts.md#step-15-aliases-table-versions-snapshot-23) [Remember this name workflow](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/docs/implementation/phases/phase-2-accounts.md#step-16-remember-this-name-collisions-affected-receipts-23)
+
+### 3. Pack conversions
+
+Worked on the design for versioned catalogue conversions, such as one carton equalling 12 bottles. A posted line would retain its pack version and conversion factor so a later catalogue change would preserve its recorded quantity. This workflow was deferred for submission. [Phase 2 pack conversion design](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/docs/implementation/phases/phase-2-accounts.md#step-20-pack-conversions-tables-api-line-columns-24) [Receipt and posting design](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/docs/implementation/phases/phase-2-accounts.md#step-21-pack-lines-through-preview-posting-reversal-and-receipts-24)
