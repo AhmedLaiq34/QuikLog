@@ -173,7 +173,7 @@ def check(sent: str, text: str, lines: int) -> Review:
 
     response_format = {"type": "json_schema", "json_schema": {"name": "review", "strict": True, "schema": schema}}
     result, _ = gateway.completion("review", PROMPT, sent, response_format,
-                                   gateway.output_cap("review", text, gateway.model_name(), lines),
+                                   gateway.output_cap("review", text, gateway.model_name("review"), lines),
                                    check=only_offered)
     try:
         return Review.model_validate(result)

@@ -63,7 +63,8 @@ def _read(state: _State):
     with _step(state["steps"], "read", state["text"], share=True) as step:
         reading = provider.read(state["text"])
         step["parsed"] = reading.model_dump()
-    if len(reading.lines) > MAX_ITEMS and gateway.model_name() == gateway.DEFAULT_MODEL:
+    if len(reading.lines) > MAX_ITEMS and (gateway.model_name("entry") in gateway.OUTPUT_CEILINGS
+                                           or gateway.model_name("review") in gateway.OUTPUT_CEILINGS):
         # The review could never fit in this minute, so "retry" would fail every time.
         raise Problem(422, f"This is too long to check in one go. Split it into entries of up to {MAX_ITEMS} items.")
     return {"reading": reading}
