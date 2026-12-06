@@ -13,6 +13,7 @@ from qwiklog.ai import gateway
 from qwiklog.errors import Problem
 
 from . import numbers
+from .review import NOT_OFFERED
 from .vocab import _UNITS, base_unit, candidates, normalize
 from .words import (PRICE_BASIS, allows_zero_cash, figures, names_cash, quantity_from, states_credit,
                     states_digital_payment, states_discount, states_full_cash, unused_figures)
@@ -115,7 +116,7 @@ def _resolve(mention, shortlist, label, rows, role, where, noun, issues):
     chosen = None
     if offered and label not in ("ask", "none"):
         if label not in offered:
-            raise Problem(502, "The review model chose a record it was not offered. Your words can be retried.")
+            raise Problem(502, NOT_OFFERED)
         chosen = offered[label]
     records = list(offered.values())
     ask = sum(record["exact"] for record in records) >= 2 or (bool(records) and label == "ask")

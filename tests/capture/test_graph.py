@@ -145,7 +145,8 @@ def test_a_label_that_was_not_offered_is_an_error(monkeypatch, label):
     with pytest.raises(Problem, match="not offered") as raised:
         run(monkeypatch, PLAIN, plain(), CATALOG, review=reviewing({1: {"product": label}}), steps=steps)
     assert raised.value.status == 502
-    assert (steps[-1]["node"], steps[-1]["status"]) == ("guard", "failed") and "not offered" in steps[-1]["error"]
+    # Refused at the review step on every model (3.1 step 1); the guard's own check stays behind it.
+    assert (steps[-1]["node"], steps[-1]["status"]) == ("review", "failed") and "not offered" in steps[-1]["error"]
 
 
 def test_none_leaves_the_record_to_the_owner(monkeypatch):
