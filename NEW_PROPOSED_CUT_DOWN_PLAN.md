@@ -88,7 +88,7 @@ Question: does a graph of paths beat matching names alone for a text-to-SQL mode
 **S6 runner and the live run.** Files: `research/study/run.py`, `tests/research/test_study_run.py`.
 - Contract (R0.4): `python -m research.study.run --manifest research/benchmark/submission.jsonl --arms plain value graph --model openai/gpt-oss-120b --out research/results/submission --max-tokens-today 190000`. One utterance with all its arms runs together. A 429 waits the stated `Retry-After`; a longer wait stops cleanly with "resume after <time>"; a refused call is `not_attempted`, never wrong. No switch to another model. Output `predictions.jsonl` (append only, resumable) and `run.json`.
 - Model: **`openai/gpt-oss-120b`**. It is in `gateway.MODELS` and no product role uses it now that 3A is cut (the Ask roles default to `gpt-oss-20b`), so there is no qualification step. A **5-call smoke runs first**.
-- Spend: 144 generations (48 utterances, 3 arms) at about 1,500 tokens is about 220,000 tokens. It is above one account's 190,000 research counter, so when a quota limit is hit the run resumes at once on the next Groq account in `.env` (CLAUDE.md, "Several Groq accounts"); it stops only when every account is exhausted. **Needs the owner's go-ahead.**
+- Spend: 144 generations (48 utterances, 3 arms) at about 1,500 tokens is about 220,000 tokens. It is above one account's 190,000 research counter, so when a quota limit is hit the run resumes at once on another Groq account key in `.env` (CLAUDE.md, "Several Groq accounts"); it stops only when every account is exhausted. **Needs the owner's go-ahead.**
 - Offline test: stubbed gateway; a 429 then success writes one `ok`; a stopped run resumes without repeats. Exit check: `.venv/bin/python -m pytest tests/research/test_study_run.py`.
 
 **S7 statistics and tables.** Files: `research/study/stats.py`, `research/study/metrics.py`, `research/study/report.py`, their tests.
@@ -157,7 +157,7 @@ Every run needs the owner's go-ahead. Tests and CI never call Groq.
 
 ## 8. Fallbacks
 
-**Switching Groq accounts during a live run** (owner, 6 December 2026; rule in `CLAUDE.md`). *Trigger:* a live evaluation or study run hits a quota limit (a Groq 429 for the day, or the local research counter). *What happens:* the run is resumed on the next account's key from `.env`, with its own gateway store, and the same model and settings. Saved cases are skipped. *Why:* the team holds several free accounts, and a run should not wait for an allowance to renew. It touches the people running evaluations only: the product's gateway does not switch keys, and no run switches models.
+**Switching Groq accounts during a live run** (owner, 6 December 2026; rule in `CLAUDE.md`). *Trigger:* a live evaluation or study run hits a quota limit (a Groq 429 for the day, or the local research counter). *What happens:* the run is resumed on another Groq account key from `.env`, whatever it is named, with its own gateway store, and the same model and settings. Saved cases are skipped. *Why:* the team holds several free accounts, and a run should not wait for an allowance to renew. It touches the people running evaluations only: the product's gateway does not switch keys, and no run switches models.
 
 No new fallback is added by this plan. In the register (build plan section 3):
 
