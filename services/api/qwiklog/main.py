@@ -275,7 +275,7 @@ def get_summary(cred: Cred):
 
 
 def ask_agent(body: AskInput, cred: Credential) -> dict:
-    """The new Ask (Phase 4 step 13). Not routed until step 21; step 14 adds the reply and the cards."""
+    """The new Ask (Phase 4 steps 13 and 14): the body of section 2.4. Not routed until step 21."""
     today = datetime.now(SHOP_ZONE).date()
     answer, _ = ask_service.answer(cred, body.question, today=today, selection=body.selection,
                                    continuation_token=body.continuation)

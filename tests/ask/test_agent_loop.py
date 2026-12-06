@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 
 from qwiklog.ai import gateway
-from qwiklog.ask.graph import MAX_CALLS, REFUSED, run_agent
+from qwiklog.ask.graph import MAX_CALLS, MAX_WAIT, REFUSED, run_agent
 from qwiklog.ask.prompt import system_prompt
 from qwiklog.ask.reader import AskReader
 from qwiklog.ask.tools import Tools
@@ -78,7 +78,8 @@ def test_a_refused_call_counts(monkeypatch, shop, code):
     result, requests = ask(monkeypatch, shop, [refused(code), FIND, finish(status="answered", figures=["r1"])])
     assert (result.status, result.calls, result.invalid_steps) == ("answered", 3, 1)
     assert requests[1]["messages"][-1] == {"role": "user", "content": f"Your last step was refused "
-                                           f"({REFUSED[code]}). Reply with one valid tool call."}
+                                           f"({REFUSED[code]}). Reply with one valid tool call. If the tools already gave what "
+                                           "the question needs, call finish."}
     assert result.steps[0]["status"] == "failed" and result.steps[0]["error"] == code
 
 
@@ -115,7 +116,7 @@ def test_unknown_ref_and_unknown_label_are_sent_back(monkeypatch, shop):
                                                finish(status="answered", figures=["f9"]),
                                                finish(status="answered", figures=["r1"])])
     assert (result.status, result.invalid_steps, result.error) == ("answered", 2, None)
-    assert requests[2]["messages"][-1]["content"] == 'Error: unknown reference "r9". Use a ref a tool returned.'
+    assert requests[2]["messages"][-1]["content"] == 'Error: unknown reference "r9". Pass the r label a tool returned (such as r1), never a name.'
     assert requests[3]["messages"][-1]["content"].startswith('Error: unknown label "f9"')
     assert [step["status"] for step in result.steps if step["node"] == "ask_finish"] == ["failed", "ok"]
 
@@ -196,11 +197,11 @@ def test_a_long_retry_after_fails_with_the_429(monkeypatch, shop):
     assert err.value.status == 429
 
 
-def test_waits_over_two_minutes_in_all_fail_with_the_429(monkeypatch, shop):
+def test_waits_over_the_limit_in_all_fail_with_the_429(monkeypatch, shop):
     slept = []
     with pytest.raises(Problem) as err:
         ask(monkeypatch, shop, [limited(60)], sleep=slept.append)
-    assert err.value.status == 429 and sum(slept) <= 120 and len(slept) == 2
+    assert err.value.status == 429 and sum(slept) == MAX_WAIT and len(slept) == MAX_WAIT // 60
 
 
 class LongTools(Tools):

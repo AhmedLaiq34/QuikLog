@@ -92,7 +92,7 @@ def ali_clarified(monkeypatch, shop):
 
 def test_a_clarification_reply_is_the_next_turn(monkeypatch, shop):
     first, clarified, _ = ali_clarified(monkeypatch, shop)
-    assert (first["status"], first["options"]) == ("clarify", ["r1", "r2"])
+    assert (first["status"], [option["label"] for option in first["options"]]) == ("clarify", ["r1", "r2"])
     chosen = clarified.session.refs["r2"]
     second, result, requests = asked(monkeypatch, shop, [call("balance", {"party": "r2"}), done("f1")],
                                      "Ali ka hisaab batao", selection="r2", continuation_token=first["continuation"])
@@ -145,4 +145,4 @@ def test_the_audit_rows_of_a_question(monkeypatch, shop):
     assert [row["disposition"] for row in questions(shop)] == ["answered", "failed"]
     assert [(row["workflow"], row["status"]) for row in readings] == [("question", "ok"), ("question", "failed")]
     assert [row["question_id"] for row in readings] == [row["id"] for row in questions(shop)]
-    assert steps == 4 + 12          # the failed question keeps its six model calls and six tool runs
+    assert steps == 4 + 2 + 12      # the reply and its guard; the failed question keeps its twelve steps

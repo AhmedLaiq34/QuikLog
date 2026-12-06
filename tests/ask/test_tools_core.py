@@ -96,7 +96,7 @@ def test_names_in_descriptions_are_braced_refs(shop):
 
 def test_unknown_ref_is_an_error_text(shop):
     tools = tools_for(shop)
-    assert tools.run("balance", {"party": "r9"}) == 'Error: unknown reference "r9". Use a ref a tool returned.'
+    assert tools.run("balance", {"party": "r9"}) == 'Error: unknown reference "r9". Pass the r label a tool returned (such as r1), never a name.'
     tools.run("find_records", {"kind": "product", "search_words": ["milk"]})
     assert tools.run("balance", {"party": "r1"}) == "Error: r1 is a product, not a customer or supplier."
     assert tools.run("nope", {}).startswith('Error: unknown tool "nope"')
@@ -108,7 +108,7 @@ def test_unknown_ref_is_an_error_text(shop):
     # A kind mix-up is a refusal the model can act on; an unknown ref, tool or argument is an invalid step.
     assert [call["invalid"] for call in tools.session.calls] == [True, False, False, True, True, True, True]
     assert tools.session.calls[0] == {"tool": "balance", "args": {"party": "r9"}, "ok": False, "invalid": True,
-                                      "result": 'Error: unknown reference "r9". Use a ref a tool returned.'}
+                                      "result": 'Error: unknown reference "r9". Pass the r label a tool returned (such as r1), never a name.'}
 
 
 def test_a_period_is_checked_by_the_balance(shop):
