@@ -169,3 +169,52 @@ def test_another_400_is_not_a_refused_reply_and_is_not_asked_again(monkeypatch, 
     with pytest.raises(Problem) as err:
         ask()
     assert err.value.status == 503 and len(requests) == 1
+
+
+def _results():
+    import sqlite3
+
+    with sqlite3.connect(gateway.os.environ["QWIKLOG_GATEWAY_DB"]) as db:
+        return [json.loads(row[0]) for row in db.execute(
+            "SELECT fields FROM events WHERE event='model.result' ORDER BY sequence")]
+
+
+def _usage(**usage):
+    return httpx.Response(200, json={"usage": usage, "choices": [
+        {"message": {"content": '{"kind":"sale"}'}, "finish_reason": "stop"}]})
+
+
+def test_cached_and_reasoning_tokens_are_recorded_when_groq_reports_them(monkeypatch):
+    """3A, A2: measured only. The calls store still counts the whole total."""
+    setup(monkeypatch, GPT, [
+        _usage(total_tokens=900, prompt_tokens=800, completion_tokens=100,
+               prompt_tokens_details={"cached_tokens": 512}, completion_tokens_details={"reasoning_tokens": 60}),
+        _usage(total_tokens=900, prompt_tokens=800, completion_tokens=100),
+        _usage(total_tokens=900, prompt_tokens=800, completion_tokens=100,
+               prompt_tokens_details={"cached_tokens": -1}, completion_tokens_details=None)])
+    exchanges = []
+    for _ in range(3):
+        with gateway.record() as exchange:
+            ask()
+        exchanges.append(exchange)
+    first, second, third = _results()
+    assert (first["cached_tokens"], first["reasoning_tokens"], first["tokens"]) == (512, 60, 900)
+    assert (exchanges[0]["cached_tokens"], exchanges[0]["reasoning_tokens"]) == (512, 60)
+    for fields, exchange in ((second, exchanges[1]), (third, exchanges[2])):
+        assert "cached_tokens" not in fields and "reasoning_tokens" not in fields
+        assert "cached_tokens" not in exchange and "reasoning_tokens" not in exchange
+    import sqlite3
+
+    with sqlite3.connect(gateway.os.environ["QWIKLOG_GATEWAY_DB"]) as db:
+        assert [row[0] for row in db.execute("SELECT tokens FROM calls")] == [900, 900, 900]
+
+
+def test_an_earlier_calls_cached_tokens_are_not_carried_into_the_next(monkeypatch):
+    setup(monkeypatch, GPT, [
+        _usage(total_tokens=900, prompt_tokens=800, completion_tokens=100,
+               prompt_tokens_details={"cached_tokens": 512}),
+        _usage(total_tokens=900, prompt_tokens=800, completion_tokens=100)])
+    with gateway.record() as exchange:
+        ask()
+        ask()
+    assert "cached_tokens" not in exchange

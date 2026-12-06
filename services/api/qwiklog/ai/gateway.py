@@ -321,6 +321,10 @@ class _Rejected(Exception):
 
 
 _INVALID = "Groq returned an incomplete or invalid result."
+# usage fields recorded when Groq reports them: cached input (not counted by Groq's limits, if real) and
+# the reasoning a gpt-oss model wrote inside its reply limit.
+_USAGE_DETAILS = {"cached_tokens": ("prompt_tokens_details", "cached_tokens"),
+                  "reasoning_tokens": ("completion_tokens_details", "reasoning_tokens")}
 
 
 def completion(role, instruction, text, response_format, output_tokens, *, check=None):
@@ -411,7 +415,7 @@ def _attempt(role, messages, response_format, tools, output_tokens, check, final
     exchange = _exchange.get()
     if exchange is None:
         exchange = {}
-    for field in ("tokens", "latency_ms"):  # not "key": that is the API key
+    for field in ("tokens", "latency_ms", *_USAGE_DETAILS):  # not "key": that is the API key
         exchange.pop(field, None)  # never an earlier call's figures
     exchange.update(model=model, prompt_hash=_hash(instruction), schema_hash=_hash(shape))
     limits = _limits(model)
@@ -478,6 +482,13 @@ def _attempt(role, messages, response_format, tools, output_tokens, check, final
                 if type(usage.get(part)) is int and usage[part] >= 0:
                     fields[part] = usage[part]
             written = fields.get("completion_tokens")
+            # Measured only (3A, A2): whether cached input is real decides the capacity figure. Quota counting
+            # is unchanged.
+            for part, (details, name) in _USAGE_DETAILS.items():
+                found = usage.get(details)
+                value = found.get(name) if isinstance(found, dict) else None
+                if type(value) is int and value >= 0:
+                    fields[part] = exchange[part] = value
         choice = result["choices"][0]
         finish = choice.get("finish_reason")
         if finish in ("stop", "length", "tool_calls", "content_filter"):
