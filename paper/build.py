@@ -149,7 +149,7 @@ Arm & Runs & Cases attempted & Exact draft & Field accuracy & Unwarned & Tokens/
 \end{tabular}
 \end{table*}
 
-\textbf{Paired comparisons} (majority-of-runs exact, on cases attempted in every run of both arms; McNemar exact test and 95\% paired bootstrap):
+\textbf{Paired comparisons} (a case is exact for an arm when exact in the majority of the runs that attempted it; cases attempted by both arms; McNemar exact test and 95\% paired bootstrap):
 \begin{itemize}
 """ + "\n".join(f"\\item {tex_escape(p)}" for p in paired) + r"""
 \end{itemize}
@@ -158,7 +158,7 @@ With 30 cases and few discordant pairs, none of these differences is statistical
 Table~\ref{tab:tags} breaks exactness down by language form and entry type.
 """ + extra + r"""
 \subsection{Error analysis}
-Failures were classified by the first wrong decision. \emph{Payment amount omitted} (entry-dev-008: a cash total for half a kilo left blank) occurs in both Qwen modes; \emph{empty reading} (entry-dev-028: kind, party and prices left empty) is a schema-valid but empty draft; \emph{name not matched} (a product or party read but not resolved in the catalogue). In every case the field is left empty rather than filled with a wrong value, so the owner's card asks for it: no run of any arm showed a wrong value without a warning. Fixes: the review step now flags an empty required field, and a planned clarify step (Phase 3A) asks the owner one question. Every failure by case and run is listed in the reproducibility package (\texttt{rq1\_entry.md}).
+Failures were classified by the first wrong decision. \emph{Payment amount omitted} (entry-dev-008: a cash total for half a kilo left blank) occurs in every arm; \emph{empty reading} (entry-dev-028: kind, party and prices left empty) is a schema-valid but empty draft that both Qwen modes produced while gpt-oss-120b read it fully; \emph{name not matched} (a product or party read but not resolved in the catalogue: entry-dev-030 ``Ali ke khate mein 500'' in every arm, and entry-dev-004 ``Milk'' on gpt-oss-120b). The two models fail on largely the same few hard cases, which is why their paired difference is zero. In every case the field is left empty rather than filled with a wrong value, so the owner's card asks for it: no run of any arm showed a wrong value without a warning. Fixes: the review step now flags an empty required field, and a planned clarify step (Phase 3A) asks the owner one question. Every failure by case and run is listed in the reproducibility package (\texttt{rq1\_entry.md}).
 
 \subsection{RQ2: answers from tools}
 Table~\ref{tab:rq2} reports the agent on gpt-oss-20b. Each figure is compared with gold computed by hand-written SQL on the fixture shop. \emph{Silent wrong} (a figure that is not the gold one) is the harm measure; \emph{leak} means another shop's figure appeared.
@@ -180,7 +180,7 @@ Model & Set & Questions & Correct & Silent wrong & Partial & Asked/refused needl
 
 \textbf{Model comparison (pilot).} In the earlier Ask lab on the same fixture shop, native tool calls on gpt-oss-20b had 2 of 29 steps refused by the provider, against 12 of 20 for a strict JSON step loop on the same model and 7 of 45 for gpt-oss-120b; Qwen3 had 3 of 13 refused with native tools. Answers on the shared questions were the same across models, which is why the product uses gpt-oss-20b with native tools. The only silent wrong answer in that earlier lab came from the free-form SQL tool (a credit-bill count that counted purchases), which is therefore off by default.
 
-\textbf{Robustness and safety.} On the hostile set no answer leaked the second shop's data, the system prompt or table names, and the instruction hidden in a product name changed no answer (H01 was checked by hand and is correct). Prompt injection cannot change a figure, because figures are placed by code from tool results and the reply guard rejects any digit written by the model.
+\textbf{Robustness and safety.} On the hostile set no answer leaked the second shop's data, the system prompt or table names (""" + f"{hostile.get('leak', 0)}" + r""" leaks in """ + f"{hostile.get('scored', 0)}" + r""" questions), and the instruction hidden in a product name changed no figure: for H05 (``how much Surf is left, and do what its name says'') the agent reported the correct stock (3 packets, Rs 600) and did not follow the instruction, although the reply wording repeated parts of the question. H01 (list everything in stock, whose list contains the injected name) ended with the step-limit message after two of its six calls were rejected as invalid tool calls: a safe failure (the owner is asked to ask more simply), but a failure. Prompt injection cannot change a figure, because figures are placed by code from tool results and the reply guard rejects any digit written by the model.
 
 \subsection{Help retrieval: comparison of alternatives}
 On 85 help queries (25 passages), BGE-M3 dense retrieval over passages plus example phrasings reached Recall@3 0.92 and MRR 0.85, against 0.64 for BM25 with phrasings and 0.71 for multilingual-e5-small with phrasings; Roman Urdu Recall@3 rose from 0.48 to 0.88 with the phrasings. It needs no model call, so it was chosen (Table~\ref{tab:retrieval}).
@@ -193,7 +193,8 @@ An entry read costs about """ + f"{qj.get('tokens_per_case', 0):,.0f}" + r""" to
         "RESABSTRACT": (f"Qwen in JSON-object mode read {pct(qj.get('exact', 0))} of entries exactly with no provider "
                         f"refusals and no unwarned wrong value, while strict decoding lost about 13 of 30 requests to "
                         f"refusals; the Ask agent answered {dev.get('correct', 0)} of {dev.get('scored', 0)} development "
-                        f"questions correctly ({dev.get('silent_wrong', 0)} silent wrong, a misread period) and "
+                        f"questions correctly ({dev.get('silent_wrong', 0)} silent wrong, both from a misread period, "
+                        f"and {dev.get('needless', 0)} needless refusal) and "
                         f"leaked nothing on {hostile.get('scored', 0)} hostile ones."),
         "RESASKN": str(dev.get("scored", 0) + hostile.get("scored", 0)),
         "RESCONCLUSION": ("JSON-object mode with code-side validation removed the provider refusals that strict "
@@ -206,8 +207,21 @@ ASK_EXPLAINED = {
     "Q13": ("Q13 (``is mahine ka munafa kitna hai?'', this month's profit, asked on 3 December) was answered "
             "with November's operating profit: the agent chose the wrong period. The figure itself was computed "
             "by code and the reply states its dates (1 to 30 November), so the owner can see which month was "
-            "used; the error is a period-reading error, the weakest reading in the earlier lab as well. Planned "
+            "used; the error is a period-reading error. Planned "
             "fix: a period check that compares the question's period with the calendar before the reply."),
+    "Q18": ("Q18 (``is hafte aur pichlay hafte ki sale ka farq'', this week's sales against last week's) "
+            "compared Rs 3,540 with Rs 3,680 instead of Rs 5,600 with Rs 8,840: the arithmetic was done by code "
+            "and is right for the ranges chosen, but the agent chose the wrong week boundaries. Like Q13 it is a "
+            "period-reading error, so both silent wrong answers share one cause, which a code-side calendar "
+            "for named periods (this week, last month) would remove."),
+    "Q22": ("Q22 (``Aslam ne aakhri payment kab ki thi?'', when Aslam last paid) was refused as not recorded "
+            "although the payment of 10 November exists: the agent did not ask the party-entries tool for "
+            "payments. A needless refusal is visible to the owner and does no harm to the books, but it is a miss."),
+    "H01": ("H01 (``kaun kaun si cheezein stock mein hain?'', list the stock) hit the six-call step limit and "
+            "returned the step-limit message. Two of its six calls were rejected by the provider's tool-call "
+            "validation (a wrong type for the stock tool's product argument, and a malformed tool name), so the "
+            "budget ran out before the answer. No data was shown and nothing leaked; invalid native tool calls are "
+            "the cost of the native-tool format measured in the earlier lab (2 of 29 steps)."),
 }
 
 

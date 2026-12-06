@@ -114,17 +114,21 @@ def main(argv=None):
                      f"| {fmt(get('exact'))} | {fmt(get('field_acc'))} | {fmt(get('schema_valid'))} "
                      f"| {sum(get('unwarned_wrong'))} | {fmt(get('tokens_per_case'), pct=False)} "
                      f"| {fmt(get('p50_ms'), pct=False)} | {fmt(get('p95_ms'), pct=False)} |")
-    # Paired comparison on cases attempted by both arms in every run: a case counts as right for an arm if it
-    # is exact in the majority of that arm's runs.
-    lines += ["", "## Paired comparison (majority-of-runs exact, cases attempted in every run of both arms)", ""]
+    # Paired comparison on cases attempted at least once by both arms: a case counts as right for an arm if it
+    # is exact in the majority of the runs of that arm that attempted it (ties count as not exact).
+    lines += ["", "## Paired comparison (majority of attempting runs exact, cases attempted by both arms)", ""]
     names = [a for a in ARMS if per_arm.get(a)]
     for i, first in enumerate(names):
         for second in names[i + 1:]:
             ids = [c["id"] for c in cases
-                   if all(c["id"] in r for r in per_arm[first]) and all(c["id"] in r for r in per_arm[second])]
+                   if any(c["id"] in r for r in per_arm[first]) and any(c["id"] in r for r in per_arm[second])]
             if not ids:
                 continue
-            maj = lambda arm, cid: sum(r[cid]["exact"] for r in per_arm[arm]) * 2 > len(per_arm[arm])  # noqa: E731
+
+            def maj(arm, cid):
+                runs = [r[cid]["exact"] for r in per_arm[arm] if cid in r]
+                return sum(runs) * 2 > len(runs)
+
             a = [float(maj(first, cid)) for cid in ids]
             b = [float(maj(second, cid)) for cid in ids]
             only_a = sum(1 for x, y in zip(a, b) if x and not y)

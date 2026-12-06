@@ -29,7 +29,7 @@ Print the HTML to PDF with any Chromium browser, for example:
 | RQ1 qwen-json (product) | `evals/replies/study/entry-qwen-run{1,2,3}.jsonl` (run 1 is the G1 check of 6 Dec 2026, completed with cases 28 to 30) |
 | RQ1 oss120-strict | `evals/replies/study/entry-oss120-run{1,2,3}.jsonl` |
 | RQ1 qwen-strict (ablation) | `evals/replies/g1-strict-entry.jsonl` (4 Dec 2026; refused requests were not saved) |
-| RQ2 gpt-oss-20b | `evals/replies/study/ask-oss20-dev.jsonl`, `evals/replies/ask-hostile-oss20.jsonl` |
+| RQ2 gpt-oss-20b | `evals/replies/study/ask-oss20-dev.jsonl`, `evals/replies/study/ask-oss20-hostile.jsonl` |
 
 Each line holds the model id, prompt hash, schema hash, raw reply, tokens and latency. Runs that stopped early (provider daily limit or the submission deadline) are listed as cases attempted; a case not attempted is never scored.
 
@@ -48,7 +48,7 @@ Set `QWIKLOG_RESEARCH_DAILY_TOKENS`, `QWIKLOG_ACTOR_RPM` and `QWIKLOG_SHOP_DAILY
 
 ## Statistics
 
-`research/study/entry_study.py`: mean and sample standard deviation over runs; McNemar's exact two-sided test on majority-of-runs exactness for cases attempted in every run of both arms; paired bootstrap (5,000 resamples, seed 7) for the difference in exact rate.
+`research/study/entry_study.py`: mean and sample standard deviation over runs; McNemar's exact two-sided test on paired cases attempted by both arms, a case counting as exact for an arm when exact in the majority of that arm's runs that attempted it (ties count as not exact); paired bootstrap (5,000 resamples, seed 7) for the difference in exact rate.
 
 ## Human evaluation (protocol; ratings pending)
 

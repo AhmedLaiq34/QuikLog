@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "research" / "results" / "submission"
 SOURCES = [ROOT / "evals" / "replies" / "study" / "ask-oss20-dev.jsonl",
-           ROOT / "evals" / "replies" / "ask-hostile-oss20.jsonl"]
+           ROOT / "evals" / "replies" / "study" / "ask-oss20-hostile.jsonl"]
 CRITERIA = ("correct", "grounded", "language", "clear")
 
 

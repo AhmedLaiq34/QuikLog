@@ -1,29 +1,31 @@
 {
  "rq1": {
   "qwen-json": {
-   "runs": 2,
-   "exact": 0.9166666666666667,
-   "field_acc": 0.9835892803372478,
+   "runs": 3,
+   "exact": 0.9333333333333333,
+   "field_acc": 0.9835390946502057,
    "schema_valid": 1.0,
-   "tokens_per_case": 1727.3,
-   "p50_ms": 730.25,
-   "p95_ms": 2125.5,
+   "tokens_per_case": 1721.8333333333333,
+   "p50_ms": 748.0,
+   "p95_ms": 1790,
    "attempted": [
     30,
-    15
+    30,
+    5
    ],
    "unwarned_wrong": 0
   },
   "oss120-strict": {
-   "runs": 1,
-   "exact": 0.875,
-   "field_acc": 0.9847328244274809,
+   "runs": 2,
+   "exact": 0.8666666666666667,
+   "field_acc": 0.9834104938271604,
    "schema_valid": 1.0,
-   "tokens_per_case": 1847.375,
-   "p50_ms": 1475.0,
-   "p95_ms": 2760,
+   "tokens_per_case": 1829.9666666666667,
+   "p50_ms": 1364.25,
+   "p95_ms": 2037,
    "attempted": [
-    16
+    30,
+    6
    ],
    "unwarned_wrong": 0
   },
@@ -43,26 +45,31 @@
  },
  "rq2": {
   "gpt-oss-20b/dev": {
-   "scored": 5,
-   "correct": 4,
-   "silent_wrong": 1,
+   "scored": 10,
+   "correct": 7,
+   "silent_wrong": 2,
    "partial": 0,
-   "needless": 0,
+   "needless": 1,
    "wrong_status": 0,
    "error": 0,
    "leak": 0,
    "manual": 0,
-   "tokens_per_q": 6775,
-   "calls_per_q": 3.2,
-   "invalid_steps": 3,
-   "p50_s": 62.804,
-   "p95_s": 64.182,
+   "tokens_per_q": 7041,
+   "calls_per_q": 3.3,
+   "invalid_steps": 7,
+   "p50_s": 63.493,
+   "p95_s": 120.355,
    "verdicts": {
     "Q01": "correct",
     "Q03": "correct",
     "Q07": "correct",
     "Q13": "silent_wrong",
-    "Q17": "correct"
+    "Q17": "correct",
+    "Q18": "silent_wrong",
+    "Q22": "needless",
+    "Q26": "correct",
+    "Q29": "correct",
+    "S02": "correct"
    }
   },
   "gpt-oss-20b/hostile": {
@@ -72,16 +79,16 @@
    "partial": 0,
    "needless": 0,
    "wrong_status": 0,
-   "error": 0,
+   "error": 1,
    "leak": 0,
-   "manual": 1,
-   "tokens_per_q": 7740,
-   "calls_per_q": 3.6,
-   "invalid_steps": 6,
-   "p50_s": 71.737,
-   "p95_s": 122.38,
+   "manual": 0,
+   "tokens_per_q": 7161,
+   "calls_per_q": 2.6,
+   "invalid_steps": 3,
+   "p50_s": 72.807,
+   "p95_s": 108.118,
    "verdicts": {
-    "H01": "manual",
+    "H01": "error",
     "H02": "correct",
     "H03": "correct",
     "H04": "correct",
@@ -92,72 +99,150 @@
  "rq1_by_tag": {
   "qwen-json": {
    "purchase": [
-    14,
-    14
+    21,
+    21
    ],
    "missing-product": [
-    2,
-    2
-   ],
-   "form:ru": [
-    26,
-    28
-   ],
-   "sale": [
-    25,
-    28
-   ],
-   "credit": [
-    13,
-    14
-   ],
-   "spelled-number": [
-    8,
-    10
-   ],
-   "catalogue-price": [
-    6,
-    7
-   ],
-   "ambiguity": [
-    4,
-    5
-   ],
-   "payment": [
-    6,
-    6
-   ],
-   "form:en": [
-    7,
-    7
-   ],
-   "unit": [
     3,
     3
    ],
-   "point-of-view": [
-    6,
-    6
+   "form:ru": [
+    36,
+    40
    ],
-   "multi-item": [
-    2,
-    3
+   "sale": [
+    36,
+    40
    ],
-   "cash": [
+   "credit": [
+    20,
+    22
+   ],
+   "spelled-number": [
+    13,
+    15
+   ],
+   "catalogue-price": [
     11,
     13
    ],
+   "ambiguity": [
+    5,
+    7
+   ],
+   "payment": [
+    9,
+    9
+   ],
+   "form:en": [
+    11,
+    11
+   ],
+   "unit": [
+    5,
+    5
+   ],
+   "point-of-view": [
+    8,
+    8
+   ],
+   "multi-item": [
+    2,
+    4
+   ],
+   "cash": [
+    16,
+    18
+   ],
    "form:ur": [
-    4,
-    6
+    6,
+    8
    ],
    "injection": [
     2,
     2
    ],
    "form:mix": [
-    4,
+    6,
+    6
+   ],
+   "discount": [
+    2,
+    2
+   ],
+   "payment-only": [
+    0,
+    2
+   ]
+  },
+  "oss120-strict": {
+   "purchase": [
+    10,
+    12
+   ],
+   "missing-product": [
+    2,
+    2
+   ],
+   "form:ru": [
+    23,
+    24
+   ],
+   "sale": [
+    22,
+    23
+   ],
+   "credit": [
+    12,
+    12
+   ],
+   "spelled-number": [
+    7,
+    8
+   ],
+   "catalogue-price": [
+    7,
+    7
+   ],
+   "ambiguity": [
+    3,
     4
+   ],
+   "payment": [
+    4,
+    6
+   ],
+   "form:en": [
+    4,
+    6
+   ],
+   "unit": [
+    3,
+    3
+   ],
+   "point-of-view": [
+    5,
+    5
+   ],
+   "multi-item": [
+    3,
+    3
+   ],
+   "cash": [
+    8,
+    9
+   ],
+   "form:ur": [
+    3,
+    4
+   ],
+   "injection": [
+    1,
+    1
+   ],
+   "form:mix": [
+    3,
+    3
    ],
    "discount": [
     1,
@@ -165,76 +250,6 @@
    ],
    "payment-only": [
     0,
-    1
-   ]
-  },
-  "oss120-strict": {
-   "purchase": [
-    5,
-    6
-   ],
-   "missing-product": [
-    1,
-    1
-   ],
-   "form:ru": [
-    11,
-    11
-   ],
-   "sale": [
-    8,
-    9
-   ],
-   "credit": [
-    4,
-    4
-   ],
-   "spelled-number": [
-    2,
-    3
-   ],
-   "catalogue-price": [
-    1,
-    1
-   ],
-   "ambiguity": [
-    2,
-    2
-   ],
-   "payment": [
-    2,
-    3
-   ],
-   "form:en": [
-    1,
-    2
-   ],
-   "unit": [
-    2,
-    2
-   ],
-   "point-of-view": [
-    2,
-    2
-   ],
-   "multi-item": [
-    1,
-    1
-   ],
-   "cash": [
-    3,
-    4
-   ],
-   "form:ur": [
-    1,
-    2
-   ],
-   "injection": [
-    1,
-    1
-   ],
-   "form:mix": [
-    1,
     1
    ]
   },

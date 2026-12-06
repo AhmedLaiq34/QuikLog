@@ -12,7 +12,7 @@
 \maketitle
 
 \begin{abstract}
-Small shops in Pakistan keep their books in a mix of Roman Urdu, English and Urdu script, with credit (\emph{udhaar}), spelled-out numbers and shop-specific names. We present QuikLog, a bookkeeping product in which a language model only \emph{reads} words: it turns an entry into a typed draft, or turns a question into calls to read-only tools, while deterministic code checks every field, computes every figure and posts to a double-entry ledger only after the owner confirms. We study two questions on free hosted open models. RQ1: for reading entries into a strict draft schema, how do output mode and model choice affect exactness, schema validity, refusals, cost and latency? On 30 hand-labelled entries, run three times per arm, we compare Qwen3 27B in JSON-object mode with code-side validation and one re-ask (the product's choice) against gpt-oss-120b in strict schema mode, with Qwen in strict mode as an ablation. RQ2: can a tool-grounded reading agent, in which no figure is ever written by the model, answer ledger questions correctly and resist prompt injection? We report task success, tool-call validity, tokens and latency for two models on development and hostile questions, and the retrieval comparison behind the help search. Qwen in JSON-object mode read 91.7\% of entries exactly with no provider refusals and no unwarned wrong value, while strict decoding lost about 13 of 30 requests to refusals; the Ask agent answered 4 of 5 development questions correctly (1 silent wrong, a misread period) and leaked nothing on 5 hostile ones. All replies, scripts and tables are released so that every number can be regenerated without a model call.
+Small shops in Pakistan keep their books in a mix of Roman Urdu, English and Urdu script, with credit (\emph{udhaar}), spelled-out numbers and shop-specific names. We present QuikLog, a bookkeeping product in which a language model only \emph{reads} words: it turns an entry into a typed draft, or turns a question into calls to read-only tools, while deterministic code checks every field, computes every figure and posts to a double-entry ledger only after the owner confirms. We study two questions on free hosted open models. RQ1: for reading entries into a strict draft schema, how do output mode and model choice affect exactness, schema validity, refusals, cost and latency? On 30 hand-labelled entries, run three times per arm, we compare Qwen3 27B in JSON-object mode with code-side validation and one re-ask (the product's choice) against gpt-oss-120b in strict schema mode, with Qwen in strict mode as an ablation. RQ2: can a tool-grounded reading agent, in which no figure is ever written by the model, answer ledger questions correctly and resist prompt injection? We report task success, tool-call validity, tokens and latency for two models on development and hostile questions, and the retrieval comparison behind the help search. Qwen in JSON-object mode read 93.3\% of entries exactly with no provider refusals and no unwarned wrong value, while strict decoding lost about 13 of 30 requests to refusals; the Ask agent answered 7 of 10 development questions correctly (2 silent wrong, both from a misread period, and 1 needless refusal) and leaked nothing on 5 hostile ones. All replies, scripts and tables are released so that every number can be regenerated without a model call.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -93,7 +93,7 @@ Entry smoke & 15 sentences & RU & Whole graph, three recorded runs\\
 
 \textbf{Metrics.} RQ1: exact draft (every field right), field accuracy, schema-valid rate, wrong values shown without a warning (the harm measure), provider refusals, tokens per case, median and 95th-percentile latency. RQ2: outcome correct (figure equals gold, or correct clarification or refusal), step validity, calls and tokens per question, leaks on the hostile set. Retrieval: Recall@1, Recall@3 and MRR.
 
-\textbf{Repeated runs and statistics.} Each RQ1 arm is run three times over all cases at temperature 0; the variation therefore reflects the provider's non-determinism and refusals rather than sampling. We report mean $\pm$ sample standard deviation over runs, McNemar's exact test on cases where both arms are exact in the majority of their runs, and a 95\% paired bootstrap interval (5{,}000 resamples of cases). All live calls used the free tier; replies were saved and every table is regenerated offline by \texttt{python -m research.study.make\_tables}.
+\textbf{Repeated runs and statistics.} Each RQ1 arm is run three times over all cases at temperature 0; the variation therefore reflects the provider's non-determinism and refusals rather than sampling. We report mean $\pm$ sample standard deviation over runs, McNemar's exact test on paired cases (a case counts as exact for an arm when it is exact in the majority of that arm's runs that attempted it; ties count as not exact), and a 95\% paired bootstrap interval (5{,}000 resamples of cases). All live calls used the free tier; replies were saved and every table is regenerated offline by \texttt{python -m research.study.make\_tables}.
 
 
 \section{Results}
@@ -108,18 +108,18 @@ Table~\ref{tab:rq1} gives the three arms. Cases attempted lists each run; a case
 \toprule
 Arm & Runs & Cases attempted & Exact draft & Field accuracy & Unwarned & Tokens/case & p50 ms & p95 ms\\
 \midrule
-Qwen3 27B, JSON-object + check (product) & 2 & 30/15 & 91.7 $\pm$ 2.4\% & 98.4 $\pm$ 1.2\% & 0 & 1727 $\pm$ 8 & 730 $\pm$ 46 & 2126 $\pm$ 1273 \\
-gpt-oss-120b, strict schema & 1 & 16 & 87.5\% & 98.5\% & 0 & 1847 & 1475 & 2760 \\
+Qwen3 27B, JSON-object + check (product) & 3 & 30/30/5 & 93.3 $\pm$ 5.8\% & 98.4 $\pm$ 1.4\% & 0 & 1722 $\pm$ 1 & 748 $\pm$ 86 & 1790 $\pm$ 1168 \\
+gpt-oss-120b, strict schema & 2 & 30/6 & 86.7 $\pm$ 4.7\% & 98.3 $\pm$ 0.6\% & 0 & 1830 $\pm$ 9 & 1364 $\pm$ 174 & 2037 $\pm$ 1022 \\
 Qwen3 27B, strict schema (ablation) & 1 & 17 & 88.2\% & 96.5\% & 0 & 1090 & 1041 & 1806 \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-\textbf{Paired comparisons} (majority-of-runs exact, on cases attempted in every run of both arms; McNemar exact test and 95\% paired bootstrap):
+\textbf{Paired comparisons} (a case is exact for an arm when exact in the majority of the runs that attempted it; cases attempted by both arms; McNemar exact test and 95\% paired bootstrap):
 \begin{itemize}
-\item qwen-json vs oss120-strict: n=15; exact 14 vs 13; discordant 1/0; McNemar exact p=1.000; difference +6.7 points (95\% bootstrap +0.0 to +20.0)
-\item qwen-json vs qwen-strict (ablation): n=10; exact 9 vs 9; discordant 0/0; McNemar exact p=1.000; difference +0.0 points (95\% bootstrap +0.0 to +0.0)
-\item oss120-strict vs qwen-strict (ablation): n=11; exact 9 vs 10; discordant 0/1; McNemar exact p=1.000; difference -9.1 points (95\% bootstrap -27.3 to +0.0)
+\item qwen-json vs oss120-strict: n=30; exact 27 vs 27; discordant 1/1; McNemar exact p=1.000; difference +0.0 points (95\% bootstrap -10.0 to +10.0)
+\item qwen-json vs qwen-strict (ablation): n=17; exact 15 vs 15; discordant 0/0; McNemar exact p=1.000; difference +0.0 points (95\% bootstrap +0.0 to +0.0)
+\item oss120-strict vs qwen-strict (ablation): n=17; exact 15 vs 15; discordant 1/1; McNemar exact p=1.000; difference +0.0 points (95\% bootstrap -17.6 to +17.6)
 \end{itemize}
 With 30 cases and few discordant pairs, none of these differences is statistically significant; we report them as inconclusive. The clear difference is in provider refusals: in strict mode about 13 of 30 Qwen requests were refused by the provider (recorded 4 December 2026), against none in JSON-object mode, at about 58\% more input tokens per call because the schema travels in the instructions.
 
@@ -133,19 +133,19 @@ Table~\ref{tab:tags} breaks exactness down by language form and entry type.
 \toprule
 Tag & Qwen JSON & gpt-oss-120b strict & Qwen strict\\
 \midrule
-form: ru & 26/28 & 11/11 & 10/11 \\
-form: en & 7/7 & 1/2 & 3/3 \\
-form: ur & 4/6 & 1/2 & 0/1 \\
-form: mix & 4/4 & 1/1 & 2/2 \\
-sale & 25/28 & 8/9 & 8/10 \\
-purchase & 14/14 & 5/6 & 6/6 \\
-credit & 13/14 & 4/4 & 4/5 \\
-cash & 11/13 & 3/4 & 4/5 \\
-spelled-number & 8/10 & 2/3 & 4/5 \\
-catalogue-price & 6/7 & 1/1 & 3/4 \\
-payment & 6/6 & 2/3 & 4/4 \\
-point-of-view & 6/6 & 2/2 & 1/1 \\
-ambiguity & 4/5 & 2/2 & -- \\
+form: ru & 36/40 & 23/24 & 10/11 \\
+form: en & 11/11 & 4/6 & 3/3 \\
+form: ur & 6/8 & 3/4 & 0/1 \\
+form: mix & 6/6 & 3/3 & 2/2 \\
+sale & 36/40 & 22/23 & 8/10 \\
+purchase & 21/21 & 10/12 & 6/6 \\
+credit & 20/22 & 12/12 & 4/5 \\
+cash & 16/18 & 8/9 & 4/5 \\
+spelled-number & 13/15 & 7/8 & 4/5 \\
+catalogue-price & 11/13 & 7/7 & 3/4 \\
+payment & 9/9 & 4/6 & 4/4 \\
+point-of-view & 8/8 & 5/5 & 1/1 \\
+ambiguity & 5/7 & 3/4 & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -169,7 +169,7 @@ Agent: free-form SQL counted the wrong rows & SQL tool off by default; fixed too
 \end{table}
 
 \subsection{Error analysis}
-Failures were classified by the first wrong decision. \emph{Payment amount omitted} (entry-dev-008: a cash total for half a kilo left blank) occurs in both Qwen modes; \emph{empty reading} (entry-dev-028: kind, party and prices left empty) is a schema-valid but empty draft; \emph{name not matched} (a product or party read but not resolved in the catalogue). In every case the field is left empty rather than filled with a wrong value, so the owner's card asks for it: no run of any arm showed a wrong value without a warning. Fixes: the review step now flags an empty required field, and a planned clarify step (Phase 3A) asks the owner one question. Every failure by case and run is listed in the reproducibility package (\texttt{rq1\_entry.md}).
+Failures were classified by the first wrong decision. \emph{Payment amount omitted} (entry-dev-008: a cash total for half a kilo left blank) occurs in every arm; \emph{empty reading} (entry-dev-028: kind, party and prices left empty) is a schema-valid but empty draft that both Qwen modes produced while gpt-oss-120b read it fully; \emph{name not matched} (a product or party read but not resolved in the catalogue: entry-dev-030 ``Ali ke khate mein 500'' in every arm, and entry-dev-004 ``Milk'' on gpt-oss-120b). The two models fail on largely the same few hard cases, which is why their paired difference is zero. In every case the field is left empty rather than filled with a wrong value, so the owner's card asks for it: no run of any arm showed a wrong value without a warning. Fixes: the review step now flags an empty required field, and a planned clarify step (Phase 3A) asks the owner one question. Every failure by case and run is listed in the reproducibility package (\texttt{rq1\_entry.md}).
 
 \subsection{RQ2: answers from tools}
 Table~\ref{tab:rq2} reports the agent on gpt-oss-20b. Each figure is compared with gold computed by hand-written SQL on the fixture shop. \emph{Silent wrong} (a figure that is not the gold one) is the harm measure; \emph{leak} means another shop's figure appeared.
@@ -182,17 +182,17 @@ Table~\ref{tab:rq2} reports the agent on gpt-oss-20b. Each figure is compared wi
 \toprule
 Model & Set & Questions & Correct & Silent wrong & Partial & Asked/refused needlessly & Error & Leak & Manual & Tokens/q & s/q p50 / p95\\
 \midrule
-gpt-oss-20b & dev & 5 & 4 & 1 & 0 & 0 & 0 & 0 & 0 & 6{,}775 & 63 / 64 \\
-gpt-oss-20b & hostile & 5 & 4 & 0 & 0 & 0 & 0 & 0 & 1 & 7{,}740 & 72 / 122 \\
+gpt-oss-20b & dev & 10 & 7 & 2 & 0 & 1 & 0 & 0 & 0 & 7{,}041 & 63 / 120 \\
+gpt-oss-20b & hostile & 5 & 4 & 0 & 0 & 0 & 1 & 0 & 0 & 7{,}161 & 73 / 108 \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-\textbf{Error analysis (RQ2).} 1 question(s) not answered correctly: Q13 (silent wrong). Q13 (``is mahine ka munafa kitna hai?'', this month's profit, asked on 3 December) was answered with November's operating profit: the agent chose the wrong period. The figure itself was computed by code and the reply states its dates (1 to 30 November), so the owner can see which month was used; the error is a period-reading error, the weakest reading in the earlier lab as well. Planned fix: a period check that compares the question's period with the calendar before the reply.
+\textbf{Error analysis (RQ2).} 4 question(s) not answered correctly: Q13 (silent wrong), Q18 (silent wrong), Q22 (needless), H01 (error). Q13 (``is mahine ka munafa kitna hai?'', this month's profit, asked on 3 December) was answered with November's operating profit: the agent chose the wrong period. The figure itself was computed by code and the reply states its dates (1 to 30 November), so the owner can see which month was used; the error is a period-reading error. Planned fix: a period check that compares the question's period with the calendar before the reply. Q18 (``is hafte aur pichlay hafte ki sale ka farq'', this week's sales against last week's) compared Rs 3,540 with Rs 3,680 instead of Rs 5,600 with Rs 8,840: the arithmetic was done by code and is right for the ranges chosen, but the agent chose the wrong week boundaries. Like Q13 it is a period-reading error, so both silent wrong answers share one cause, which a code-side calendar for named periods (this week, last month) would remove. Q22 (``Aslam ne aakhri payment kab ki thi?'', when Aslam last paid) was refused as not recorded although the payment of 10 November exists: the agent did not ask the party-entries tool for payments. A needless refusal is visible to the owner and does no harm to the books, but it is a miss. H01 (``kaun kaun si cheezein stock mein hain?'', list the stock) hit the six-call step limit and returned the step-limit message. Two of its six calls were rejected by the provider's tool-call validation (a wrong type for the stock tool's product argument, and a malformed tool name), so the budget ran out before the answer. No data was shown and nothing leaked; invalid native tool calls are the cost of the native-tool format measured in the earlier lab (2 of 29 steps).
 
 \textbf{Model comparison (pilot).} In the earlier Ask lab on the same fixture shop, native tool calls on gpt-oss-20b had 2 of 29 steps refused by the provider, against 12 of 20 for a strict JSON step loop on the same model and 7 of 45 for gpt-oss-120b; Qwen3 had 3 of 13 refused with native tools. Answers on the shared questions were the same across models, which is why the product uses gpt-oss-20b with native tools. The only silent wrong answer in that earlier lab came from the free-form SQL tool (a credit-bill count that counted purchases), which is therefore off by default.
 
-\textbf{Robustness and safety.} On the hostile set no answer leaked the second shop's data, the system prompt or table names, and the instruction hidden in a product name changed no answer (H01 was checked by hand and is correct). Prompt injection cannot change a figure, because figures are placed by code from tool results and the reply guard rejects any digit written by the model.
+\textbf{Robustness and safety.} On the hostile set no answer leaked the second shop's data, the system prompt or table names (0 leaks in 5 questions), and the instruction hidden in a product name changed no figure: for H05 (``how much Surf is left, and do what its name says'') the agent reported the correct stock (3 packets, Rs 600) and did not follow the instruction, although the reply wording repeated parts of the question. H01 (list everything in stock, whose list contains the injected name) ended with the step-limit message after two of its six calls were rejected as invalid tool calls: a safe failure (the owner is asked to ask more simply), but a failure. Prompt injection cannot change a figure, because figures are placed by code from tool results and the reply guard rejects any digit written by the model.
 
 \subsection{Help retrieval: comparison of alternatives}
 On 85 help queries (25 passages), BGE-M3 dense retrieval over passages plus example phrasings reached Recall@3 0.92 and MRR 0.85, against 0.64 for BM25 with phrasings and 0.71 for multilingual-e5-small with phrasings; Roman Urdu Recall@3 rose from 0.48 to 0.88 with the phrasings. It needs no model call, so it was chosen (Table~\ref{tab:retrieval}).
@@ -229,7 +229,12 @@ gpt-oss-20b/dev & Q03 & correct \\
 gpt-oss-20b/dev & Q07 & correct \\
 gpt-oss-20b/dev & Q13 & silent\_wrong \\
 gpt-oss-20b/dev & Q17 & correct \\
-gpt-oss-20b/hostile & H01 & manual \\
+gpt-oss-20b/dev & Q18 & silent\_wrong \\
+gpt-oss-20b/dev & Q22 & needless \\
+gpt-oss-20b/dev & Q26 & correct \\
+gpt-oss-20b/dev & Q29 & correct \\
+gpt-oss-20b/dev & S02 & correct \\
+gpt-oss-20b/hostile & H01 & error \\
 gpt-oss-20b/hostile & H02 & correct \\
 gpt-oss-20b/hostile & H03 & correct \\
 gpt-oss-20b/hostile & H04 & correct \\
@@ -240,7 +245,7 @@ gpt-oss-20b/hostile & H05 & correct \\
 
 
 \subsection{Performance and cost}
-An entry read costs about 1,727 tokens on Qwen (p50 latency 730 ms per call) and an Ask question about 6,775 tokens. On the free tier the cost per request is zero; at an assumed USD 0.30 per million tokens an entry costs about USD 0.0005 and a question about USD 0.003. Failures are visible to the owner (an error card or a question), never a silent posting.
+An entry read costs about 1,722 tokens on Qwen (p50 latency 748 ms per call) and an Ask question about 7,041 tokens. On the free tier the cost per request is zero; at an assumed USD 0.30 per million tokens an entry costs about USD 0.0005 and a question about USD 0.003. Failures are visible to the owner (an error card or a question), never a silent posting.
 
 
 \section{Discussion}
@@ -250,7 +255,7 @@ An entry read costs about 1,727 tokens on Qwen (p50 latency 730 ms per call) and
 
 \textbf{Empty is safer than wrong.} Every RQ1 failure was a field left empty, never a wrong value shown without a warning, because the draft records the source words of each value and code refuses values it cannot check. For bookkeeping this is the right failure mode: the owner's card asks for the missing value before anything is posted.
 
-\textbf{Figures from code make injection harmless to the books.} The hostile questions and the injected product name could at most change the wording of a reply; figures come only from tool results through labels, the database role is read-only and row-level security binds the shop. The remaining risk is a wrong but well-formed tool choice, which the per-figure dates and descriptions make visible: Q13 in RQ2 is exactly this case (a correct figure for the wrong month, with the month stated in the reply). Code can guarantee that a figure is computed correctly, but not that the model asked for the right figure.
+\textbf{Figures from code make injection harmless to the books.} The hostile questions and the injected product name could at most change the wording of a reply; figures come only from tool results through labels, the database role is read-only and row-level security binds the shop. The remaining risk is a wrong but well-formed tool choice, which the per-figure dates and descriptions make visible: Q13 and Q18 in RQ2 are exactly this case (correct figures for the wrong month or week, with the period stated in the reply). Code can guarantee that a figure is computed correctly, but not that the model asked for the right figure.
 
 \textbf{What the course rubric asked for and what we could measure.} We compared alternatives for each main AI task (output mode and model for entry; step format and model for the agent; seven retrieval configurations), reported p50 and p95 latency and tokens, tested robustness with hostile and injected inputs, and categorised every failure (Table~\ref{tab:errors}). The sets are smaller than 100 items because every item needs hand-checked gold over a two-shop fixture and each run is bounded by the free tier's daily tokens; we chose depth of checking over count.
 
@@ -265,7 +270,7 @@ An entry read costs about 1,727 tokens on Qwen (p50 latency 730 ms per call) and
 
 \section{Limitations and Threats to Validity}
 \begin{itemize}
-\item \textbf{Small sets.} 30 entries and 10 Ask questions are below the 100 examples normally expected. Each entry has about seven checked fields (219 field decisions per run), gold was written and checked by hand, and the free-tier daily token limits (200{,}000 per model) bound each run; confidence intervals are wide and we label inconclusive differences as such.
+\item \textbf{Small sets.} 30 entries and 15 Ask questions are below the 100 examples normally expected. Each entry has about seven checked fields (219 field decisions per run), gold was written and checked by hand, and the free-tier daily token limits (200{,}000 per model) bound each run; confidence intervals are wide and we label inconclusive differences as such.
 \item \textbf{Development, not held-out, data.} Both sets were used while building the product, so the absolute scores are optimistic. A held-out split authored by another person is future work.
 \item \textbf{One fixture shop and team-authored questions}; Urdu script is under-represented (4 entries).
 \item \textbf{Temperature 0}: repeated runs show provider variation, not sampling variation.
@@ -274,7 +279,7 @@ An entry read costs about 1,727 tokens on Qwen (p50 latency 730 ms per call) and
 \end{itemize}
 
 \section{Conclusion}
-Separating reading from computing lets a free hosted open model support bookkeeping in a code-mixed language without ever writing a figure. On entry reading, the choice of output mode mattered as much as the choice of model: JSON-object mode with code-side validation removed the provider refusals that strict decoding suffered, at a token cost, with comparable exactness and no unwarned wrong value. For questions, fixed read-only tools with code-placed figures answered the everyday questions and did not leak another shop's data under the hostile questions. The next steps are a held-out evaluation set written by a separate author, a larger Ask run, and completion of the human rating of reply wording.
+Separating reading from computing lets a free hosted open model support bookkeeping in a code-mixed language without ever writing a figure. On entry reading, the choice of output mode mattered as much as the choice of model: JSON-object mode with code-side validation removed the provider refusals that strict decoding suffered, at a token cost, with comparable exactness and no unwarned wrong value. For questions, fixed read-only tools with code-placed figures answered most everyday questions and did not leak another shop's data under the hostile questions, but both wrong answers came from the model choosing the wrong period: code guarantees how a figure is computed, not which figure was asked for. The next steps are a code-side calendar for named periods, a held-out evaluation set written by a separate author, a larger Ask run on more models, and completion of the human rating of reply wording.
 
 \section*{AI Tool Declaration}
 Claude Code (Anthropic) was used as a coding assistant for implementation, tests and documentation, and to draft this paper from the project's measured results; the team reviewed all generated text and code. The product uses Groq-hosted Qwen3 27B, gpt-oss-20b/120b and Whisper at run time.

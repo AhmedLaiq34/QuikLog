@@ -18,9 +18,9 @@ from research.study import entry_study
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "research" / "results" / "submission"
 STUDY = ROOT / "evals" / "replies" / "study"
-ASK_RUNS = {   # arm -> (split, reply file); the hostile oss20 file recorded earlier the same day is reused
+ASK_RUNS = {   # arm -> (split, reply file); all from the submission runs
     "gpt-oss-20b": {"dev": STUDY / "ask-oss20-dev.jsonl",
-                    "hostile": ROOT / "evals" / "replies" / "ask-hostile-oss20.jsonl"},
+                    "hostile": STUDY / "ask-oss20-hostile.jsonl"},
     "gpt-oss-120b": {"dev": STUDY / "ask-oss120-dev.jsonl", "hostile": STUDY / "ask-oss120-hostile.jsonl"},
 }
 
