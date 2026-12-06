@@ -22,7 +22,7 @@ import psycopg
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from qwiklog.ask import format as fmt
-from qwiklog.ask.errors import SearchUnusable, ToolError
+from qwiklog.ask.errors import InvalidStep, SearchUnusable, ToolError
 from qwiklog.ask.labels import Ref, Session
 from qwiklog.ask.periods import Period, resolve
 from qwiklog.ask.reader import AskReader
@@ -30,7 +30,7 @@ from qwiklog.ask.sqlguard import exp, guard
 from qwiklog.ledger.reports import CATEGORIES, NOTE
 from qwiklog.text import normalize
 
-__all__ = ["CATEGORIES", "PROFIT_LINES", "Finish", "SearchUnusable", "Tools", "ToolError", "compute_balance",
+__all__ = ["CATEGORIES", "PROFIT_LINES", "Finish", "InvalidStep", "SearchUnusable", "Tools", "ToolError", "compute_balance",
            "compute_credit_bills", "compute_entry_lines", "compute_expenses", "compute_money_in", "compute_party_entries",
            "compute_profit", "compute_purchases", "compute_ranking", "compute_sales", "compute_stock", "find"]
 
@@ -501,28 +501,28 @@ class Tools:
         return list(self._tools)
 
     def run(self, name: str, args: dict) -> str:
-        ok, ended = False, None
+        ok, ended, invalid = False, None, False
         figures, dates = len(self.session.figures), len(self.session.dates)
         try:
             if name not in self._tools:
-                raise ToolError(f'unknown tool "{str(name)[:40]}". Use one of: {", ".join(self._tools)}')
+                raise InvalidStep(f'unknown tool "{str(name)[:40]}". Use one of: {", ".join(self._tools)}')
             model, method = self._tools[name]
             try:
                 parsed = model.model_validate(args)
             except ValidationError as error:
-                raise ToolError(_invalid(error)) from None
+                raise InvalidStep(_invalid(error)) from None
             sources = self._search_labels(parsed.model_dump()) if name not in ("query", "finish") else []
             text, ok = method(parsed), True
             if sources:
                 self._from_search(figures, dates, sources)
         except ToolError as error:
-            text = f"Error: {error}"
+            text, invalid = f"Error: {error}", isinstance(error, InvalidStep)
         except SearchUnusable as error:
             text, ended = f"Error: {error}", error
         except psycopg.Error:
             text = f"Error: {DATABASE_REFUSED}"     # never the SQL or the database's own words
         text = _cut(text)
-        self.session.calls.append({"tool": name, "args": args, "ok": ok, "result": text})
+        self.session.calls.append({"tool": name, "args": args, "ok": ok, "invalid": invalid, "result": text})
         if ended is not None:
             raise ended
         return text
@@ -554,7 +554,7 @@ class Tools:
     def _ref(self, label: str, kinds: tuple[str, ...], what: str) -> Ref:
         ref = self.session.refs.get(label)
         if ref is None:
-            raise ToolError(f'unknown reference "{label}". Use a ref a tool returned.')
+            raise InvalidStep(f'unknown reference "{label}". Use a ref a tool returned.')
         if ref.kind not in kinds:
             raise ToolError(f"{label} is a {ref.kind}, not a {what}.")
         return ref
@@ -845,7 +845,7 @@ class Tools:
         if figure is None:
             if label in self.session.dates:
                 raise ToolError(f"{label} is a date, not a figure.")
-            raise ToolError(f'unknown figure "{label}". Use an f or u label a tool returned.')
+            raise InvalidStep(f'unknown figure "{label}". Use an f or u label a tool returned.')
         return figure
 
     def difference(self, args: DifferenceArgs) -> str:
@@ -871,7 +871,7 @@ class Tools:
         known = set(self.session.labels())
         for label in [*args.figures, *args.options]:
             if label not in known:
-                raise ToolError(f'unknown label "{label}". Use labels the tools returned.')
+                raise InvalidStep(f'unknown label "{label}". Use labels the tools returned.')
         for label in args.options:
             if label[0] not in "rf":
                 raise ToolError(f"options are record or figure labels, not {label}.")
@@ -880,6 +880,10 @@ class Tools:
                 raise ToolError(f"passages are h labels, not {label}.")
         if args.status == "answered" and not (args.figures or args.passages):
             raise ToolError("an answer names the figures or passages it uses.")
+        if args.status != "clarify" and (args.clarify_question or args.options):
+            raise ToolError("clarify_question and options are only for a clarification.")
+        if args.status != "refuse" and args.refuse_reason is not None:
+            raise ToolError("refuse_reason is only for a refusal.")
         if args.status == "clarify":
             if not args.clarify_question:
                 raise ToolError("a clarification needs clarify_question.")

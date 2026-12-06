@@ -9,6 +9,11 @@ class ToolError(Exception):
     """A refusal the agent can read and act on: an unknown ref, a bad period, a future date."""
 
 
+class InvalidStep(ToolError):
+    """A step the agent got wrong: an unknown tool, arguments that do not fit, or a ref or label no tool
+    returned. It goes back to the model like any ToolError and counts as an invalid step (Phase 4 plan, 11.1)."""
+
+
 class SearchUnusable(Exception):
     """A second SQL search the guard rejected: the question ends with a clear error (Phase 4 plan, section 10.2).
     Not a ToolError, so it is not handed back to the model."""

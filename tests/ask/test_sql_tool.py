@@ -72,7 +72,7 @@ def test_a_second_rejection_ends_the_question(sales_book):
     assert str(ended.value) == "The search could not be used."
     assert tools.session.calls[-1] == {"tool": "query", "args": {"sql": "DELETE FROM ask.entries",
                                                                  "purpose": "a write"},
-                                       "ok": False, "result": "Error: The search could not be used."}
+                                       "ok": False, "invalid": False, "result": "Error: The search could not be used."}
 
 
 def test_sql_figure_units(sales_book):

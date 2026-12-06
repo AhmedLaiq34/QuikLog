@@ -530,6 +530,18 @@ def _attempt(role, messages, response_format, tools, output_tokens, check, final
             db.commit()
 
 
+def request_room(role: str, output_tokens: int) -> int:
+    """The most bytes a request of this role may have, with this output cap, before the local per-call budget
+    (the smaller of the minute and day token limits) refuses it with 422. The Ask loop shortens its history to
+    fit. Uses the gateway's own estimate (BYTES_PER_TOKEN, plus 64 tokens)."""
+    model = model_name(role)
+    limits = _limits(model)
+    if role == "numbers":
+        output_tokens += _reasoning_room(role, model)
+    output_tokens = min(output_tokens, limits.get("OTPM", output_tokens))
+    return max(0, math.floor((min(limits["TPM"], limits["TPD"]) - output_tokens - 64) * BYTES_PER_TOKEN))
+
+
 def output_cap(role: str, text: str, model: str, lines: int = 1) -> int:
     """The most a reply may write, for the shopkeeper's words `text`. Kept close to need, because the
     cap counts against the output limit when a request starts. Measured on Qwen on 1 December 2026: an
