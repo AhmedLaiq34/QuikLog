@@ -1,5 +1,7 @@
 # Phase 3 plan: language entry (3A and 3B)
 
+> **Cut for submission (owner, 6 December 2026).** The [submission plan](../../../NEW_PROPOSED_CUT_DOWN_PLAN.md) governs until submission. **Only unbuilt work is cut.** 3A steps A1 to A3 are built (PRs 56, 58, 59, CI green) and are reviewed and merged (59 after its live check L1). A4 to A15 and all of 3B are cut until after submission. Task G is done (G1, G1.5, G2, G3, G4a, G4b). This plan is kept for after submission.
+
 > **Update, 5 December 2026:** G1 is merged into `main`. Where this plan says to branch from `fix/qwen-json-mode`, branch from `main`. Run commands from the repository root. Where to start: [current status](../../Current_Status_4_December_2026.md).
 
 **For:** Stream B (language and AI); the web steps are Stream C. **Written:** 5 December 2026, from the approved build plan (sections 3, 4, 10, 15, 16, 17, 18), [ADR 004 part 1](../../decisions/004-entry-graph.md), the [cost study](../../research/entry-cost-options.md), the [pipeline report](../../research/entry-pipeline-report.md), the [number-word experiment](../../research/number-words-experiment.md), [task G's plan](task-g-gateway.md) and the code. This plan details the build plan. It does not change it. Where the code and the build plan disagree, "Found on the code" says so and "Questions for the owner" asks.

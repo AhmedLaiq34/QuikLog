@@ -1,5 +1,7 @@
 # Plan: Track E, evaluation data (build plan section 15)
 
+> **Reduced for submission (owner, 6 December 2026).** The [submission plan](../../../NEW_PROPOSED_CUT_DOWN_PLAN.md) governs until submission. Only the Ask fixture shop, its gold figures and the sets the study and the 16-question Ask run use are needed. Phase 4 step 16 (validation and test sets) and the rest of this plan are cut until after submission.
+
 Written 5 December 2026 for the approved build plan. It details section 15 and tasks 4.0 and 4.0b of section 11, and changes nothing in them. Differences with the code or the plan are under "Found on the code" and "Questions for the owner". A, B and C below are the three people on streams A (ledger and platform), B (language and AI) and C (web, evaluation and research), section 4 of the build plan. Track E is **Stream C's**.
 
 If `phase-4-ask.md` is written with its own text for 4.0, this file governs the **data formats, sizes, authoring and scorer verdicts**; that file governs what the product code does with them.

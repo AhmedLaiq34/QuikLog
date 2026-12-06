@@ -1,5 +1,7 @@
 # Phase 5: Voice, detailed plan
 
+> **Cut for submission (owner, 6 December 2026).** The [submission plan](../../../NEW_PROPOSED_CUT_DOWN_PLAN.md) governs until submission. **Phase 5's steps are cut until after submission.** The voice capture built in Phase 0 (audio upload, Groq Whisper transcription) stays in the product; one clip is tried live before the demo. This plan is kept for then and is unchanged.
+
 Written 5 December 2026 for build plan section 12 (approved). It details that section and does not change it. Where the plan and the code differ, the code is right and the difference is under "Found on the code" or "Questions for the owner". A plan survives only while the phase is being built; delete this file when Phase 5 closes (build plan section 3, stale documents).
 
 ## 1. Summary

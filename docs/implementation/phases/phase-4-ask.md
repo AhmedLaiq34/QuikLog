@@ -1,5 +1,7 @@
 # Phase 4: Ask, the reading agent (tasks 4.0 to 4.13)
 
+> **Changed for submission (owner, 6 December 2026).** The [submission plan](../../../NEW_PROPOSED_CUT_DOWN_PLAN.md) governs until submission. Steps 1 to 15 and 17 to 19 are merged. **Step 16 is cut. Step 20 is reduced** to one live run of 16 development questions on `gpt-oss-20b` (development numbers, no threshold). **Step 21 is kept** (the demo shows Ask live; its legacy baseline and gate comparison are dropped). **Step 22 is kept, last, and skipped if time runs out.**
+
 > **Update, 5 December 2026:** G1 is merged into `main`. Where this plan says to branch from `fix/qwen-json-mode`, branch from `main`. Run commands from the repository root. Where to start: [current status](../../Current_Status_4_December_2026.md).
 
 **Written:** 5 December 2026, from the approved build plan (sections 1 to 6, 11, 15, 18), ADR 006, the Ask report, the lab (`.local/ask-lab/`, read only) and the code. This plan details the build plan. It does not change it. Where the code and the build plan disagree, section 17 says so and section 18 asks the owner. Task 4.12 (voice questions) moved to Phase 5 and is not here. Task 4.8 (the knowledge base) is written by a separate session from [its own plan](ask-knowledge-base-plan.md); this plan only builds the hook it plugs into (step 17). Steps 1, 3, 15 and 16 (the lab, the fixture shop and gold, the scorer, the splits) are [Track E](track-e-evaluation.md) E7 to E9: this plan points at them and keeps only what the product code needs from each.

@@ -29,6 +29,8 @@ The working agenda for building Qwiklog into a complete product and writing its 
 > **Merged into `main` on 5 December 2026** (PR 25). 967 tests pass. The 30 entry cases are still to run live on the merged code (status page, section 5). Full text: section 10, G1.
 > Phase 4 (Ask) runs next, after the shared gateway task G. 3A, Phase 2 and R0 run on the other streams (section 4).
 
+> **6 December 2026: scope cut for submission.** The owner cut the plan to a research study (plain, value and graph arms in one run, no gate), the Ask agent shown live (Phase 4 steps 20 reduced, 21 and 22) and the paper. Phase 2 steps 7 onwards, 3A, 3B, Phase 5 and Phase 6 are cut until after submission; their plans are kept. [The submission plan](NEW_PROPOSED_CUT_DOWN_PLAN.md) governs until then and overrides sections 6 and 9 to 15 where they differ.
+
 ---
 
 ## 1. Where we are
@@ -266,7 +268,7 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 | An unreadable `Retry-After` from Groq means waiting 60 seconds | `ai/gateway.py` | Keep |
 | If browser storage is blocked, the remembered party on Statements is not kept after a reload | `components/Statements.tsx` | Keep: the selection works for this visit |
 | If browser storage is blocked, an unresolved approval cannot be recovered after a reload. The card says to keep the tab open | `apps/web/components/Capture.tsx`, `PaymentReview.tsx`, `lib/useApproval.ts` | Keep: the person is told. Added for entries in 0.3 |
-| The study shrinks to 24 question families if review time or quota runs short | Research protocol (R1, R2) | Keep: declared before the test set is opened |
+| The study shrinks to 24 question families if review time or quota runs short | Research protocol (R1, R2) | **Now the plan, not a fallback (owner, 6 Dec 2026):** the submission study uses 24 families, in two forms. Declared before the set was written |
 | **JSON-object mode for Qwen, in every role, entry included.** Trigger: the model setting is Qwen. What happens: one re-ask, then a clear error; details in G1 (section 10). It covers `chat()` with `response_format`, not tool calls. Why: Groq refused many of Qwen's strict replies (G1, section 10) | `ai/gateway.py` | **Built in G1, merged 5 December 2026.** Remove when strict mode is reliable again |
 | **Invalid step re-asked (Ask).** Trigger: Groq refuses the agent's step (`json_validate_failed`, `tool_use_failed`, `output_parse_failed`), or the step names an unknown tool, ref or label, or a name like `functions.finish`. What happens: the error goes back to the model as that step's result and counts toward the 6-call limit. Why: a retry inside the same loop, not a substitute path | `ask/graph.py` (4.6) | Add in 4.6. Measured invalid-step rates are in the Ask report |
 | **SQL search when no tool fits (Ask).** Trigger: the agent calls `query`. What happens: guarded read-only SQL over `ask.*`; its figures are shown only as unchecked figures (u labels), with a marker. Why: owner, 4 Dec 2026: help the agent without being authoritative. Switch: `QWIKLOG_ASK_SQL`, default on (added by this plan) | `ask/tools.py` (4.4) | Add in 4.4. Replaces the 3 Dec "off by default" design |
@@ -287,6 +289,7 @@ Removed in Phase 0: the offline rule parser and question interpreter and their u
 | **Telegram at-most-once.** Trigger: the bot dies after taking an update and before finishing it. What happens: that update is lost and nothing is posted from it; the user resends. Why: a repeat would risk a second action | `channels/telegram/store.py` (Phase 6 step 6.8) | Add in 6.8 |
 | **Backup without the manifest copy until 6.5 (temporary).** Trigger: `backup.sh` runs before `ops/manifest.py` exists. What happens: the manifest item is skipped and the script prints a note | `ops/backup.sh` (Phase 6 step 6.4) | Add; removed when 6.5 merges |
 | **Research value-arm code retrieval (frozen research only).** Trigger: a study run of the value, graph or oracle arm. What happens: code, not a model, ranks entity candidates from the question's tokens. Why: it is the experiment's treatment, a named exception to the no-code-language rule, kept in the frozen research package and never imported by the product (`tests/research/test_frozen.py`) | `qwiklog/research/intent.py` | Add, keep: product-isolated |
+| **Word-list exceptions stay past submission (6 Dec 2026).** `capture/words.py` and `capture/vocab.py` are kept rule-1 exceptions, because 3B and Phase 2, which would replace them, are cut until after submission. `qwiklog/units.py` does not exist on `main`. `ask/questions.py` and `reporting/language.py` go in Phase 4 step 22 if it is done. The paper's limitations name them. No new fallback is added by the submission plan | `capture/`, `ask/`, `reporting/` | Keep until after submission, then as the rows above say |
 
 ## 4. Team and workstreams
 
@@ -344,16 +347,16 @@ Voice testing needs three consenting speakers. One speaker's recordings are rese
 | **0** | Foundations and safety net | none | L | **Done** |
 | **3, core** | The entry graph | 0 | M | **Done and merged** (PRs 17, 18) |
 | **1** | Ledger completion | 0, entry graph | L | **Done and merged** (PR 21; PRs 22, 23 after) |
-| **G** | Gateway for every role (incl. G1.5, the entry scorer) | main | S to M | **G1 merged 5 December** (entry check to run); G1.5 and G2 to G4 next |
-| **4** | Ask (reading agent) and reports | **1 (met); G for 4.6 and 4.7 only** | L | **Next.** Designed (ADR 006), not started. 4.0, 4.1 and 4.3 to 4.5 start now. Knowledge base (4.8): a separate session, in parallel |
-| **3A** | Entry graph: cost, long entries, questions in words | entry graph (met), **G1 and G2**, Track E dev set | M | Not started (checked 4 Dec) |
-| **R0** | Research harness repair and headroom check | 0 | M | Stream C, alongside |
-| **2** | Accounts, catalogue and vocabulary | 0, 1 (met) | L | Stream A, alongside. Migrations 012 to 023. 2.3 improves Ask's `find_records` but is not required by it |
-| **3B** | Language entry for every transaction kind | 1, 3A | L | |
-| **5** | Voice | 3B (entries); 4 (questions by voice, its last task) | M | |
-| **6** | Telegram, packaging and release | 3B, 4, **2 (task 2.1, for linking)** (5 for voice notes) | L | |
-| **R1 to R3** | Benchmark, frozen study, paper | R0 decision, 4 | L | |
-| **Track E** | Evaluation data | runs throughout | ongoing | Entry: 30 development cases, needs a second reviewer and splits. Ask: set to be written (4.0) |
+| **G** | Gateway for every role (incl. G1.5, the entry scorer) | main | S to M | **Done** (G1, G1.5, G2, G3, G4a, G4b with migration 011) |
+| **4** | Ask (reading agent) and reports | **1 (met); G (met)** | L | Steps 1 to 15 and 17 to 19 merged. Steps 20 (reduced), 21 and 22 for submission; step 16 cut |
+| **3A** | Entry graph: cost, long entries, questions in words | entry graph (met), **G1 and G2**, Track E dev set | M | A1 to A3 built (PRs 56, 58, 59, to merge); **A4 to A15 cut until after submission** |
+| **R0** | Research harness repair and headroom check | 0 | M | **Replaced by the submission study** (one run, no gate) |
+| **2** | Accounts, catalogue and vocabulary | 0, 1 (met) | L | Steps 1 to 6 merged (migrations 012 and 013). The rest cut until after submission |
+| **3B** | Language entry for every transaction kind | 1, 3A | L | **Cut until after submission** |
+| **5** | Voice | 3B (entries); 4 (questions by voice, its last task) | M | **Cut until after submission** |
+| **6** | Telegram, packaging and release | 3B, 4, **2 (task 2.1, for linking)** (5 for voice notes) | L | 6.1 to 6.3 built (PR 57, to merge); **6.4 to 6.14 cut until after submission** |
+| **R1 to R3** | Benchmark, frozen study, paper | R0 decision, 4 | L | **Replaced by the submission study and the paper** |
+| **Track E** | Evaluation data | runs throughout | ongoing | Reduced to what the study and the Ask run use (6 Dec 2026) |
 
 Sizes are relative: S is a few sessions, M about a week of focused work, and L several weeks.
 
@@ -1051,6 +1054,7 @@ ops/             Makefile, compose, Dockerfiles, backup scripts
 | 4 Dec 2026 | Owner: delete the stale plans, the three guides (PDF and HTML), `project-memory/` and the plan PDF; link-only edits to the refinement specifications and the refined proposal; comment-only edits in `capture/graph.py` and one test. The proposal PDFs are kept as submitted deliverables |
 | 4 Dec 2026 | Owner: Ask answers with ledger figures may go through Telegram |
 | 4 Dec 2026 | Owner: Groq's terms are read and are the owner's concern |
+| 6 Dec 2026 | Owner: **scope cut for submission.** Research gate cut: plain, value and graph arms run in one study and report whatever comes out (the graph and Roman Urdu questions from the same run). The demo shows Ask live. Only unbuilt work is cut: Phase 2 steps 7 to 29, 3A A4 to A15, 3B, Phase 5's steps and Phase 6 steps 6.4 to 6.14. Built work stays: the open PRs 56, 57, 58, 59 are reviewed and merged, and the built voice capture stays in the product. Plans kept. Governing plan: [NEW_PROPOSED_CUT_DOWN_PLAN.md](NEW_PROPOSED_CUT_DOWN_PLAN.md) |
 
 ## 18. Open items
 
@@ -1124,11 +1128,11 @@ ops/             Makefile, compose, Dockerfiles, backup scripts
 | --- | --- | --- | --- | --- |
 | 0 | 30 Nov 2026 | 1 Dec 2026 | [phase-0.md](docs/Phase%200%20Docs/phase-0.md) | All tasks and exit checks done. [Completion report](docs/Phase%200%20Docs/Phase_0_Completion_Report.md). [Handoff](docs/Phase%200%20Docs/Phase_0_Handoff.md). Review the [decisions taken](docs/Phase%200%20Docs/phase-0-decisions.md). Open: Track E review and splits. After close, 1 Dec 2026: fix pass F1 to F3 (plan in git history, commit `44be3f9`): digit check, reply limits per model, section 1 rewritten. All merged. F3's live check ran on 2 Dec 2026 (it found and fixed a bug that sent the wrong API key) |
 | 1 | 2 Dec 2026 | 2 Dec 2026 (merged, PR 21; PRs 22, 23 on 3 Dec) | [phase-1.md](docs/Phase%201%20Docs/phase-1.md) | [ADR 002](docs/Phase%201%20Docs/002-ledger.md), migration 009, every ledger kind, corrections, reports and the web pages. Plan: [phase-1-ledger.md](docs/Phase%201%20Docs/phase-1-ledger.md). Verified by a fresh agent that built none of it ([findings](docs/Phase%201%20Docs/phase-1-p8-findings.md)). [Completion report](docs/Phase%201%20Docs/Phase_1_Completion_Report.md), [handoff](docs/Phase%201%20Docs/Phase_1_Handoff.md), [decisions](docs/Phase%201%20Docs/phase-1-decisions.md), [issues](docs/Phase%201%20Docs/Phase_1_Issues.md). PR 21 was merged before CI had run; the run on `main` passed afterwards. On 3 Dec the shared database was upgraded to 009, the expense form's preselected category was removed and a zero supplier credit now needs a reason |
-| G | 4 Dec 2026 | | Section 10, Task G | **G1 merged 5 December** (PR 25) on the owner's decision with the live check partly run: 12 of 15 graph sentences, 0 failed, 0 wrong values, 0 refused; JSON mode about 40% more tokens than strict. 30 entry cases run on 6 December: 27 of 30 scored, the merge rule met (0 wrong values without a warning, 26 exact against strict 15, 0 refused against about 13; 1,727 tokens a read call against 1,090); cases 28 to 30 wait for the research allowance (status page, section 5). Tests for each Groq 400 code: PR 31. G2 to G4a opened 6 December (PRs 39 to 41). G1.5 and G4b not started |
-| R0 | | | | |
-| 2 | | | | |
+| G | 4 Dec 2026 | | Section 10, Task G | **G1 merged 5 December** (PR 25) on the owner's decision with the live check partly run: 12 of 15 graph sentences, 0 failed, 0 wrong values, 0 refused; JSON mode about 40% more tokens than strict. 30 entry cases run on 6 December: 27 of 30 scored, the merge rule met (0 wrong values without a warning, 26 exact against strict 15, 0 refused against about 13; 1,727 tokens a read call against 1,090); cases 28 to 30 wait for the research allowance (status page, section 5). Tests for each Groq 400 code: PR 31. **Task G done on `main` (6 December 2026):** G1.5 (PR 55), G2 (PR 39), G3 (PR 40), G4a (PR 41) and G4b (PR 43, migration 011) merged |
+| R0 | | | | Replaced on 6 Dec 2026 by the submission study (one run of plain, value and graph arms, no gate): [submission plan](NEW_PROPOSED_CUT_DOWN_PLAN.md), section 3. Not started |
+| 2 | 6 Dec 2026 | | [phase-2-accounts.md](docs/implementation/phases/phase-2-accounts.md) | Steps 1 to 6 merged (PRs 30, 52 to 54): credential type, accounts, sessions, sign-in endpoints, session-aware row policies, shops, members, invitations and API tokens; migrations 012 and 013. Steps 7 to 29 (web sign-in, catalogue, vocabulary, packs) cut until after submission (6 Dec 2026) |
 | 3 | 1 Dec 2026 | | Section 10; [ADR 004](docs/decisions/004-entry-graph.md) | Core built early, before Phase 1, at the owner's request: [research](docs/research/entry-pipeline-report.md), the [number-word experiment](docs/research/number-words-experiment.md), the entry graph with migrations 007 and 008, and [ADR 004 part 1](docs/decisions/004-entry-graph.md). Smoke-tested live on 2 Dec 2026 (15 sentences: no unwarned wrong value, about 2,500 tokens an entry). PR 17 (graph) and PR 18 (card) merged on 2 Dec 2026. The graph's plan and contracts are in git history (commit `44be3f9`); the contracts still in force are in section 10. [Cost study](docs/research/entry-cost-options.md) approved and plan rebuilt into 3A and 3B. 3A not started (checked 4 Dec) |
-| 4 | | | Section 11 | Designed 3 Dec 2026 ([ADR 006](docs/decisions/006-ask-agent.md), [report](docs/research/ask-pipeline-report.md), [knowledge base plan](docs/implementation/phases/ask-knowledge-base-plan.md)); amended by the owner on 4 Dec (form A only, `gpt-oss-20b`, SQL on and never authoritative, viewers deferred). Not started. Next, after G |
+| 4 | 6 Dec 2026 | | Section 11 | Designed 3 Dec 2026 ([ADR 006](docs/decisions/006-ask-agent.md), [report](docs/research/ask-pipeline-report.md), [knowledge base plan](docs/implementation/phases/ask-knowledge-base-plan.md)); amended by the owner on 4 Dec (form A only, `gpt-oss-20b`, SQL on and never authoritative, viewers deferred). **Steps 1 to 15 and 17 to 19 merged** (PRs 27 to 29, 32 to 36, 38, 43 to 51, 6 December 2026). Left: step 16 (cut), step 20 (reduced to one live run of 16 questions), step 21 (switch `/api/ask`, mount the panel), step 22 (remove old Ask, last). See the [submission plan](NEW_PROPOSED_CUT_DOWN_PLAN.md) |
 | 5 | | | | |
 | 6 | | | | |
 | R1 to R3 | | | | |

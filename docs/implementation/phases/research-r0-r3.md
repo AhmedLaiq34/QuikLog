@@ -1,5 +1,7 @@
 # Plan: the research track, R0 to R3 (build plan section 14)
 
+> **Replaced for submission (owner, 6 December 2026).** The [submission plan](../../../NEW_PROPOSED_CUT_DOWN_PLAN.md) governs until submission. The research gate is cut: plain, value and graph arms run in one study (24 families, Roman Urdu and English, no oracle arm) on `openai/gpt-oss-120b`. R0.0, R0.6 to R0.8, ADR 005, the validation split, four forms, six authoring waves, the CI freeze step, the repeat subset, the ablation and the release bundle are cut until after submission. The contracts of R0.1 to R0.5, R2.4 and R2.5 are reused, shrunk, in the submission plan. This plan is kept for after submission.
+
 Written 5 December 2026 for the approved build plan. It details section 14 and changes nothing in it. Where the plan is wrong or cannot be done on the code, the item is under "Questions for the owner" or "Found on the code". Streams are from section 4: every step here is **Stream C** unless it says otherwise.
 
 ## 1. Summary

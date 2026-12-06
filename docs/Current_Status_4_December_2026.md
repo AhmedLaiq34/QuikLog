@@ -1,5 +1,7 @@
 # Qwiklog: current status, 5 December 2026
 
+> **6 December 2026: scope cut for submission.** The owner cut the plan to a research study, the Ask agent shown live, and the paper. [The submission plan](../NEW_PROPOSED_CUT_DOWN_PLAN.md) now governs and overrides the phase plans and the phase map below. Sections 0 and 7.3 show the real state of `main` (`0026e76`); other sections are as written on 5 December.
+
 *Updated 5 December 2026, after the plan and the Qwen fix (G1) were merged. The file name keeps "4 December" so that existing links work.*
 
 **Who this is for.** Two teammates who will clone the repository and start working with nobody to ask, **and the AI agents they use**. You know Python and the course. You do not know this project's history. Everything below is in plain language with shop examples: **Aslam** (a customer who owes money), **Noor** (a supplier), and sugar and milk.
@@ -93,16 +95,17 @@ Read the first row once, then only your row.
 ### The five facts that matter most
 
 1. **Qwiklog is a digital khata for kiryana shops.** The owner types or says "Aslam ko do doodh udhaar diye". A language model reads it. A card appears. The owner checks it and approves. Only then does it become a record in the books. PostgreSQL does all the arithmetic.
-2. **Phases 0 and 1, the entry graph and one urgent fix (G1) are built and merged.** What is left is a long plan in nine detailed documents. Nothing else in it has been built. One part of G1's live check is still to run (section 5).
+2. **Built and merged on `main` (6 December 2026):** Phases 0 and 1, the entry graph, Task G (G1, G1.5, G2, G3, G4a, G4b with migration 011), Phase 4 steps 1 to 15 and 17 to 19 (Ask's views, tools, SQL search, agent loop, service, reply, scorer, help hook, dashboard measures and the panel, not yet mounted) and Phase 2 steps 1 to 6 (accounts, sessions, sign-in endpoints, shops, members, invitations, API tokens; migrations 012 and 013). G1's entry check ran on 27 of 30 cases. **Not built:** Phase 4 steps 16, 20, 21 and 22, 3A, 3B, Phase 2 steps 7 onwards, Phases 5 and 6 and the research study. Under the submission plan only the study, Phase 4 steps 20 (reduced), 21 and 22, and the paper go ahead.
 3. **Nobody except the owner has reviewed any of it.** You are the first other readers. If something looks wrong, say so.
 4. **No code may interpret the user's language, and nothing may spend money.** Section 2 explains both. They shape almost every design choice.
 5. **Every live call to the language models needs the owner's go-ahead.** Tests never call them.
 
-### What is on GitHub (5 December 2026)
+### What is on GitHub (6 December 2026)
 
 | Branch | What it holds | State |
 | --- | --- | --- |
-| `main` | Phase 0, the entry graph, Phase 1, the Qwen fix (G1), the Ask design (ADR 006, the lab report), the build plan, the nine phase plans, the tracked Ask lab (`evals/ask/lab/`) and this page | **This is what a fresh clone gives you. Branch from here** |
+| `main` (`0026e76`) | Phase 0, the entry graph, Phase 1, Task G (G1 to G4b), Phase 4 steps 1 to 15 and 17 to 19, Phase 2 steps 1 to 6, the Ask design (ADR 006, the lab report), the build plan, the phase plans, the submission plan, the tracked Ask lab (`evals/ask/lab/`) and this page | **This is what a fresh clone gives you. Branch from here** |
+| Open pull requests 56, 58, 59 (3A) and 57 (Phase 6, Compose) | 3A steps A1 to A3 and the Compose stack | **Built, CI green: kept, to be reviewed and merged** (only unbuilt work is cut for submission). Previously written as parked; corrected the same day |
 | `fix/qwen-json-mode`, `plan/rebuild`, `docs/phase-1`, `phase-0/*`, `graph/*`, `phase-1/ledger`, `plan/*`, `fix/phase-0-fix-pass`, `docs/mark-stale` | Old, merged work branches | Do not branch from them. Safe to delete once the owner agrees |
 
 ### What to do on day one
@@ -419,16 +422,16 @@ The hostile set live; the reply step on more than three current replies; SQL que
 | **0** | Foundations and safety net | none | **Done** |
 | **3 core** | The entry graph | 0 | **Done and merged** |
 | **1** | Ledger completion | 0, entry graph | **Done and merged** |
-| **G** | Gateway for every role (G1 to G4, G1.5) | main | **G1 merged** (entry check still to run, section 5); G1.5 and G2 to G4 next |
-| **4** | Ask (reading agent) and reports | 1 (met); G for steps 12 to 14 only | **Next.** Designed, not started. Steps 1 to 11 need no G |
-| **3A** | Entry graph: cost, long entries, questions in words | G1 and G2 | Not started |
-| **R0** | Research harness repair and headroom check | 0 | Stream C, alongside |
-| **2** | Accounts, catalogue, vocabulary | 0, 1 (met) | Stream A, alongside. Migrations 012 to 023 |
-| **3B** | Language entry for every transaction kind | 1, 3A | After 3A |
-| **5** | Voice | 3B (entries), 4 (questions by voice) | After |
-| **6** | Telegram, packaging and release | 3B, 4, Phase 2 step 1 to 9, 5 for voice notes | After |
-| **R1 to R3** | Benchmark, frozen study, paper | R0 decision, 4 | After |
-| **Track E** | Evaluation data | runs throughout | Ongoing |
+| **G** | Gateway for every role (G1 to G4, G1.5) | main | **Done** (G1, G1.5, G2, G3, G4a, G4b with migration 011). G1 entry check on 27 of 30 cases |
+| **4** | Ask (reading agent) and reports | 1 (met); G (met) | Steps 1 to 15 and 17 to 19 **merged**. Steps 20 (reduced), 21 and 22 for submission; step 16 cut |
+| **3A** | Entry graph: cost, long entries, questions in words | G1 and G2 | A1 to A3 built (PRs 56, 58, 59, to merge); **A4 to A15 cut until after submission** |
+| **R0** | Research harness repair and headroom check | 0 | **Replaced by the submission study** (one run, no gate) |
+| **2** | Accounts, catalogue, vocabulary | 0, 1 (met) | Steps 1 to 6 **merged** (migrations 012 and 013). Steps 7 to 29 cut until after submission |
+| **3B** | Language entry for every transaction kind | 1, 3A | **Cut until after submission** |
+| **5** | Voice | 3B (entries), 4 (questions by voice) | **Cut until after submission** |
+| **6** | Telegram, packaging and release | 3B, 4, Phase 2 step 1 to 9, 5 for voice notes | 6.1 to 6.3 built (PR 57, to merge); **6.4 to 6.14 cut until after submission** |
+| **R1 to R3** | Benchmark, frozen study, paper | R0 decision, 4 | **Replaced by the submission study and the paper** |
+| **Track E** | Evaluation data | runs throughout | Reduced to what the study and the Ask run use |
 
 Order of work (owner, 4 December): **G first (G1 is urgent), then Phase 4 with Track E's Ask set in parallel; 3A, Phase 2 and R0 run on the other streams.** G feeds only Phase 4 steps 12 to 14. Phase 4 steps 1 to 11 start now.
 
