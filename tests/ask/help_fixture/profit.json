@@ -1,0 +1,17 @@
+{
+ "id": "profit",
+ "title": "How profit is worked out",
+ "version": 1,
+ "text": "Profit for a period is your net sales, less the cost of the goods you sold, less your expenses and any stock written off. Net sales are sales less the goods customers returned.",
+ "asks": [
+  "munafa kaise nikalta hai",
+  "profit kaise banta hai",
+  "منافع کیسے نکالا جاتا ہے",
+  "how is profit calculated"
+ ],
+ "sources": [
+  "services/api/qwiklog/ledger/reports.py:profit"
+ ],
+ "checks": [],
+ "reviewed_by": null
+}

@@ -1,0 +1,17 @@
+{
+ "id": "udhaar",
+ "title": "Credit sales and what customers owe",
+ "version": 1,
+ "text": "When a customer pays less than the bill, the rest is credit, or udhaar. It is added to what that customer owes you. A later payment from the customer lowers it, starting with the oldest bills.",
+ "asks": [
+  "udhar kaise likhte hain",
+  "gahak ka udhaar kaise barhta hai",
+  "ادھار کیسے لکھیں",
+  "how does customer credit work"
+ ],
+ "sources": [
+  "services/api/qwiklog/ledger"
+ ],
+ "checks": [],
+ "reviewed_by": null
+}

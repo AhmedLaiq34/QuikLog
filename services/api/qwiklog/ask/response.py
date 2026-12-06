@@ -76,5 +76,7 @@ def body(status: str, reply: str | None, reply_error: str | None, session: Sessi
     return {"status": status, "reply": reply, "reply_error": reply_error,
             "marker": MARKER if status == "answered_unverified" else None,
             "figures": [card(session, label) for label in chosen(finish)],
-            "options": options, "passages": [], "refuse_reason": finish["refuse_reason"],
+            "options": options,
+            "passages": [{"id": label, "title": session.passages[label].title} for label in finish.get("passages", [])],
+            "refuse_reason": finish["refuse_reason"],
             "continuation": continuation, "as_of": as_of}

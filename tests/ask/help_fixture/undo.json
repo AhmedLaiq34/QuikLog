@@ -1,0 +1,17 @@
+{
+ "id": "undo",
+ "title": "Correcting a wrong entry",
+ "version": 1,
+ "text": "An entry is never deleted. To fix a mistake, open the entry and reverse it, then post the right one. The reversal keeps the history, so your books always show what happened and when.",
+ "asks": [
+  "galat entry kaise theek karun",
+  "entry delete kaise karte hain",
+  "غلط اندراج کیسے ٹھیک کریں",
+  "how do I fix a wrong entry"
+ ],
+ "sources": [
+  "docs/Phase 1 Docs/002-ledger.md"
+ ],
+ "checks": [],
+ "reviewed_by": null
+}

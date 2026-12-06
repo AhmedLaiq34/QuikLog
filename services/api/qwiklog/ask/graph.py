@@ -265,7 +265,7 @@ def run_agent(tools: Tools, question: str, *, history: list[dict] | tuple = (), 
     records are appended to `steps` when given, so the caller keeps them even when a model call raises."""
     messages = [{"role": "system", "content": system_prompt()}, *history,
                 {"role": "user", "content": first_message(question, tools.today, selection=selection)}]
-    run = _Run(tools, messages, tool_specs(sql="query" in tools.names), sleep)
+    run = _Run(tools, messages, tool_specs(sql="query" in tools.names, help="search_help" in tools.names), sleep)
     if steps is not None:
         run.steps = steps
     # LangSmith would send the shop's words out if the environment switched tracing on.
