@@ -1,7 +1,8 @@
 """The Ask agent's read tools: fixed, parameterised SQL over the `ask` views (Phase 4 plan, section 9).
 
 Step 7 builds the core (`Tools.run`) and `find_records`, `balance` and `stock`; step 8 the sales family
-(`sales`, `sales_by_day`, `sales_by_customer`, `credit_bills`); steps 9 and 10 add the rest.
+(`sales`, `sales_by_day`, `sales_by_customer`, `credit_bills`); step 9 the books (`purchases`, `expenses`,
+`profit`, `money_in`); step 10 adds the rest.
 Every tool validates its arguments with a strict pydantic model, resolves the refs it was given, reads through
 `AskReader` (the Ask role, read-only, one shop) and answers with one line per label (section 2.2). The
 `compute_*` functions are the same reads by id, with no refs and no text, for code such as the dashboard.
@@ -21,9 +22,12 @@ from qwiklog.ask.errors import ToolError
 from qwiklog.ask.labels import Ref, Session
 from qwiklog.ask.periods import Period, resolve
 from qwiklog.ask.reader import AskReader
+from qwiklog.ledger.reports import CATEGORIES, NOTE
 from qwiklog.text import normalize
 
-__all__ = ["Tools", "ToolError", "compute_balance", "compute_credit_bills", "compute_sales", "compute_stock", "find"]
+__all__ = ["CATEGORIES", "PROFIT_LINES", "Tools", "ToolError", "compute_balance", "compute_credit_bills",
+           "compute_expenses", "compute_money_in", "compute_profit", "compute_purchases", "compute_sales",
+           "compute_stock", "find"]
 
 MAX_TEXT = 3000
 MAX_STOCK_ROWS = 30
@@ -76,6 +80,26 @@ class SalesByCustomerArgs(_Args):
 class CreditBillsArgs(_Args):
     period: Period
     party: RefLabel | None = None
+
+
+class PurchasesArgs(_Args):
+    period: Period
+    product: RefLabel | None = None
+    party: RefLabel | None = None
+
+
+class ExpensesArgs(_Args):
+    period: Period
+    category: Annotated[str, StringConstraints(min_length=1, max_length=40)] | None = None
+
+
+class ProfitArgs(_Args):
+    period: Period
+
+
+class MoneyInArgs(_Args):
+    tender: Literal["cash", "bank", "wallet"]
+    period: Period | None = None
 
 
 # --- reads by id (no refs, no text) ---------------------------------------------------------------------------
@@ -201,6 +225,86 @@ def compute_credit_bills(reader: AskReader, start: date | None, end: date, party
     return {key: int(value) for key, value in row.items()}
 
 
+def compute_purchases(reader: AskReader, start: date | None, end: date, product_id: str | None = None,
+                      party_id: str | None = None) -> dict:
+    """Purchase bill totals before returns, net of reversals, and what went back to suppliers, in paisa.
+
+    A reversal counts against its bill on the day of the reversal, with the bill's own party. With a product,
+    the product's purchase lines and its lines returned to suppliers."""
+    span = {"start": start, "end": end, "product": product_id, "party": party_id}
+    within = _RANGE.replace("business_date", "e.business_date")
+    if product_id is None:
+        (row,) = reader.rows(
+            f"""SELECT COALESCE(SUM(e.bill_sign * b.total_paisa) FILTER (WHERE e.bill_kind = 'purchase'), 0)::bigint
+                       AS bought,
+                   COALESCE(SUM(CASE WHEN e.kind = 'reversal' THEN -b.total_paisa ELSE b.total_paisa END)
+                            FILTER (WHERE b.kind = 'purchase_return'), 0)::bigint AS returned
+                FROM ask.entries e
+                JOIN ask.entries b ON b.event_id = COALESCE(CASE WHEN e.kind = 'reversal' THEN e.original_event_id END,
+                                                            e.event_id)
+                WHERE b.kind IN ('purchase', 'purchase_return')
+                  AND (%(party)s::uuid IS NULL OR b.party_id = %(party)s::uuid) AND {within}""", span)
+    else:
+        (row,) = reader.rows(
+            f"""SELECT COALESCE(SUM(CASE WHEN l.kind = 'reversal' THEN -l.net_paisa ELSE l.net_paisa END)
+                                FILTER (WHERE b.kind = 'purchase'), 0)::bigint AS bought,
+                       COALESCE(SUM(CASE WHEN l.kind = 'reversal' THEN -l.net_paisa ELSE l.net_paisa END)
+                                FILTER (WHERE b.kind = 'purchase_return'), 0)::bigint AS returned
+                FROM ask.entry_lines l
+                JOIN ask.entries e ON e.event_id = l.event_id
+                JOIN ask.entries b ON b.event_id = COALESCE(CASE WHEN e.kind = 'reversal' THEN e.original_event_id END,
+                                                            e.event_id)
+                WHERE b.kind IN ('purchase', 'purchase_return') AND l.product_id = %(product)s::uuid
+                  AND (%(party)s::uuid IS NULL OR b.party_id = %(party)s::uuid) AND {within}""", span)
+    return {key: int(value) for key, value in row.items()}
+
+
+def compute_expenses(reader: AskReader, start: date | None, end: date) -> dict[str, int]:
+    """Paid expenses per category with any spend over the days (net of reversals), in the report's order."""
+    rows = reader.rows(
+        f"""SELECT category, SUM(delta_paisa)::bigint AS amount FROM ask.journal
+            WHERE account = 'operating_expense' AND {_RANGE}
+            GROUP BY category HAVING SUM(delta_paisa) <> 0
+            ORDER BY array_position(%(order)s::text[], category)""",
+        {"start": start, "end": end, "order": list(CATEGORIES)})
+    return {row["category"]: int(row["amount"]) for row in rows}
+
+
+PROFIT_LINES = ("gross_sales", "sales_returns", "net_sales", "cogs", "gross_profit", "expenses", "shrinkage",
+                "damage", "purchase_return_variance", "count_gains", "operating_profit")
+
+
+def compute_profit(reader: AskReader, start: date | None, end: date) -> dict[str, int]:
+    """The eleven lines of `ledger.reports.profit`, with the same formulas, from ask.journal."""
+    (row,) = reader.rows(
+        f"""WITH t AS (
+                SELECT -COALESCE(SUM(delta_paisa) FILTER (WHERE account = 'sales'), 0) AS gross_sales,
+                       COALESCE(SUM(delta_paisa) FILTER (WHERE account = 'sales_returns'), 0) AS sales_returns,
+                       COALESCE(SUM(delta_paisa) FILTER (WHERE account = 'cogs'), 0) AS cogs,
+                       COALESCE(SUM(delta_paisa) FILTER (WHERE account = 'operating_expense'), 0) AS expenses,
+                       COALESCE(SUM(delta_paisa) FILTER (WHERE account = 'shrinkage'), 0) AS shrinkage,
+                       COALESCE(SUM(delta_paisa) FILTER (WHERE account = 'damage'), 0) AS damage,
+                       COALESCE(SUM(delta_paisa) FILTER (WHERE account = 'purchase_return_variance'), 0)
+                           AS purchase_return_variance,
+                       -COALESCE(SUM(delta_paisa) FILTER (WHERE account = 'count_gain'), 0) AS count_gains
+                FROM ask.journal WHERE {_RANGE})
+            SELECT gross_sales, sales_returns, gross_sales - sales_returns AS net_sales, cogs,
+                   gross_sales - sales_returns - cogs AS gross_profit, expenses, shrinkage, damage,
+                   purchase_return_variance, count_gains,
+                   gross_sales - sales_returns - cogs - expenses - shrinkage - damage - purchase_return_variance
+                       + count_gains AS operating_profit
+            FROM t""", {"start": start, "end": end})
+    return {name: int(row[name]) for name in PROFIT_LINES}
+
+
+def compute_money_in(reader: AskReader, tender: str, end: date) -> int:
+    """The balance of cash, bank or wallet through `end`, in paisa."""
+    (row,) = reader.rows(
+        "SELECT COALESCE(SUM(delta_paisa), 0)::bigint AS total FROM ask.journal "
+        "WHERE account = %s AND business_date <= %s", (tender, end))
+    return int(row["total"])
+
+
 _SHOP_SALES = {
     "amount": ("net sales of the whole shop, less returns", "sales"),
     "gross_amount": ("sales of the whole shop before returns", "sales"),
@@ -253,6 +357,10 @@ class Tools:
             "sales_by_day": (SalesByDayArgs, self.sales_by_day),
             "sales_by_customer": (SalesByCustomerArgs, self.sales_by_customer),
             "credit_bills": (CreditBillsArgs, self.credit_bills),
+            "purchases": (PurchasesArgs, self.purchases),
+            "expenses": (ExpensesArgs, self.expenses),
+            "profit": (ProfitArgs, self.profit),
+            "money_in": (MoneyInArgs, self.money_in),
         }
 
     @property
@@ -419,3 +527,83 @@ class Tools:
                                      f"unpaid part (udhaar) of those bills{whose} when they were made", **common)
         return "\n".join([self._line(count, fmt.count(count.value)), self._line(total, fmt.money(total.value)),
                           self._line(unpaid, fmt.money(unpaid.value))])
+
+    def _dates(self, span) -> dict:
+        return {"start": span.start.isoformat() if span.start else None, "end": span.end.isoformat()}
+
+    def purchases(self, args: PurchasesArgs) -> str:
+        span = self._days(args.period)
+        item = self._ref(args.product, ("product",), "product") if args.product else None
+        party = self._ref(args.party, ("supplier",), "supplier") if args.party else None
+        found = compute_purchases(self.reader, span.start, span.end, item.id if item else None,
+                                  party.id if party else None)
+        what = (f" of {{{item.label}}}" if item else "") + (f" from {{{party.label}}}" if party else "")
+        back = (f" of {{{item.label}}}" if item else "") + (f" to {{{party.label}}}" if party else " to suppliers")
+        entries = {"kind": "purchase", "product_id": item.id if item else None,
+                   "party_id": party.id if party else None, **self._dates(span)}
+        common = {"start": span.start, "end": span.end, "tool": "purchases", "args": args.model_dump(mode="json")}
+        bought = self.session.figure(found["bought"], "paisa", f"purchases{what}, bill totals before returns",
+                                     entries=entries, **common)
+        returned = self.session.figure(found["returned"], "paisa", f"goods returned{back}",
+                                       entries={**entries, "kind": "purchase_return"}, **common)
+        return "\n".join([self._line(bought, fmt.money(bought.value)), self._line(returned, fmt.money(returned.value))])
+
+    def expenses(self, args: ExpensesArgs) -> str:
+        span = self._days(args.period)
+        if args.category is not None and args.category not in CATEGORIES:
+            raise ToolError(f'unknown category "{args.category[:40]}". The shop\'s categories: {", ".join(CATEGORIES)}')
+        found = compute_expenses(self.reader, span.start, span.end)
+        common = {"start": span.start, "end": span.end, "tool": "expenses", "args": args.model_dump(mode="json")}
+        account = {"account": "operating_expense", **self._dates(span)}
+        if args.category is not None:
+            figure = self.session.figure(found.get(args.category, 0), "paisa", f"{args.category} expenses",
+                                         entries={**account, "category": args.category}, **common)
+            return self._line(figure, fmt.money(figure.value))
+        total = self.session.figure(sum(found.values()), "paisa", "all expenses", entries=account, **common)
+        lines = [self._line(total, fmt.money(total.value))]
+        for category, amount in found.items():
+            figure = self.session.figure(amount, "paisa", f"{category} expenses",
+                                         entries={**account, "category": category}, **common)
+            lines.append(self._line(figure, fmt.money(figure.value)))
+        return "\n".join(lines)
+
+    def profit(self, args: ProfitArgs) -> str:
+        span = self._days(args.period)
+        found = compute_profit(self.reader, span.start, span.end)
+        lines = []
+        for name in PROFIT_LINES:
+            account = _PROFIT_ACCOUNTS[name]
+            entries = {"account": account, **self._dates(span)} if account else None
+            figure = self.session.figure(found[name], "paisa", _PROFIT_WORDS[name], start=span.start, end=span.end,
+                                         tool="profit", args=args.model_dump(mode="json"), entries=entries)
+            lines.append(self._line(figure, fmt.money(figure.value)))
+        return "\n".join(lines)
+
+    def money_in(self, args: MoneyInArgs) -> str:
+        span = resolve(args.period or Period(kind="now"), self.today, self.session.date_values())
+        if span.flow:
+            raise ToolError('this gives a balance at a day: use the period "now" or "as_of_date"')
+        value = compute_money_in(self.reader, args.tender, span.end)
+        figure = self.session.figure(value, "paisa", f"{args.tender} balance", start=None, end=span.end,
+                                     tool="money_in", args=args.model_dump(mode="json"),
+                                     entries={"account": args.tender, "end": span.end.isoformat()})
+        return self._line(figure, fmt.money(value))
+
+
+_PROFIT_ACCOUNTS = {"gross_sales": "sales", "sales_returns": "sales_returns", "net_sales": None, "cogs": "cogs",
+                    "gross_profit": None, "expenses": "operating_expense", "shrinkage": "shrinkage",
+                    "damage": "damage", "purchase_return_variance": "purchase_return_variance",
+                    "count_gains": "count_gain", "operating_profit": None}
+_PROFIT_WORDS = {
+    "gross_sales": "sales before returns",
+    "sales_returns": "goods returned by customers",
+    "net_sales": "net sales, less returns",
+    "cogs": "cost of the goods sold",
+    "gross_profit": "gross profit: net sales less the cost of the goods sold",
+    "expenses": "expenses paid",
+    "shrinkage": "stock found missing at counts",
+    "damage": "damaged goods written off",
+    "purchase_return_variance": "cost less the credit on goods returned to suppliers",
+    "count_gains": "stock found extra at counts",
+    "operating_profit": "operating profit. " + NOTE,
+}
