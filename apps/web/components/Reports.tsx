@@ -100,7 +100,7 @@ function Failure({ error }: { error: string }) {
   ) : null;
 }
 
-type Drill = { label: string; filter: EventFilter };
+export type Drill = { label: string; filter: EventFilter };
 
 function ShowEvents({ label, filter, onDrill }: { label: string; filter: EventFilter; onDrill: (drill: Drill) => void }) {
   return (
@@ -484,7 +484,7 @@ function filterText(filter: EventFilter) {
     .join(", ");
 }
 
-function Entries({
+export function Entries({
   token,
   drill,
   active,

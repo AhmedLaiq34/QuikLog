@@ -409,6 +409,27 @@ export function entriesFilter(entries: FigureCard["entries"]): EventFilter | nul
   for (const [key, value] of Object.entries(entries)) if (value !== null && value !== "") filter[key] = value;
   return filter;
 }
+// The new Ask's answer (Phase 4 plan, section 2.4): code writes every figure; the reply is the model's words.
+export type AskStatus = "answered" | "answered_unverified" | "clarify" | "refused";
+export type RefuseReason = "change_request" | "future" | "another_shop" | "cannot_know" | "unsupported";
+export interface AskOption {
+  label: string;
+  name: string;
+  kind: string;
+}
+export type AskFigure = FigureCard;
+export interface AskAnswer {
+  status: AskStatus;
+  reply: string | null;
+  reply_error: string | null;
+  marker: string | null;
+  figures: AskFigure[];
+  options: AskOption[];
+  passages: { id: string; title: string }[];
+  refuse_reason: RefuseReason | null;
+  continuation: string;
+  as_of: string;
+}
 export interface AskResult {
   status: "answered" | "clarify" | "partial" | "unsupported";
   answer: string;
