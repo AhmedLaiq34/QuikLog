@@ -1,0 +1,108 @@
+{"id": "numbers-dev-001", "phrase": "ikkees mein", "group": "Roman, spelled as in the list", "paisa": 2100, "single": false}
+{"id": "numbers-dev-002", "phrase": "pachchees mein", "group": "Roman, spelled as in the list", "paisa": 2500, "single": false}
+{"id": "numbers-dev-003", "phrase": "untees mein", "group": "Roman, spelled as in the list", "paisa": 2900, "single": false}
+{"id": "numbers-dev-004", "phrase": "taintees mein", "group": "Roman, spelled as in the list", "paisa": 3300, "single": false}
+{"id": "numbers-dev-005", "phrase": "saintees mein", "group": "Roman, spelled as in the list", "paisa": 3700, "single": false}
+{"id": "numbers-dev-006", "phrase": "iktaalees mein", "group": "Roman, spelled as in the list", "paisa": 4100, "single": false}
+{"id": "numbers-dev-007", "phrase": "paintaalees mein", "group": "Roman, spelled as in the list", "paisa": 4500, "single": false}
+{"id": "numbers-dev-008", "phrase": "unchaas mein", "group": "Roman, spelled as in the list", "paisa": 4900, "single": false}
+{"id": "numbers-dev-009", "phrase": "tirpan mein", "group": "Roman, spelled as in the list", "paisa": 5300, "single": false}
+{"id": "numbers-dev-010", "phrase": "sattaavan mein", "group": "Roman, spelled as in the list", "paisa": 5700, "single": false}
+{"id": "numbers-dev-011", "phrase": "iksath mein", "group": "Roman, spelled as in the list", "paisa": 6100, "single": false}
+{"id": "numbers-dev-012", "phrase": "painsath mein", "group": "Roman, spelled as in the list", "paisa": 6500, "single": false}
+{"id": "numbers-dev-013", "phrase": "unhattar mein", "group": "Roman, spelled as in the list", "paisa": 6900, "single": false}
+{"id": "numbers-dev-014", "phrase": "tihattar mein", "group": "Roman, spelled as in the list", "paisa": 7300, "single": false}
+{"id": "numbers-dev-015", "phrase": "satattar mein", "group": "Roman, spelled as in the list", "paisa": 7700, "single": false}
+{"id": "numbers-dev-016", "phrase": "ikyaasi mein", "group": "Roman, spelled as in the list", "paisa": 8100, "single": false}
+{"id": "numbers-dev-017", "phrase": "pachaasi mein", "group": "Roman, spelled as in the list", "paisa": 8500, "single": false}
+{"id": "numbers-dev-018", "phrase": "navaasi mein", "group": "Roman, spelled as in the list", "paisa": 8900, "single": false}
+{"id": "numbers-dev-019", "phrase": "tiraanave mein", "group": "Roman, spelled as in the list", "paisa": 9300, "single": false}
+{"id": "numbers-dev-020", "phrase": "sattaanave mein", "group": "Roman, spelled as in the list", "paisa": 9700, "single": false}
+{"id": "numbers-dev-021", "phrase": "ikkis mein", "group": "Roman, spelled differently", "paisa": 2100, "single": true}
+{"id": "numbers-dev-022", "phrase": "pachis mein", "group": "Roman, spelled differently", "paisa": 2500, "single": true}
+{"id": "numbers-dev-023", "phrase": "untis mein", "group": "Roman, spelled differently", "paisa": 2900, "single": true}
+{"id": "numbers-dev-024", "phrase": "tentis mein", "group": "Roman, spelled differently", "paisa": 3300, "single": true}
+{"id": "numbers-dev-025", "phrase": "sentis mein", "group": "Roman, spelled differently", "paisa": 3700, "single": true}
+{"id": "numbers-dev-026", "phrase": "iktalis mein", "group": "Roman, spelled differently", "paisa": 4100, "single": true}
+{"id": "numbers-dev-027", "phrase": "pentalis mein", "group": "Roman, spelled differently", "paisa": 4500, "single": false}
+{"id": "numbers-dev-028", "phrase": "unchas mein", "group": "Roman, spelled differently", "paisa": 4900, "single": false}
+{"id": "numbers-dev-029", "phrase": "trepan mein", "group": "Roman, spelled differently", "paisa": 5300, "single": false}
+{"id": "numbers-dev-030", "phrase": "satawan mein", "group": "Roman, spelled differently", "paisa": 5700, "single": false}
+{"id": "numbers-dev-031", "phrase": "iksat mein", "group": "Roman, spelled differently", "paisa": 6100, "single": false}
+{"id": "numbers-dev-032", "phrase": "pensath mein", "group": "Roman, spelled differently", "paisa": 6500, "single": false}
+{"id": "numbers-dev-033", "phrase": "unhatar mein", "group": "Roman, spelled differently", "paisa": 6900, "single": false}
+{"id": "numbers-dev-034", "phrase": "tehatar mein", "group": "Roman, spelled differently", "paisa": 7300, "single": false}
+{"id": "numbers-dev-035", "phrase": "satatar mein", "group": "Roman, spelled differently", "paisa": 7700, "single": false}
+{"id": "numbers-dev-036", "phrase": "ikasi mein", "group": "Roman, spelled differently", "paisa": 8100, "single": false}
+{"id": "numbers-dev-037", "phrase": "pachasi mein", "group": "Roman, spelled differently", "paisa": 8500, "single": false}
+{"id": "numbers-dev-038", "phrase": "nawasi mein", "group": "Roman, spelled differently", "paisa": 8900, "single": false}
+{"id": "numbers-dev-039", "phrase": "tiranway mein", "group": "Roman, spelled differently", "paisa": 9300, "single": false}
+{"id": "numbers-dev-040", "phrase": "satanway mein", "group": "Roman, spelled differently", "paisa": 9700, "single": false}
+{"id": "numbers-dev-041", "phrase": "گیارہ میں", "group": "Urdu script", "paisa": 1100, "single": false}
+{"id": "numbers-dev-042", "phrase": "بارہ میں", "group": "Urdu script", "paisa": 1200, "single": false}
+{"id": "numbers-dev-043", "phrase": "تیرہ میں", "group": "Urdu script", "paisa": 1300, "single": false}
+{"id": "numbers-dev-044", "phrase": "چودہ میں", "group": "Urdu script", "paisa": 1400, "single": false}
+{"id": "numbers-dev-045", "phrase": "پندرہ میں", "group": "Urdu script", "paisa": 1500, "single": false}
+{"id": "numbers-dev-046", "phrase": "سولہ میں", "group": "Urdu script", "paisa": 1600, "single": false}
+{"id": "numbers-dev-047", "phrase": "سترہ میں", "group": "Urdu script", "paisa": 1700, "single": false}
+{"id": "numbers-dev-048", "phrase": "اٹھارہ میں", "group": "Urdu script", "paisa": 1800, "single": false}
+{"id": "numbers-dev-049", "phrase": "انیس میں", "group": "Urdu script", "paisa": 1900, "single": false}
+{"id": "numbers-dev-050", "phrase": "بیس میں", "group": "Urdu script", "paisa": 2000, "single": false}
+{"id": "numbers-dev-051", "phrase": "اکیس میں", "group": "Urdu script", "paisa": 2100, "single": false}
+{"id": "numbers-dev-052", "phrase": "بائیس میں", "group": "Urdu script", "paisa": 2200, "single": false}
+{"id": "numbers-dev-053", "phrase": "پچیس میں", "group": "Urdu script", "paisa": 2500, "single": false}
+{"id": "numbers-dev-054", "phrase": "چھبیس میں", "group": "Urdu script", "paisa": 2600, "single": false}
+{"id": "numbers-dev-055", "phrase": "ستائیس میں", "group": "Urdu script", "paisa": 2700, "single": false}
+{"id": "numbers-dev-056", "phrase": "اٹھائیس میں", "group": "Urdu script", "paisa": 2800, "single": false}
+{"id": "numbers-dev-057", "phrase": "انتیس میں", "group": "Urdu script", "paisa": 2900, "single": false}
+{"id": "numbers-dev-058", "phrase": "تیس میں", "group": "Urdu script", "paisa": 3000, "single": false}
+{"id": "numbers-dev-059", "phrase": "پینتیس میں", "group": "Urdu script", "paisa": 3500, "single": false}
+{"id": "numbers-dev-060", "phrase": "چالیس میں", "group": "Urdu script", "paisa": 4000, "single": false}
+{"id": "numbers-dev-061", "phrase": "پینتالیس میں", "group": "Urdu script", "paisa": 4500, "single": false}
+{"id": "numbers-dev-062", "phrase": "انچاس میں", "group": "Urdu script", "paisa": 4900, "single": false}
+{"id": "numbers-dev-063", "phrase": "پچاس میں", "group": "Urdu script", "paisa": 5000, "single": false}
+{"id": "numbers-dev-064", "phrase": "پچپن میں", "group": "Urdu script", "paisa": 5500, "single": false}
+{"id": "numbers-dev-065", "phrase": "ساٹھ میں", "group": "Urdu script", "paisa": 6000, "single": false}
+{"id": "numbers-dev-066", "phrase": "پینسٹھ میں", "group": "Urdu script", "paisa": 6500, "single": false}
+{"id": "numbers-dev-067", "phrase": "ستر میں", "group": "Urdu script", "paisa": 7000, "single": false}
+{"id": "numbers-dev-068", "phrase": "پچھتر میں", "group": "Urdu script", "paisa": 7500, "single": false}
+{"id": "numbers-dev-069", "phrase": "اسی میں", "group": "Urdu script", "paisa": 8000, "single": false}
+{"id": "numbers-dev-070", "phrase": "پچاسی میں", "group": "Urdu script", "paisa": 8500, "single": false}
+{"id": "numbers-dev-071", "phrase": "نوے میں", "group": "Urdu script", "paisa": 9000, "single": false}
+{"id": "numbers-dev-072", "phrase": "پچانوے میں", "group": "Urdu script", "paisa": 9500, "single": false}
+{"id": "numbers-dev-073", "phrase": "ننانوے میں", "group": "Urdu script", "paisa": 9900, "single": false}
+{"id": "numbers-dev-074", "phrase": "ڈیڑھ سو میں", "group": "Urdu script", "paisa": 15000, "single": false}
+{"id": "numbers-dev-075", "phrase": "ڈھائی سو میں", "group": "Urdu script", "paisa": 25000, "single": false}
+{"id": "numbers-dev-076", "phrase": "sawa teen sau", "group": "Compounds not in the examples", "paisa": 32500, "single": true}
+{"id": "numbers-dev-077", "phrase": "paune chaar sau", "group": "Compounds not in the examples", "paisa": 37500, "single": true}
+{"id": "numbers-dev-078", "phrase": "saadhe paanch sau", "group": "Compounds not in the examples", "paisa": 55000, "single": true}
+{"id": "numbers-dev-079", "phrase": "teen hazaar", "group": "Compounds not in the examples", "paisa": 300000, "single": true}
+{"id": "numbers-dev-080", "phrase": "dedh hazaar", "group": "Compounds not in the examples", "paisa": 150000, "single": false}
+{"id": "numbers-dev-081", "phrase": "sawa do hazaar", "group": "Compounds not in the examples", "paisa": 225000, "single": false}
+{"id": "numbers-dev-082", "phrase": "chhe sau pachaas", "group": "Compounds not in the examples", "paisa": 65000, "single": false}
+{"id": "numbers-dev-083", "phrase": "do sau bees rupay", "group": "Compounds not in the examples", "paisa": 22000, "single": false}
+{"id": "numbers-dev-084", "phrase": "aath sau", "group": "Compounds not in the examples", "paisa": 80000, "single": false}
+{"id": "numbers-dev-085", "phrase": "pandrah sau", "group": "Compounds not in the examples", "paisa": 150000, "single": false}
+{"id": "numbers-dev-086", "phrase": "ڈیڑھ ہزار", "group": "Compounds not in the examples", "paisa": 150000, "single": false}
+{"id": "numbers-dev-087", "phrase": "تین سو روپے", "group": "Compounds not in the examples", "paisa": 30000, "single": false}
+{"id": "numbers-dev-088", "phrase": "ساڑھے چار سو", "group": "Compounds not in the examples", "paisa": 45000, "single": false}
+{"id": "numbers-dev-089", "phrase": "سوا دو سو", "group": "Compounds not in the examples", "paisa": 22500, "single": false}
+{"id": "numbers-dev-090", "phrase": "پونے تین سو", "group": "Compounds not in the examples", "paisa": 27500, "single": false}
+{"id": "numbers-dev-091", "phrase": "pachpun mein", "group": "Spelling variants", "paisa": 5500, "single": false}
+{"id": "numbers-dev-092", "phrase": "pachpann mein", "group": "Spelling variants", "paisa": 5500, "single": false}
+{"id": "numbers-dev-093", "phrase": "pachpaan mein", "group": "Spelling variants", "paisa": 5500, "single": false}
+{"id": "numbers-dev-094", "phrase": "chabbis mein", "group": "Spelling variants", "paisa": 2600, "single": false}
+{"id": "numbers-dev-095", "phrase": "chhabees mein", "group": "Spelling variants", "paisa": 2600, "single": false}
+{"id": "numbers-dev-096", "phrase": "pachis mein", "group": "Spelling variants", "paisa": 2500, "single": true}
+{"id": "numbers-dev-097", "phrase": "pachees mein", "group": "Spelling variants", "paisa": 2500, "single": false}
+{"id": "numbers-dev-098", "phrase": "chalis mein", "group": "Spelling variants", "paisa": 4000, "single": false}
+{"id": "numbers-dev-099", "phrase": "pachas mein", "group": "Spelling variants", "paisa": 5000, "single": false}
+{"id": "numbers-dev-100", "phrase": "sath mein", "group": "Spelling variants", "paisa": 6000, "single": false}
+{"id": "numbers-dev-101", "phrase": "nabbay mein", "group": "Spelling variants", "paisa": 9000, "single": false}
+{"id": "numbers-dev-102", "phrase": "assee mein", "group": "Spelling variants", "paisa": 8000, "single": false}
+{"id": "numbers-dev-103", "phrase": "paisay de diye", "group": "Not an amount", "paisa": null, "single": false}
+{"id": "numbers-dev-104", "phrase": "cash", "group": "Not an amount", "paisa": null, "single": false}
+{"id": "numbers-dev-105", "phrase": "udhaar", "group": "Not an amount", "paisa": null, "single": false}
+{"id": "numbers-dev-106", "phrase": "naqad", "group": "Not an amount", "paisa": null, "single": false}
+{"id": "numbers-dev-107", "phrase": "sab", "group": "Not an amount", "paisa": null, "single": false}
+{"id": "numbers-dev-108", "phrase": "baqi kal dega", "group": "Not an amount", "paisa": null, "single": false}

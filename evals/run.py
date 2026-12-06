@@ -675,12 +675,14 @@ def report_graph(cases, items, *, verbose):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--suite", choices=("entry", "ask", "ask-legacy", "graph", "periods"), required=True)
+    parser.add_argument("--suite", choices=("entry", "ask", "ask-legacy", "graph", "periods", "numbers"),
+                        required=True)
     parser.add_argument("--split", default="dev")
     parser.add_argument("--live", action="store_true", help="call Groq for cases without a saved reply")
     parser.add_argument("--replies", type=Path, help="reply file to record to and score")
-    parser.add_argument("--variant", choices=("plain", "calendar"), default="plain",
-                        help="periods suite: the instruction with or without a 35-day calendar")
+    parser.add_argument("--variant", choices=("plain", "calendar", "full", "script"),
+                        help="periods suite: plain (default) or calendar, the instruction with or without a 35-day "
+                             "calendar; numbers suite: script (default) or full, the number lists sent")
     parser.add_argument("--ask-step-model", help="ask suite, live: the agent's model (else the role default)")
     parser.add_argument("--ask-reply-model", help="ask suite, live: the reply's model")
     parser.add_argument("--ids", help="ask and graph suites: only these comma-separated case ids")
@@ -697,9 +699,26 @@ def main(argv=None):
         return ask_suite.run(args.split, path, live=args.live, ids=args.ids.split(",") if args.ids else None,
                              repeat=args.repeat, show_words=args.words, verbose=not args.quiet,
                              step_model=args.ask_step_model, reply_model=args.ask_reply_model)
+    if args.suite == "numbers":
+        from evals import numbers_suite
+
+        variant = args.variant or "script"
+        if variant not in ("full", "script"):
+            parser.error("The numbers suite's variants are full and script.")
+        cases = load(ROOT / "numbers" / f"{args.split}.jsonl")
+        path = args.replies or ROOT / "replies" / f"numbers-{args.split}-{variant}.jsonl"
+        if args.live:
+            numbers_suite.record(cases, path, variant)
+        if not path.exists():
+            parser.error(f"No saved number readings at {path}. Run once with --live.")
+        numbers_suite.report(cases, load(path), verbose=not args.quiet)
+        return
     if args.suite == "periods":
         from evals import periods_suite
 
+        args.variant = args.variant or "plain"
+        if args.variant not in ("plain", "calendar"):
+            parser.error("The periods suite's variants are plain and calendar.")
         cases = load(ROOT / "ask" / "periods.jsonl")
         path = args.replies or ROOT / "replies" / f"periods-{args.variant}.jsonl"
         if args.live:
