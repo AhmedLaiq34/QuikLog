@@ -30,7 +30,7 @@ import Statements from "../components/Statements";
 import { ReceiptActions, type Task } from "../components/Receipt";
 import { Balances } from "../components/Balances";
 import { Catalogue } from "../components/Catalogue";
-import { Questions } from "../components/Questions";
+import { AskPanel } from "../components/AskPanel";
 import { api, type Catalog, type Summary } from "../lib/api";
 
 const pages = [
@@ -444,7 +444,7 @@ function Workspace({
               />
             </div>
             <div hidden={view !== "questions"}>
-              <Questions token={data.token} />
+              <AskPanel token={data.token} />
             </div>
           </main>
         </div>

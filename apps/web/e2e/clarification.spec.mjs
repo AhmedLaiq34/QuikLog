@@ -8,7 +8,11 @@ const words = "Noor se 10 bottles khareedi 100 rupay each ki";
 const question = "Aslam se abhi kitne paise lene hain?";
 const noor = { id: "noor", name: "Noor", role: "supplier", aliases: [] };
 const products = [{ id: "bulk", name: "Milk crate", unit: "case", sale_price_paisa: 100000, aliases: [] }];
-const choices = [{ id: "khan", name: "Aslam Khan" }, { id: "baig", name: "Aslam Baig" }];
+const options = [{ label: "r1", name: "Aslam Khan", kind: "customer" }, { label: "r2", name: "Aslam Baig", kind: "customer" }];
+const answer = (fields) => ({
+  status: "answered", reply: null, reply_error: null, marker: null, figures: [], options: [], passages: [],
+  refuse_reason: null, continuation: "signed-next", as_of: "2026-12-06", ...fields,
+});
 const draft = {
   id: "review", version: 1, text: words, status: "draft", total_paisa: 100000,
   due_paisa: null, issues: ["Which product did you buy?"],
@@ -48,13 +52,12 @@ async function shop(route) {
       const body = request.postDataJSON();
       questions.push(body);
       if (body.question === "Milk sales?") {
-        return body.reply
-          ? reply({ status: "answered", answer: "Two bottles sold.", evidence: [] })
-          : reply({ status: "clarify", answer: "Sales total or quantity?", followup_prompt: "What would you like to count?", continuation: "signed-metric", evidence: [] });
+        return reply(answer({ status: "clarify", reply: "Sales total or quantity?", continuation: "signed-metric" }));
       }
-      if (!body.selection) return reply({ status: "clarify", answer: "Which Aslam?", choices, continuation: "signed-fixture", evidence: [] });
+      if (body.continuation === "signed-metric") return reply(answer({ reply: "Two bottles sold." }));
+      if (!body.selection) return reply(answer({ status: "clarify", reply: "Which Aslam?", options, continuation: "signed-fixture" }));
       if (++choiceAttempts === 1) return reply({ detail: "Please retry." }, 503);
-      return reply({ status: "answered", answer: "Aslam Khan owes PKR 200.", mode: "groq", arm: "product", evidence: [] });
+      return reply(answer({ reply: "Aslam Khan owes PKR 200." }));
     }
     default:
       return reply({ detail: "Unexpected fixture request" }, 404);
@@ -98,19 +101,18 @@ test("entry and question clarification survive a quota refusal and a catalogue v
   await button("Ask Qwiklog").click();
   const field = page.getByLabel("Your question");
   await field.fill(question);
-  await button("Ask question").click();
+  await button("Ask").click();
   await button("Aslam Khan").click();
   await page.getByRole("alert").filter({ hasText: "Please retry." }).waitFor();
   await button("Aslam Khan").click();
   await page.getByText("Aslam Khan owes PKR 200.").waitFor();
-  assert.deepEqual(questions[1], { question, selection: "khan", continuation: "signed-fixture" });
+  assert.deepEqual(questions[1], { question: "Aslam Khan", selection: "r1", continuation: "signed-fixture" });
   assert.deepEqual(questions[1], questions[2]);
   await field.fill("Milk sales?");
-  assert.equal(await page.getByText("Aslam Khan owes PKR 200.").count(), 0);
-  await button("Ask question").click();
-  await page.getByLabel("Your clarification").fill("How many bottles?");
-  await button("Send clarification").click();
+  await button("Ask").click();
+  await page.getByLabel("Your reply").fill("How many bottles?");
+  await button("Send reply").click();
   await page.getByText("Two bottles sold.").waitFor();
-  assert.deepEqual(questions.at(-1), { question: "Milk sales?", reply: "How many bottles?", continuation: "signed-metric" });
+  assert.deepEqual(questions.at(-1), { question: "How many bottles?", continuation: "signed-metric" });
   assert.deepEqual(errors, []);
 });

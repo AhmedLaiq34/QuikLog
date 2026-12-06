@@ -2,7 +2,7 @@
 from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Annotated
-from uuid import UUID, uuid4
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -10,13 +10,13 @@ from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, Reques
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from . import capture, continuation, ledger, readiness
+from . import capture, ledger, readiness
 from .ai import audit, gateway
-from .ask import measures, questions
+from .ask import measures
 from .ask import service as ask_service
 from .api_models import (
     ConfirmInput, CorrectionInput, CorrectionPreview, DraftInput, EditInput, EntryEdit, EntryInput, EntryPreview, PartyInput, PartyStatement,
-    AskInput, ProductInput, QuestionInput, SettlementEdit, SettlementInput, SettlementPreview, Tender,
+    AskInput, ProductInput, SettlementEdit, SettlementInput, SettlementPreview, Tender,
     AcceptInput, ChooseShopInput, LabelInput, LoginInput, LogoutInput, PasswordInput, RegisterInput, ResetInput,
     ShopInput,
 )
@@ -25,7 +25,6 @@ from .ledger import reports
 from .platform import accounts, auth, csrf, members, ratelimit, tokens
 from .platform import catalog as catalogue
 from .platform.db import Credential, session
-from .reporting import run_prepared
 from .vocabulary import lookup
 
 app = FastAPI(title="Qwiklog", version="0.1.0")
@@ -417,7 +416,7 @@ def get_summary(cred: Cred):
 
 
 def ask_agent(body: AskInput, cred: Credential) -> dict:
-    """The new Ask (Phase 4 steps 13 and 14): the body of section 2.4. Not routed until step 21."""
+    """The Ask agent (Phase 4 steps 13 and 14): the body of section 2.4."""
     today = datetime.now(SHOP_ZONE).date()
     answer, _ = ask_service.answer(cred, body.question, today=today, selection=body.selection,
                                    continuation_token=body.continuation)
@@ -425,49 +424,6 @@ def ask_agent(body: AskInput, cred: Credential) -> dict:
 
 
 @app.post("/api/ask")
-def ask(body: QuestionInput, cred: Cred):
-    as_of = datetime.now(SHOP_ZONE).date()
-    with session(cred, readonly=True, capability="model.use") as (conn, shop, actor):
-        inventory = catalogue.catalog(conn, shop)
-
-    selected = str(body.selection) if body.selection else None
-    record_id = uuid4()
-    with operation("question", shop, actor):
-        with audit.question(cred, record_id, text=body.question, as_of=as_of,
-                            reply=body.reply, selection=selected) as turn:
-            state = None
-            if body.continuation:
-                state = continuation.read(body.continuation, shop, actor, body.question, as_of, selected)
-                turn["previous_id"] = state.get("record")
-            if state and not body.reply:  # a chosen record: no model call
-                prepared = questions.resume_product(body.question, inventory, as_of, state, selected)
-            else:
-                with audit.interpretation(cred, "reply" if body.reply else "question", body.reply or body.question,
-                                          question_id=record_id) as outcome:
-                    if body.reply:
-                        prepared = questions.reply_product(body.question, inventory, as_of, state, body.reply)
-                    else:
-                        prepared = questions.prepare_product(body.question, inventory, as_of, selection=selected)
-                    outcome["parsed"] = prepared["plan"]
-            with session(cred, readonly=True, capability="model.use") as (conn, shop, actor):
-                answer = run_prepared(conn, shop, prepared)
-            answer.pop("trace", None)
-            choices = prepared.get("choices", [])
-            if choices or prepared.get("followup_prompt"):
-                answer["choices"] = choices
-                if prepared.get("followup_prompt"):
-                    answer["followup_prompt"] = prepared["followup_prompt"]
-                prepared["continuation_state"]["record"] = str(record_id)
-                answer["continuation"] = continuation.issue(shop, actor, body.question, as_of, prepared)
-            spec = prepared["spec"]
-            entity = spec.get("entity")
-            turn.update(
-                disposition=answer["status"], answer=answer["answer"], evidence=answer["evidence"],
-                sql=prepared["sql"], params=prepared["params"],
-                plan={"model": prepared["plan"], "metric": spec.get("metric"),
-                      "entity_id": str(entity["id"]) if entity else None,
-                      "start": spec.get("start"), "end": spec.get("end")})
-            gateway.audit("question.result", status=answer["status"], mode=audit.MODE, metric=spec.get("metric"),
-                          entity_id=answer.get("entity_id"), evidence_ids=answer["evidence"],
-                          candidate_count=len(choices))
-        return answer
+def ask(body: AskInput, cred: Cred):
+    """Ask (Phase 4 step 21): the agent answers; a viewer gets 403 before any model call."""
+    return ask_agent(body, cred)

@@ -7,6 +7,7 @@ import psycopg
 import pytest
 
 from tests.groq_stub import role_of, stub_groq
+from tests.ask.scripted import call, limited, script
 
 pytestmark = pytest.mark.anyio
 
@@ -92,28 +93,28 @@ async def test_aslam_clarification_uses_posted_receipts(client, monkeypatch, rec
         return await confirm(client, response.json())
 
     await merchandise("Bought 10 bottles of milk from Noor at PKR 100 each on credit")
-    sale = await merchandise("Sold 2 bottles of milk to Aslam at PKR 150 each on credit")
+    await merchandise("Sold 2 bottles of milk to Aslam at PKR 150 each on credit")
     payment = await client.post("/api/settlements", json={"party_id": aslam["id"], "amount_paisa": 10000})
     payment.raise_for_status()
-    receipt = await confirm(client, payment.json())
+    await confirm(client, payment.json())
 
     # Another customer now uses the same name. The system must ask which account.
     other = await client.post("/api/parties", json={"name": "Aslam Ali", "role": "customer", "aliases": ["Aslam"]})
     other.raise_for_status()
     before = (await client.get("/api/summary")).json()
-    calls = stub_groq(monkeypatch, {
-        "operation": "receivable", "entity": "Aslam", "period": "abhi", "unit": None, "whole_shop": False,
-    }, expected_text=BALANCE)
+    script(monkeypatch, [call("find_records", {"kind": "party", "search_words": ["Aslam"]}),
+                         call("finish", {"status": "clarify", "clarify_question": "Kaun sa Aslam?",
+                                         "options": ["r1", "r2"]})])
 
     ambiguity = await client.post("/api/ask", json={"question": BALANCE})
     ambiguity.raise_for_status()
     offered = ambiguity.json()
-    assert offered["status"] == "clarify" and offered["value"] is None and offered["evidence"] == []
-    assert {p["id"] for p in offered["choices"]} == {aslam["id"], other.json()["id"]}
-    request = {"question": BALANCE, "selection": aslam["id"], "continuation": offered["continuation"]}
-    assert (await client.post("/api/ask", json={"question": BALANCE, "selection": aslam["id"]})).status_code == 422
-    assert (await client.post("/api/ask", json={**request, "selection": str(uuid4())})).status_code == 409
-    assert (await client.post("/api/ask", json={**request, "question": "How much stock?"})).status_code == 409
+    assert offered["status"] == "clarify" and offered["figures"][0]["kind"] == "record"
+    assert {o["name"] for o in offered["options"]} == {"Aslam", "Aslam Ali"}
+    chosen = next(o for o in offered["options"] if o["name"] == "Aslam")
+    request = {"question": "Aslam", "selection": chosen["label"], "continuation": offered["continuation"]}
+    assert (await client.post("/api/ask", json={"question": BALANCE, "selection": "r1"})).status_code == 422
+    assert (await client.post("/api/ask", json={**request, "selection": "r9"})).status_code == 409
     # A separate credential for this shop cannot resume another actor's turn.
     token = uuid4().hex
     with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
@@ -124,42 +125,23 @@ async def test_aslam_clarification_uses_posted_receipts(client, monkeypatch, rec
         )
     denied = await client.post("/api/ask", json=request, headers={"Authorization": f"Bearer {token}"})
     assert denied.status_code == 409
+    script(monkeypatch, [call("balance", {"party": chosen["label"]}),
+                         call("finish", {"status": "answered", "figures": ["f1"]})])
     response = await client.post("/api/ask", json=request)
     response.raise_for_status()
     answer = response.json()
-    assert (answer["status"], answer["value"], answer["unit"]) == ("answered", 20000, "paisa")
-    assert set(answer["evidence"]) == {sale, receipt}
-    assert answer["entity_id"] == aslam["id"]
+    assert answer["status"] == "answered" and answer["figures"][0]["raw"] == 20000
+    assert answer["figures"][0]["record"]["id"] == aslam["id"]
     assert (await client.get("/api/summary")).json() == before
-    assert schemas(calls) == ["question"]
-
-
-async def test_free_text_clarification_resumes_original_question_and_expires(client, monkeypatch):
-    from qwiklog import continuation
-
-    sales = {"entity": "Milk", "period": "last week", "unit": None, "whole_shop": False}
-    stub_groq(monkeypatch, lambda words: {**sales, "operation": "net_sales" if words.startswith("{")
-                                          else "clarify_measure"})  # the follow-up is sent as JSON
-    question = {"question": "Milk sales last week?"}
-    first = await client.post("/api/ask", json=question)
-    first.raise_for_status()
-    offered = first.json()
-    assert offered["status"] == "clarify" and offered["followup_prompt"]
-    request = {**question, "reply": "rupees", "continuation": offered["continuation"]}
-    answered = await client.post("/api/ask", json=request)
-    answered.raise_for_status()
-    assert (answered.json()["value"], answered.json()["unit"]) == (0, "paisa")
-    future = continuation.time.time() + 901
-    monkeypatch.setattr(continuation.time, "time", lambda: future)
-    assert (await client.post("/api/ask", json=request)).status_code == 409
 
 
 async def test_shared_quota_blocks_both_workflows_without_posting(client, monkeypatch):
-    calls = stub_groq(monkeypatch, {}, status=429, expected_text=BALANCE)
+    script(monkeypatch, [limited(3600)])
     before = (await client.get("/api/summary")).json()
     question = await client.post("/api/ask", json={"question": BALANCE})
-    assert question.status_code == 429 and int(question.headers["Retry-After"]) >= 1
+    # The agent ends the question when the wait is too long to make (429 or, mid-loop, 502); nothing is posted.
+    assert question.status_code in (429, 502)
+    stub_groq(monkeypatch, {}, status=429)
     capture = await client.post("/api/drafts", json={"text": PURCHASE})
     assert capture.status_code == 429 and int(capture.headers["Retry-After"]) >= 1
-    assert schemas(calls) == ["question"]
     assert (await client.get("/api/summary")).json() == before

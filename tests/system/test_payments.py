@@ -3,6 +3,8 @@ from uuid import uuid4
 
 import pytest
 
+from tests.ask.scripted import aslam_balance, script
+
 pytestmark = pytest.mark.anyio
 
 
@@ -24,7 +26,7 @@ async def post_document(client, text):
     return response.json()["event_id"]
 
 
-async def test_payment_workflow(client, recorded):
+async def test_payment_workflow(client, recorded, monkeypatch):
     catalog = (await client.get("/api/catalog")).json()
     parties = {party["name"]: party["id"] for party in catalog["parties"]}
     purchase = await post_document(client, "Bought 10 bottles of milk from Noor at PKR 100 each on credit")
@@ -73,9 +75,9 @@ async def test_payment_workflow(client, recorded):
         assert [entry["delta_paisa"] for entry in statement["entries"]] == [due, -paid]
         assert [entry["outstanding_paisa"] for entry in statement["entries"]] == [due - paid, None]
         if kind == "customer_receipt":
+            script(monkeypatch, aslam_balance())
             answer = (await client.post("/api/ask", json={"question": "aaj Aslam ka kitna udhaar baqi hai?"})).json()
-            assert answer["status"] == "answered" and answer["value"] == 20000
-            assert set(answer["evidence"]) == {sale, receipt["event_id"]}
+            assert answer["status"] == "answered" and answer["figures"][0]["raw"] == 20000
 
     totals = (await client.get("/api/summary")).json()
     assert totals["receivable_paisa"] == 20000

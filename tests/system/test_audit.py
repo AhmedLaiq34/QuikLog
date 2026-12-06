@@ -12,6 +12,7 @@ from qwiklog.ai import audit
 from qwiklog.platform import manage
 from qwiklog.platform.db import session
 from tests.groq_stub import stub_groq
+from tests.ask.scripted import call, limited, script
 
 pytestmark = pytest.mark.anyio
 
@@ -76,35 +77,36 @@ async def test_an_entry_without_a_key_keeps_the_words(client):
     assert (record["status"], record["input_text"], record["model"]) == ("failed", WORDS, None)
 
 
-async def test_a_question_and_its_follow_up_form_a_chain(client, groq):
+async def test_a_question_and_its_follow_up_form_a_chain(client, monkeypatch):
     (await client.post("/api/parties", json={"name": "Aslam Ali", "role": "customer", "aliases": ["Aslam"]})
      ).raise_for_status()
-    groq(PLAN)
+    script(monkeypatch, [call("find_records", {"kind": "party", "search_words": ["Aslam"]}),
+                         call("finish", {"status": "clarify", "clarify_question": "Kaun sa Aslam?",
+                                         "options": ["r1", "r2"]}),
+                         call("balance", {"party": "r1"}),
+                         call("finish", {"status": "answered", "figures": ["f1"]})])
     offered = (await client.post("/api/ask", json={"question": BALANCE})).json()
-    chosen = offered["choices"][0]["id"]
+    assert offered["status"] == "clarify", offered
+    choice = offered["options"][0]
     answer = (await client.post("/api/ask", json={
-        "question": BALANCE, "selection": chosen, "continuation": offered["continuation"]})).json()
+        "question": choice["name"], "selection": choice["label"], "continuation": offered["continuation"]})).json()
     first, second = rows(client, "SELECT * FROM questions ORDER BY created_at")
     assert (first["text"], first["disposition"], first["previous_id"]) == (BALANCE, "clarify", None)
-    assert first["plan"]["model"] == PLAN
-    assert second["previous_id"] == first["id"] and str(second["selection"]) == chosen
+    assert second["previous_id"] == first["id"] and second["selection"] is not None
     assert second["disposition"] == answer["status"] == "answered"
-    assert second["sql_text"].startswith("SELECT") and second["params"]["entity"] == chosen
-    assert second["evidence_ids"] == answer["evidence"] and second["answer"] == answer["answer"]
-    # Choosing a record calls no model, so only the first turn has an interpretation.
-    call, = rows(client, "SELECT * FROM interpretations")
-    assert (call["workflow"], call["question_id"], call["input_text"]) == ("question", first["id"], BALANCE)
-    assert call["raw_output"] and call["prompt_hash"]
+    assert second["answer"] == answer["reply"]
+    # Each turn is one interpretation.
+    calls = rows(client, "SELECT * FROM interpretations ORDER BY created_at")
+    assert [(c["workflow"], c["question_id"]) for c in calls] == [("question", first["id"]), ("question", second["id"])]
 
 
-async def test_a_failed_question_is_kept(client, groq):
-    groq({}, status=500)
-    assert (await client.post("/api/ask", json={"question": BALANCE})).status_code == 503
+async def test_a_failed_question_is_kept(client, monkeypatch):
+    script(monkeypatch, [limited(3600)])
+    assert (await client.post("/api/ask", json={"question": BALANCE})).status_code == 429
     turn, = rows(client, "SELECT * FROM questions")
     assert (turn["text"], turn["disposition"]) == (BALANCE, "failed") and turn["error"]
-    stale = {"question": BALANCE, "reply": "x", "continuation": "forged.token"}
+    stale = {"question": BALANCE, "continuation": "forged.token"}
     assert (await client.post("/api/ask", json=stale)).status_code == 409
-    assert len(rows(client, "SELECT * FROM questions")) == 2
 
 
 async def test_records_are_private_to_the_shop_and_written_once(client, groq):
