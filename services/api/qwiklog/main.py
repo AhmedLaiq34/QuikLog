@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from . import capture, continuation, ledger, readiness
 from .ai import audit, gateway
-from .ask import questions
+from .ask import measures, questions
 from .ask import service as ask_service
 from .api_models import (
     ConfirmInput, CorrectionInput, CorrectionPreview, DraftInput, EditInput, EntryEdit, EntryInput, EntryPreview, PartyInput, PartyStatement,
@@ -260,6 +260,18 @@ def tender_report(tender: Tender, cred: Cred, start: date | None = None, end: da
 def stock_report(cred: Cred):
     with session(cred, capability="shop.read") as (conn, shop, _):
         return reports.stock(conn, shop)
+
+
+@app.get("/api/reports/measure")
+def measure_report(cred: Cred, name: str, start: date | None = None, end: date | None = None,
+                   as_of: date | None = None, product_id: UUID | None = None, party_id: UUID | None = None,
+                   category: str | None = Query(None, max_length=40), measure: str = "amount",
+                   tender: str | None = None):
+    """One dashboard measure from the same function as Ask's tool (Phase 4 step 18), as Ask's figure cards."""
+    return measures.measure(cred, name, today=datetime.now(SHOP_ZONE).date(), start=start, end=end, as_of=as_of,
+                            product_id=str(product_id) if product_id else None,
+                            party_id=str(party_id) if party_id else None, category=category, measure=measure,
+                            tender=tender)
 
 
 @app.get("/api/reports/trial-balance")

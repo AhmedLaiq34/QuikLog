@@ -6,6 +6,7 @@ import {
   accountLabel,
   api,
   categoryLabel,
+  entriesFilter,
   eventLabel,
   money,
   profitLines,
@@ -13,6 +14,7 @@ import {
   tenders,
   type EventFilter,
   type EventPage,
+  type Measure,
   type Profit,
   type StockReport,
   type Tender,
@@ -176,6 +178,73 @@ function ProfitReport({
             </table>
           </div>
         </>
+      )}
+    </section>
+  );
+}
+
+// Sales and credit from the same functions as Ask's tools (Phase 4 step 18), so the two always agree.
+const salesMeasures = [
+  ["sales", { measure: "amount" }],
+  ["sales", { measure: "gross_amount" }],
+  ["sales", { measure: "returned_amount" }],
+  ["credit_bills", {}],
+  ["purchases", {}],
+] as const;
+
+function SalesCreditCard({
+  token,
+  start,
+  end,
+  active,
+  tick,
+  onDrill,
+}: {
+  token: string;
+  start: string;
+  end: string;
+  active: boolean;
+  tick: number;
+  onDrill: (drill: Drill) => void;
+}) {
+  // A start alone is a range to today; an end alone is refused by the endpoint, so it reads every day instead.
+  const days = start ? { start, end } : { start: "", end: "" };
+  const reads = salesMeasures.map(([name, extra]) =>
+    // salesMeasures is a fixed list, so the same hooks run in the same order on every render.
+    useRead<Measure>(token, "/api/reports/measure" + query({ name, ...extra, ...days }), active, tick),
+  );
+  const loading = reads.some((read) => read.loading);
+  const error = reads.find((read) => read.error)?.error ?? "";
+  const figures = reads.flatMap((read) => read.data?.figures ?? []);
+  return (
+    <section className="card stack" aria-label="Sales and credit">
+      <h2 className="section-title">Sales and credit</h2>
+      {loading && <p role="status">Loading sales…</p>}
+      <Failure error={error} />
+      {figures.length > 0 && (
+        <div className="table-wrap">
+          <table aria-label="Sales and credit">
+            <thead>
+              <tr>
+                <th scope="col">Figure</th>
+                <th scope="col">Value</th>
+                <th scope="col">Entries</th>
+              </tr>
+            </thead>
+            <tbody>
+              {figures.map((card, index) => {
+                const filter = entriesFilter(card.entries);
+                return (
+                  <tr key={index + card.label}>
+                    <th scope="row">{card.description}</th>
+                    <td>{card.value}</td>
+                    <td>{filter && <ShowEvents label={card.description} filter={filter} onDrill={onDrill} />}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -538,6 +607,7 @@ export default function Reports({ token, active }: { token: string; active: bool
         </div>
       </section>
       <ProfitReport token={token} {...range} active={active} tick={tick} onDrill={setDrill} />
+      <SalesCreditCard token={token} {...range} active={active} tick={tick} onDrill={setDrill} />
       <TenderReport token={token} {...range} active={active} tick={tick} onDrill={setDrill} />
       <StockReportCard token={token} active={active} tick={tick} onDrill={setDrill} />
       <TrialBalanceCard token={token} through={range.end} active={active} tick={tick} onDrill={setDrill} />

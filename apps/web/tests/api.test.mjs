@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { api, ApiError, sendJson, money, fromPkr, toPkr } from "../lib/api.ts";
+import { api, ApiError, sendJson, money, fromPkr, toPkr, entriesFilter } from "../lib/api.ts";
 
 test("PKR entry preserves paisa and distinguishes unknown from cash zero", () => {
   assert.equal(fromPkr("1000.09"), 100009);
@@ -43,4 +43,13 @@ test("payments retain a gateway failure status even without a JSON body", async 
     api("test-token", "/api/drafts/example/confirm", sendJson("POST", {})),
     (error) => error instanceof ApiError && error.status === 504,
   );
+});
+
+test("a figure card's entries become an events filter without its empty fields", () => {
+  assert.equal(entriesFilter(null), null);
+  assert.deepEqual(entriesFilter({ kind: "sale", party_id: null, start: "2026-11-01", end: "2026-11-30", category: "" }), {
+    kind: "sale",
+    start: "2026-11-01",
+    end: "2026-11-30",
+  });
 });

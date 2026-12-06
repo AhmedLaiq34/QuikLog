@@ -121,3 +121,18 @@ def test_legacy_suite_still_runs(capsys):
 def test_the_ask_suite_needs_saved_cases_offline(tmp_path):
     with pytest.raises(SystemExit):
         runner.main(["--suite", "ask", "--replies", str(tmp_path / "none.jsonl")])
+
+
+def test_a_short_refusal_or_an_unreachable_groq_is_retried(monkeypatch):
+    errors = iter(["429: Groq quota is busy. Retry in 2 seconds.", "503: Groq could not be reached.", None])
+    monkeypatch.setattr(ask_suite, "record", lambda case, token, run: {"id": case["id"], "error": next(errors)})
+    slept = []
+    assert ask_suite.attempt(CASES["Q01"], "t", 1, slept.append)["error"] is None
+    assert slept == [6, 30]
+
+
+def test_a_long_refusal_stops_the_run(monkeypatch):
+    monkeypatch.setattr(ask_suite, "record", lambda case, token, run: {
+        "id": case["id"], "error": "429: Today's research and evaluation allowance is used up."})
+    with pytest.raises(SystemExit):
+        ask_suite.attempt(CASES["Q01"], "t", 1, lambda seconds: None)
