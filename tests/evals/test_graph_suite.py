@@ -178,3 +178,26 @@ def test_the_smoke_sentences_are_their_own_split():
                                         verbose=False)
     assert summary["not_run"] == 15 - summary["scored"]
     assert summary["exact"] == sum(result["exact"] for result in results)
+    assert summary["by_role"] == [] and summary["counted_tokens"] == summary["tokens"]  # saved before calls
+
+
+def test_the_report_gives_each_role_and_model_its_tokens_and_cache():
+    """3A, A2: per role and model, input, output, cached and reasoning tokens, refused replies, latency."""
+    qwen, oss = "qwen/qwen3.8-27b", "openai/gpt-oss-120b"
+    calls = [
+        {"role": "entry", "model": qwen, "http_status": 400, "status": "failed", "latency_ms": 100},
+        {"role": "entry", "model": qwen, "http_status": 200, "status": "ok", "finish_reason": "stop", "tokens": 1500,
+         "prompt_tokens": 1300, "completion_tokens": 200, "latency_ms": 900},
+        {"role": "review", "model": oss, "http_status": 200, "status": "ok", "finish_reason": "stop", "tokens": 1000,
+         "prompt_tokens": 800, "completion_tokens": 200, "cached_tokens": 512, "reasoning_tokens": 90,
+         "latency_ms": 700},
+    ]
+    item = {"id": "x", "payload": None, "error": "e", "tokens": 2500, "steps": [], "calls": calls}
+    summary, (result,) = run.report_graph([{"id": "x", "text": "w", "expected": {}}], [item], verbose=False)
+    entry, review = summary["by_role"]
+    assert entry == {"role": "entry", "model": qwen, "calls": 2, "input": 1300, "output": 200, "cached": 0,
+                     "reasoning": 0, "tokens": 1500, "refused": 1, "with_cache": 0, "counted": 1500,
+                     "median_latency_ms": 500}
+    assert (review["cached"], review["reasoning"], review["counted"], review["with_cache"]) == (512, 90, 488, 1)
+    assert summary["counted_tokens"] == 2500 - 512
+    assert (result["calls"], result["refused"], result["latency_ms"]) == (3, 1, 1700)

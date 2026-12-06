@@ -644,6 +644,30 @@ def graph_case(case, item):
     return result
 
 
+def usage_by_role(items):
+    """Per role (read is "entry") and model: calls, input, output, cached and reasoning tokens, refused
+    replies, median latency, and counted tokens (total less cached: what Groq's limits count, if cached
+    input is not counted). Items saved before G1.5 have no calls and add nothing."""
+    rows = {}
+    for item in items:
+        for call in item.get("calls") or []:
+            row = rows.setdefault((call.get("role"), call.get("model")), {
+                "role": call.get("role"), "model": call.get("model"), "calls": 0, "input": 0, "output": 0,
+                "cached": 0, "reasoning": 0, "tokens": 0, "refused": 0, "with_cache": 0, "latencies": []})
+            row["calls"] += 1
+            row["refused"] += call.get("http_status") == 400
+            row["with_cache"] += bool(call.get("cached_tokens"))
+            for key, field in (("input", "prompt_tokens"), ("output", "completion_tokens"), ("tokens", "tokens"),
+                               ("cached", "cached_tokens"), ("reasoning", "reasoning_tokens")):
+                row[key] += call.get(field) or 0
+            if call.get("latency_ms") is not None:
+                row["latencies"].append(call["latency_ms"])
+    for row in rows.values():
+        latencies = row.pop("latencies")
+        row.update(counted=row["tokens"] - row["cached"], median_latency_ms=median(latencies) if latencies else None)
+    return sorted(rows.values(), key=lambda row: (str(row["role"]), str(row["model"])))
+
+
 def report_graph(cases, items, *, verbose):
     by_id = {item["id"]: item for item in items}
     results = [graph_case(case, by_id[case["id"]]) for case in cases if case["id"] in by_id]
@@ -657,7 +681,9 @@ def report_graph(cases, items, *, verbose):
         **{key: sum(result[key] for result in results) for key in ("calls", "tokens", "refused", "rejected")},
         "tokens_per_entry": round(sum(result["tokens"] for result in results) / len(results)) if results else None,
         "median_latency_ms": median(latencies) if latencies else None,
+        "by_role": usage_by_role([by_id[result["id"]] for result in results]),
     }
+    summary["counted_tokens"] = summary["tokens"] - sum(row["cached"] for row in summary["by_role"])
     print(json.dumps(summary, indent=2))
     if verbose:
         texts = {case["id"]: case["text"] for case in cases}
