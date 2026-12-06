@@ -33,3 +33,9 @@ Worked on model selection per role and the common call path that accepts a messa
 ### 7. Phase 3A entry cost package
 
 Worked on the cost package covering offered-label limits, a shorter number-reader prompt based on the scripts present in the input, and broader prompt trimming. The label limit shipped. The shorter number-reader prompt is on the A3 branch, and the broader A4 trims were deferred. The phase plan set a target of at least 200 entries per day on measured token use. [Label validation tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/capture/test_review_labels.py) [A3 number-reader implementation](https://github.com/AhmedLaiq34/QuikLog/blob/c45a93d2864124035945227233e6c82b637dcfcb/services/api/qwiklog/capture/numbers.py) [Phase 3A plan](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/docs/implementation/phases/phase-3-entry.md)
+
+## Phase 4: Ask, the reading agent
+
+### 8. Ask views and read-only access
+
+Contributed to migration 010's Ask views and the read-only `qwiklog_ask_reader` boundary. The views expose the current shop's data, with isolation and privilege tests for cross-shop access. [Migration 010](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/db/migrations/010_ask_views.sql) [Reader isolation tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ask/test_views_isolation.py) [Reader privilege tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ask/test_views_privileges.py)
