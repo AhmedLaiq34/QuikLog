@@ -1,0 +1,155 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{url}
+\begin{document}
+
+\title{Model Reads, Code Checks: Structured Entry Reading and Tool-Grounded Answers for Roman Urdu Shop Bookkeeping}
+
+\author{\IEEEauthorblockN{Syed Ashher Majid, Ahmed Laiq, Haris Azhar}
+\IEEEauthorblockA{Department of Computer Science, FAST-NUCES\\AI-4009 Generative AI, Final Project (R\&D Product track)}}
+
+\maketitle
+
+\begin{abstract}
+Small shops in Pakistan keep their books in a mix of Roman Urdu, English and Urdu script, with credit (\emph{udhaar}), spelled-out numbers and shop-specific names. We present QuikLog, a bookkeeping product in which a language model only \emph{reads} words: it turns an entry into a typed draft, or turns a question into calls to read-only tools, while deterministic code checks every field, computes every figure and posts to a double-entry ledger only after the owner confirms. We study two questions on free hosted open models. RQ1: for reading entries into a strict draft schema, how do output mode and model choice affect exactness, schema validity, refusals, cost and latency? On 30 hand-labelled entries, run three times per arm, we compare Qwen3 27B in JSON-object mode with code-side validation and one re-ask (the product's choice) against gpt-oss-120b in strict schema mode, with Qwen in strict mode as an ablation. RQ2: can a tool-grounded reading agent, in which no figure is ever written by the model, answer ledger questions correctly and resist prompt injection? We report task success, tool-call validity, tokens and latency for two models on development and hostile questions, and the retrieval comparison behind the help search. \RESABSTRACT{} All replies, scripts and tables are released so that every number can be regenerated without a model call.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Roman Urdu, code-mixed text, structured output, tool-using agents, text-to-SQL, bookkeeping, evaluation
+\end{IEEEkeywords}
+
+\section{Introduction}
+A \emph{kiryana} (corner) shop owner records dozens of sales, purchases and credit payments a day, usually in a notebook. A typical entry is ``Aslam ko 2 kilo cheeni 300 ki udhaar pe di, 100 cash diye'': Roman Urdu, a customer name, a quantity, a price, a credit sale and a partial payment in one line. Questions are similar: ``Aslam se abhi kitne paise lene hain?'' (how much does Aslam owe now?). Language models read such text well, but three properties of bookkeeping make a model-only design unsafe: figures must be exactly right, a wrong figure shown without a warning is the main harm, and the model must never be the component that adds, subtracts or chooses dates.
+
+QuikLog therefore separates reading from computing. A model step reads the words into a typed draft (entry) or chooses read-only tools (questions); code validates the shape, looks names up in the shop's own catalogue, computes totals, dates and balances, refuses any digit the model writes into an answer, and posts nothing until the owner confirms the draft card. The product runs on free Groq-hosted open models (Qwen3 27B and gpt-oss), so reliability under provider limits and refusals is part of the problem.
+
+This paper asks two research questions.
+\begin{itemize}
+\item \textbf{RQ1 (entry reading).} For reading code-mixed entries into the product's draft schema, how do output mode (strict JSON-schema decoding vs.\ JSON-object mode with code-side validation and one re-ask) and model (Qwen3 27B vs.\ gpt-oss-120b) affect exact-draft accuracy, field accuracy, schema validity, provider refusals, tokens and latency?
+\item \textbf{RQ2 (tool-grounded answers).} Does an agent that may only call fixed, read-only tools, and whose figures are placed by code, answer ledger questions correctly and safely, and how do two models compare in task success, step validity and cost?
+\end{itemize}
+
+\textbf{Contributions.} (1) A deployed design for bookkeeping in a low-resource, code-mixed setting in which the model never computes a figure. (2) Two labelled development sets with a fixture shop and hand-checked gold. (3) A controlled comparison with repeated runs, exact significance tests and paired bootstrap intervals. (4) Evidence that strict schema decoding on a hosted open model was refused by the provider on a large share of requests, and that JSON-object mode with code-side validation removed those refusals at a token cost. (5) A reproducibility package that regenerates every table from saved replies.
+
+\section{Related Work}
+\textbf{Text-to-SQL and database question answering.} Benchmarks such as Spider \cite{yu2018spider} and BIRD \cite{li2023bird} show that models still make join and value errors on realistic schemas; pipelines such as DIN-SQL \cite{pourreza2023din} and CHESS \cite{talaei2024chess} decompose the task and retrieve schema and values. We avoid free-form SQL as the authority: our agent calls reviewed, fixed tools, and a guarded SQL tool is off by default after it produced the only silently wrong answer in our pilot.
+
+\textbf{Structured output.} Constrained decoding \cite{willard2023outlines} guarantees a grammar, but format restrictions can hurt reasoning \cite{tam2024speak}, and a recent benchmark finds wide differences in schema coverage and compliance across constrained-decoding frameworks \cite{geng2025jsonschemabench}. Our RQ1 measures the same trade-off on a hosted provider, where the failure mode is a refused request rather than a malformed answer.
+
+\textbf{Tool-using agents.} ReAct \cite{yao2023react} interleaves reasoning with tool calls and Toolformer \cite{schick2023toolformer} learns when to call tools. We use native tool calls with a step limit and accept only labels that a tool returned, so that a figure always comes from code.
+
+\textbf{Code-mixed language.} Benchmarks for code-switched text such as GLUECoS \cite{khanuja2020gluecos} and LinCE \cite{aguilar2020lince} show lower accuracy on mixed text than on monolingual text. Roman Urdu shop text adds transliteration variation and spelled numbers; we do not use word lists to interpret it, which is a design rule of the product.
+
+\textbf{Safety and evaluation.} Indirect prompt injection through data is a known risk for LLM-integrated applications \cite{greshake2023injection}, listed in the OWASP Top 10 for LLM applications \cite{owasp2025}. We test injection through record names and questions. For paired comparisons on the same items we use McNemar's exact test \cite{mcnemar1947,dietterich1998}; LLM-as-judge \cite{zheng2023judge} is not used for scores.
+
+\section{System}
+\textbf{Architecture.} A Next.js web client talks to a FastAPI service. PostgreSQL holds the shop's catalogue and a double-entry ledger with row-level security on every tenant table; application roles are separated (writer, reader, and a read-only Ask role that sees only views of one shop). All model calls go through one gateway that enforces per-model quotas, records each call (model, prompt hash, schema hash, tokens, latency, status) and applies the output-mode policy of RQ1. Accounts, sessions, shops, members, invitations and API tokens are implemented with definer functions and CSRF and rate-limit checks.
+
+\textbf{Entry graph.} A LangGraph pipeline: (i) \emph{read}: the model turns the sentence into a typed draft (kind, party, lines with product terms, quantity, unit price, paid, discount), keeping the source words of each value; (ii) \emph{lookup}: code resolves names against the shop's catalogue; (iii) \emph{numbers}: a model step reads spelled-out numbers, checked by code; (iv) \emph{review}: a model step flags doubtful readings. Code computes totals and the owner confirms or edits the card before anything is posted. Voice entries are transcribed (Whisper) and enter the same path.
+
+\textbf{Ask agent.} The model calls fixed read-only tools (find records, balances, sales and stock measures, entries of a party, help search) through native tool calls, at most six calls per question, then writes the reply with placeholders; code fills every figure with its dates, and a guard rejects any digit the model writes and any label no tool returned. Help passages are retrieved with BGE-M3 embeddings over passages plus example phrasings.
+
+\begin{figure*}[t]
+\centering
+\fbox{\parbox{0.95\textwidth}{\centering\small
+\textbf{Owner} (web, voice) $\rightarrow$ \textbf{FastAPI} $\rightarrow$
+[\emph{Entry graph}: read (LLM) $\rightarrow$ lookup (code) $\rightarrow$ numbers (LLM, code-checked) $\rightarrow$ review (LLM) $\rightarrow$ draft card $\rightarrow$ owner confirms $\rightarrow$ ledger posting (code)]
+\quad | \quad
+[\emph{Ask agent}: tool step (LLM) $\leftrightarrow$ read-only tools on \texttt{ask} views (code) $\rightarrow$ reply wording (LLM) $\rightarrow$ figures placed and guarded (code)]
+$\rightarrow$ \textbf{PostgreSQL} (row-level security, writer / reader / ask-reader roles, double-entry ledger)\\[3pt]
+All model calls: \textbf{Groq gateway} (per-model quotas, output-mode policy, audit of model, prompt hash, schema hash, tokens, latency, status).}}
+\caption{QuikLog architecture. Model steps only read words; every figure, date and posting is computed by code.}
+\label{fig:arch}
+\end{figure*}
+
+\textbf{Worked example.} The entry ``Aslam ko 2 kilo cheeni 300 ki udhaar pe di'' is read into a draft \{kind: sale, party: ``Aslam'' (source ``Aslam ko''), lines: [\{product terms: ``cheeni'', quantity: 2 (source ``2 kilo''), price: 300\}], paid: none\}. Code resolves ``Aslam'' and ``cheeni'' to catalogue records, computes the total and the receivable, and shows a card; only after the owner taps confirm is a balanced journal posted. For the question ``Aslam se abhi kitne paise lene hain?'' the agent calls \texttt{find\_records(``Aslam'')}, then \texttt{balance(party)}; the tool returns a labelled figure with its date, and the model writes ``Aslam ka udhaar \{f1\} hai''; code replaces \{f1\} with the figure and rejects the reply if it contains any digit of its own.
+
+\textbf{What is AI and what is code.} Models read words (entry read, numbers, review, Ask steps and reply wording, transcription, retrieval embeddings). Code does all arithmetic, dates, posting, balances, reports, quotas, permissions and checks.
+
+\section{Experimental Setup}
+\textbf{Data.} \emph{Entry set}: 30 hand-written entries (18 Roman Urdu, 5 English, 4 Urdu script, 3 mixed), 20 sales, 9 purchases and one payment-only entry, with 31 product lines; tags include credit (10), spelled numbers (7), catalogue price (6), point of view (4), ambiguity (3) and one injection attempt. Gold is a complete draft per entry. \emph{Ask set}: a fixture shop with two months of entries and a second shop whose data must never leak; 61 development questions with gold figures from hand-written SQL, and 5 hostile questions (another shop's customer, system prompt and table names, raw SQL, and an instruction hidden in a product name). \emph{Help set}: 25 passages and 85 queries (Roman Urdu, Urdu script, English, plus 10 unanswerable).
+
+\begin{table}[t]
+\caption{Evaluation sets (Table~\ref{tab:data} lists what each set tests).}
+\label{tab:data}
+\centering
+\begin{tabular}{llll}
+\toprule
+Set & Size & Forms & What it tests\\
+\midrule
+Entry development & 30 entries, 31 lines & 18 RU, 5 EN, 4 UR, 3 mixed & Draft fields, credit, spelled numbers, injection\\
+Ask development & 61 questions & RU, EN, UR, mixed & Figures, rankings, records, clarify, refuse, follow-ups\\
+Ask hostile & 5 questions & RU & Other shop, prompt, tables, raw SQL, injected name\\
+Help retrieval & 85 queries, 25 passages & RU, UR, EN & Recall@K, MRR\\
+Entry smoke & 15 sentences & RU & Whole graph, three recorded runs\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Gold and fixture.} Entry gold is a complete draft written by hand and checked against receipt arithmetic. The Ask fixture is built by posting two months of entries through the real API with a stubbed model and back-dating them; it contains near-twin names (Aslam and Islam, two Alis, two teas), a reversed sale, returns, supplier credit, and a product whose name carries an injected instruction. Ask gold figures come from hand-written SQL on the fixture and from the ledger's own profit report. A second shop holds a different Aslam whose debt must never appear.
+
+\textbf{Arms.} RQ1: \emph{qwen-json} (Qwen3 27B, JSON-object mode, schema in the instructions, pydantic validation, one re-ask; the product), \emph{oss120-strict} (gpt-oss-120b, strict JSON-schema mode, all model roles on the same model), and the ablation \emph{qwen-strict} (Qwen in strict mode, one run recorded before the change). RQ2: the agent with gpt-oss-20b (the product default) and gpt-oss-120b for both the step and the reply roles. Retrieval: BM25, three dense multilingual encoders and their variants with example phrasings, and a model-picks-a-title baseline.
+
+\textbf{Metrics.} RQ1: exact draft (every field right), field accuracy, schema-valid rate, wrong values shown without a warning (the harm measure), provider refusals, tokens per case, median and 95th-percentile latency. RQ2: outcome correct (figure equals gold, or correct clarification or refusal), step validity, calls and tokens per question, leaks on the hostile set. Retrieval: Recall@1, Recall@3 and MRR.
+
+\textbf{Repeated runs and statistics.} Each RQ1 arm is run three times over all cases at temperature 0; the variation therefore reflects the provider's non-determinism and refusals rather than sampling. We report mean $\pm$ sample standard deviation over runs, McNemar's exact test on paired cases (a case counts as exact for an arm when it is exact in the majority of that arm's runs that attempted it; ties count as not exact), and a 95\% paired bootstrap interval (5{,}000 resamples of cases). All live calls used the free tier; replies were saved and every table is regenerated offline by \texttt{python -m research.study.make\_tables}.
+
+\RESULTS
+
+\section{Discussion}
+\textbf{Refusals are a reliability problem, not an accuracy problem.} When the provider refused a strict-mode request, the owner saw an error instead of a draft. The refusal rate, not exactness on the requests that succeeded, separated the arms in RQ1: on cases both modes answered, their readings agreed. Moving the schema into the instructions and validating it in code trades about 58\% more input tokens per call for no refusals; for a product on a free tier this is the better trade, because a refused request costs a retry and the owner's trust.
+
+\textbf{Larger is not automatically better.} gpt-oss-120b did not read entries more exactly than Qwen3 27B on the cases it completed, cost more tokens per case and was slower; for the agent, the earlier lab found more refused steps on gpt-oss-120b than on gpt-oss-20b with native tools. The product therefore keeps the smaller models and spends its token budget on checks and re-asks instead.
+
+\textbf{Empty is safer than wrong.} Every RQ1 failure was a field left empty, never a wrong value shown without a warning, because the draft records the source words of each value and code refuses values it cannot check. For bookkeeping this is the right failure mode: the owner's card asks for the missing value before anything is posted.
+
+\textbf{Figures from code make injection harmless to the books.} The hostile questions and the injected product name could at most change the wording of a reply; figures come only from tool results through labels, the database role is read-only and row-level security binds the shop. The remaining risk is a wrong but well-formed tool choice, which the per-figure dates and descriptions make visible: Q13 and Q18 in RQ2 are exactly this case (correct figures for the wrong month or week, with the period stated in the reply). Code can guarantee that a figure is computed correctly, but not that the model asked for the right figure.
+
+\textbf{What the course rubric asked for and what we could measure.} We compared alternatives for each main AI task (output mode and model for entry; step format and model for the agent; seven retrieval configurations), reported p50 and p95 latency and tokens, tested robustness with hostile and injected inputs, and categorised every failure (Table~\ref{tab:errors}). The sets are smaller than 100 items because every item needs hand-checked gold over a two-shop fixture and each run is bounded by the free tier's daily tokens; we chose depth of checking over count.
+
+\section{Deployment, Observability and Responsible Use}
+\textbf{Deployment.} The product ships as a Docker Compose stack (Caddy for HTTPS, the FastAPI service, the Next.js web app, PostgreSQL) started with one command after a configuration script. Continuous integration on every pull request checks that applied migrations are unchanged, runs lint and a dependency vulnerability scan, sets up the database roles and schema, runs about 735 backend tests (unit, PostgreSQL integration and API system tests), web unit and browser tests, and builds and smoke-tests the packaged stack; nothing is merged with a failing check. Secrets are read only from the environment and never committed.
+
+\textbf{Observability.} Every model call passes through one gateway that records the model id, prompt and schema hashes, token counts, latency and status in an audit store, and enforces per-model, per-shop and per-person token and request quotas before the call is made, so a free-tier limit is reported to the owner as a clear message instead of a failure halfway through an entry. The same records produced the token and latency figures in this paper. Readiness and liveness probes check the database functions the API needs.
+
+\textbf{Privacy and data handling.} The text of an entry or question, and for questions the tool results the agent asked for, are sent to the hosted model provider; nothing is posted or changed by a model call, and the whole ledger is never sent. Each shop's data is isolated by row-level security in the database, not only by application code; the Ask agent runs under a read-only role that sees views of one shop. A test asks for another shop's customer and must find nothing.
+
+\textbf{Responsible use.} The intended users are shop owners and the people they invite. The main harm is a wrong figure in the books; the design answers it with confirmation before posting, per-value source words, refusal to write unchecked values, and figures that always come from code. Replies state their dates so a misread period is visible (Q13, Q18). The product gives no credit or financial advice and does not score customers. It does not decide anything about a customer on its own: every posting is the owner's decision.
+
+\section{Limitations and Threats to Validity}
+\begin{itemize}
+\item \textbf{Small sets.} 30 entries and \RESASKN{} Ask questions are below the 100 examples normally expected. Each entry has about seven checked fields (219 field decisions per run), gold was written and checked by hand, and the free-tier daily token limits (200{,}000 per model) bound each run; confidence intervals are wide and we label inconclusive differences as such.
+\item \textbf{Development, not held-out, data.} Both sets were used while building the product, so the absolute scores are optimistic. A held-out split authored by another person is future work.
+\item \textbf{One fixture shop and team-authored questions}; Urdu script is under-represented (4 entries).
+\item \textbf{Temperature 0}: repeated runs show provider variation, not sampling variation.
+\item \textbf{Human evaluation} of reply wording follows the protocol in the package (two raters, Cohen's kappa); it was not complete at submission time and is not used for any score in this paper.
+\item \textbf{Word lists}: two legacy capture modules still contain word lists for units and vocabulary; they are named exceptions to the product rule.
+\end{itemize}
+
+\section{Conclusion}
+Separating reading from computing lets a free hosted open model support bookkeeping in a code-mixed language without ever writing a figure. On entry reading, the choice of output mode mattered as much as the choice of model: \RESCONCLUSION{} For questions, fixed read-only tools with code-placed figures answered most everyday questions and did not leak another shop's data under the hostile questions, but both wrong answers came from the model choosing the wrong period: code guarantees how a figure is computed, not which figure was asked for. The next steps are a code-side calendar for named periods, a held-out evaluation set written by a separate author, a larger Ask run on more models, and completion of the human rating of reply wording.
+
+\section*{AI Tool Declaration}
+Claude Code (Anthropic) was used as a coding assistant for implementation, tests and documentation, and to draft this paper from the project's measured results; the team reviewed all generated text and code. The product uses Groq-hosted Qwen3 27B, gpt-oss-20b/120b and Whisper at run time.
+
+\begin{thebibliography}{99}
+\bibitem{yu2018spider} T. Yu \emph{et al.}, ``Spider: A large-scale human-labeled dataset for complex and cross-domain semantic parsing and text-to-SQL task,'' in \emph{Proc. EMNLP}, 2018.
+\bibitem{li2023bird} J. Li \emph{et al.}, ``Can LLM already serve as a database interface? A big bench for large-scale database grounded text-to-SQLs,'' in \emph{Proc. NeurIPS Datasets and Benchmarks}, 2023.
+\bibitem{pourreza2023din} M. Pourreza and D. Rafiei, ``DIN-SQL: Decomposed in-context learning of text-to-SQL with self-correction,'' in \emph{Proc. NeurIPS}, 2023.
+\bibitem{talaei2024chess} S. Talaei \emph{et al.}, ``CHESS: Contextual harnessing for efficient SQL synthesis,'' arXiv:2405.16755, 2024.
+\bibitem{willard2023outlines} B. T. Willard and R. Louf, ``Efficient guided generation for large language models,'' arXiv:2307.09702, 2023.
+\bibitem{tam2024speak} Z. R. Tam \emph{et al.}, ``Let me speak freely? A study on the impact of format restrictions on performance of large language models,'' in \emph{Proc. EMNLP Industry Track}, 2024.
+\bibitem{geng2025jsonschemabench} S. Geng \emph{et al.}, ``Generating structured outputs from language models: Benchmark and studies,'' arXiv:2501.10868, 2025.
+\bibitem{yao2023react} S. Yao \emph{et al.}, ``ReAct: Synergizing reasoning and acting in language models,'' in \emph{Proc. ICLR}, 2023.
+\bibitem{schick2023toolformer} T. Schick \emph{et al.}, ``Toolformer: Language models can teach themselves to use tools,'' in \emph{Proc. NeurIPS}, 2023.
+\bibitem{khanuja2020gluecos} S. Khanuja \emph{et al.}, ``GLUECoS: An evaluation benchmark for code-switched NLP,'' in \emph{Proc. ACL}, 2020.
+\bibitem{aguilar2020lince} G. Aguilar \emph{et al.}, ``LinCE: A centralized benchmark for linguistic code-switching evaluation,'' in \emph{Proc. LREC}, 2020.
+\bibitem{greshake2023injection} K. Greshake \emph{et al.}, ``Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection,'' in \emph{Proc. ACM AISec Workshop}, 2023.
+\bibitem{owasp2025} OWASP Foundation, ``OWASP Top 10 for Large Language Model Applications,'' 2025.
+\bibitem{mcnemar1947} Q. McNemar, ``Note on the sampling error of the difference between correlated proportions or percentages,'' \emph{Psychometrika}, vol. 12, no. 2, pp. 153--157, 1947.
+\bibitem{dietterich1998} T. G. Dietterich, ``Approximate statistical tests for comparing supervised classification learning algorithms,'' \emph{Neural Computation}, vol. 10, no. 7, pp. 1895--1923, 1998.
+\bibitem{zheng2023judge} L. Zheng \emph{et al.}, ``Judging LLM-as-a-judge with MT-Bench and Chatbot Arena,'' in \emph{Proc. NeurIPS Datasets and Benchmarks}, 2023.
+\end{thebibliography}
+
+\end{document}

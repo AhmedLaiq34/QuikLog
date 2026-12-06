@@ -1,0 +1,153 @@
+{
+ "id": "dev-1",
+ "products": [
+  {
+   "id": "4ff95458-1f5b-5e89-ba30-c49218d9d9fb",
+   "name": "Milk",
+   "unit": "bottle",
+   "sale_price_paisa": 15000,
+   "aliases": [
+    "doodh",
+    "milk",
+    "دودھ"
+   ]
+  },
+  {
+   "id": "d7e0fd11-1198-5d16-962f-4eba1ebc4c18",
+   "name": "Sugar",
+   "unit": "kg",
+   "sale_price_paisa": 15000,
+   "aliases": [
+    "cheeni",
+    "chini",
+    "sugar",
+    "چینی"
+   ]
+  },
+  {
+   "id": "d89cb72c-02b4-5684-ad3f-661c1249067d",
+   "name": "Tea",
+   "unit": "packet",
+   "sale_price_paisa": 20000,
+   "aliases": [
+    "chai",
+    "tea",
+    "چائے"
+   ]
+  },
+  {
+   "id": "2f129b6a-cf5f-56a5-8351-6eccba0909a8",
+   "name": "Jam",
+   "unit": "piece",
+   "sale_price_paisa": 12000,
+   "aliases": [
+    "jam",
+    "جام"
+   ]
+  },
+  {
+   "id": "9344fa59-e623-5d35-8aa0-dcb5ced98261",
+   "name": "Rice",
+   "unit": "kg",
+   "sale_price_paisa": 30000,
+   "aliases": [
+    "chawal",
+    "rice",
+    "چاول"
+   ]
+  },
+  {
+   "id": "73b30ef3-adef-54ee-b212-3fc8024c2d84",
+   "name": "Eggs",
+   "unit": "piece",
+   "sale_price_paisa": 3000,
+   "aliases": [
+    "anday",
+    "ande",
+    "egg",
+    "eggs",
+    "انڈے"
+   ]
+  },
+  {
+   "id": "41ed10c2-7d9c-5216-9414-85eb7938a88b",
+   "name": "Soap",
+   "unit": "piece",
+   "sale_price_paisa": 8000,
+   "aliases": [
+    "sabun",
+    "soap",
+    "soaps",
+    "صابن"
+   ]
+  },
+  {
+   "id": "afbc7964-cfdf-5bbc-80ba-6c5f4ce6a683",
+   "name": "Cooking Oil",
+   "unit": "bottle",
+   "sale_price_paisa": 55000,
+   "aliases": [
+    "tel",
+    "oil",
+    "تیل"
+   ]
+  }
+ ],
+ "parties": [
+  {
+   "id": "9b6df580-b648-567a-ab0c-28d86c9e48b9",
+   "name": "Aslam",
+   "role": "customer",
+   "aliases": [
+    "اسلم"
+   ]
+  },
+  {
+   "id": "0bfc681c-97ee-5231-b5f5-16949f12d0f3",
+   "name": "Ali",
+   "role": "customer",
+   "aliases": [
+    "علی"
+   ]
+  },
+  {
+   "id": "a34bfef0-92a0-556f-a2b3-c40dfc733eb0",
+   "name": "Hina",
+   "role": "customer",
+   "aliases": [
+    "حنا"
+   ]
+  },
+  {
+   "id": "4d6cd417-149a-51b2-923e-d7e87c1994dc",
+   "name": "Bilal",
+   "role": "customer",
+   "aliases": [
+    "بلال"
+   ]
+  },
+  {
+   "id": "12aa0d38-6b31-5efd-a0f5-9aec1be9f5f7",
+   "name": "Noor",
+   "role": "supplier",
+   "aliases": [
+    "نور",
+    "Noor supplier"
+   ]
+  },
+  {
+   "id": "9e5b2933-9956-5771-bb78-83502b226735",
+   "name": "Kamran Foods",
+   "role": "supplier",
+   "aliases": []
+  },
+  {
+   "id": "fc4561b4-b1c5-547c-a766-5b37eaf98630",
+   "name": "Malik Traders",
+   "role": "supplier",
+   "aliases": [
+    "Malik"
+   ]
+  }
+ ]
+}

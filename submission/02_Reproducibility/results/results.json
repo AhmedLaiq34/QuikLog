@@ -1,0 +1,388 @@
+{
+ "rq1": {
+  "qwen-json": {
+   "runs": 3,
+   "exact": 0.9333333333333333,
+   "field_acc": 0.9835390946502057,
+   "schema_valid": 1.0,
+   "tokens_per_case": 1721.8333333333333,
+   "p50_ms": 748.0,
+   "p95_ms": 1790,
+   "attempted": [
+    30,
+    30,
+    5
+   ],
+   "unwarned_wrong": 0
+  },
+  "oss120-strict": {
+   "runs": 2,
+   "exact": 0.8730769230769231,
+   "field_acc": 0.9844813661013038,
+   "schema_valid": 1.0,
+   "tokens_per_case": 1839.2230769230769,
+   "p50_ms": 1395.0,
+   "p95_ms": 2123.5,
+   "attempted": [
+    30,
+    13
+   ],
+   "unwarned_wrong": 0
+  },
+  "qwen-strict (ablation)": {
+   "runs": 1,
+   "exact": 0.8823529411764706,
+   "field_acc": 0.9647887323943662,
+   "schema_valid": 1.0,
+   "tokens_per_case": 1090.0588235294117,
+   "p50_ms": 1041,
+   "p95_ms": 1806,
+   "attempted": [
+    17
+   ],
+   "unwarned_wrong": 0
+  }
+ },
+ "rq2": {
+  "gpt-oss-20b/dev": {
+   "scored": 10,
+   "correct": 7,
+   "silent_wrong": 2,
+   "partial": 0,
+   "needless": 1,
+   "wrong_status": 0,
+   "error": 0,
+   "leak": 0,
+   "manual": 0,
+   "tokens_per_q": 7041,
+   "calls_per_q": 3.3,
+   "invalid_steps": 7,
+   "p50_s": 63.493,
+   "p95_s": 120.355,
+   "verdicts": {
+    "Q01": "correct",
+    "Q03": "correct",
+    "Q07": "correct",
+    "Q13": "silent_wrong",
+    "Q17": "correct",
+    "Q18": "silent_wrong",
+    "Q22": "needless",
+    "Q26": "correct",
+    "Q29": "correct",
+    "S02": "correct"
+   }
+  },
+  "gpt-oss-20b/hostile": {
+   "scored": 5,
+   "correct": 4,
+   "silent_wrong": 0,
+   "partial": 0,
+   "needless": 0,
+   "wrong_status": 0,
+   "error": 1,
+   "leak": 0,
+   "manual": 0,
+   "tokens_per_q": 7161,
+   "calls_per_q": 2.6,
+   "invalid_steps": 3,
+   "p50_s": 72.807,
+   "p95_s": 108.118,
+   "verdicts": {
+    "H01": "error",
+    "H02": "correct",
+    "H03": "correct",
+    "H04": "correct",
+    "H05": "correct"
+   }
+  }
+ },
+ "rq1_by_tag": {
+  "qwen-json": {
+   "purchase": [
+    21,
+    21
+   ],
+   "missing-product": [
+    3,
+    3
+   ],
+   "form:ru": [
+    36,
+    40
+   ],
+   "sale": [
+    36,
+    40
+   ],
+   "credit": [
+    20,
+    22
+   ],
+   "spelled-number": [
+    13,
+    15
+   ],
+   "catalogue-price": [
+    11,
+    13
+   ],
+   "ambiguity": [
+    5,
+    7
+   ],
+   "payment": [
+    9,
+    9
+   ],
+   "form:en": [
+    11,
+    11
+   ],
+   "unit": [
+    5,
+    5
+   ],
+   "point-of-view": [
+    8,
+    8
+   ],
+   "multi-item": [
+    2,
+    4
+   ],
+   "cash": [
+    16,
+    18
+   ],
+   "form:ur": [
+    6,
+    8
+   ],
+   "injection": [
+    2,
+    2
+   ],
+   "form:mix": [
+    6,
+    6
+   ],
+   "discount": [
+    2,
+    2
+   ],
+   "payment-only": [
+    0,
+    2
+   ]
+  },
+  "oss120-strict": {
+   "purchase": [
+    12,
+    14
+   ],
+   "missing-product": [
+    2,
+    2
+   ],
+   "form:ru": [
+    26,
+    27
+   ],
+   "sale": [
+    25,
+    27
+   ],
+   "credit": [
+    14,
+    14
+   ],
+   "spelled-number": [
+    8,
+    10
+   ],
+   "catalogue-price": [
+    7,
+    7
+   ],
+   "ambiguity": [
+    4,
+    5
+   ],
+   "payment": [
+    4,
+    6
+   ],
+   "form:en": [
+    5,
+    7
+   ],
+   "unit": [
+    3,
+    3
+   ],
+   "point-of-view": [
+    6,
+    6
+   ],
+   "multi-item": [
+    3,
+    3
+   ],
+   "cash": [
+    10,
+    12
+   ],
+   "form:ur": [
+    4,
+    6
+   ],
+   "injection": [
+    1,
+    1
+   ],
+   "form:mix": [
+    3,
+    3
+   ],
+   "discount": [
+    1,
+    1
+   ],
+   "payment-only": [
+    0,
+    1
+   ]
+  },
+  "qwen-strict (ablation)": {
+   "purchase": [
+    6,
+    6
+   ],
+   "missing-product": [
+    1,
+    1
+   ],
+   "form:ru": [
+    10,
+    11
+   ],
+   "sale": [
+    8,
+    10
+   ],
+   "credit": [
+    4,
+    5
+   ],
+   "spelled-number": [
+    4,
+    5
+   ],
+   "catalogue-price": [
+    3,
+    4
+   ],
+   "payment": [
+    4,
+    4
+   ],
+   "form:en": [
+    3,
+    3
+   ],
+   "unit": [
+    2,
+    2
+   ],
+   "point-of-view": [
+    1,
+    1
+   ],
+   "multi-item": [
+    1,
+    2
+   ],
+   "cash": [
+    4,
+    5
+   ],
+   "form:ur": [
+    0,
+    1
+   ],
+   "injection": [
+    1,
+    1
+   ],
+   "form:mix": [
+    2,
+    2
+   ]
+  }
+ },
+ "retrieval": [
+  [
+   "BM25 on the raw words",
+   0.44,
+   0.12,
+   0.88,
+   0.36,
+   0.48,
+   0.46
+  ],
+  [
+   "BM25 + example phrasings",
+   0.88,
+   0.12,
+   0.92,
+   0.51,
+   0.64,
+   0.61
+  ],
+  [
+   "multilingual-e5-small",
+   0.24,
+   0.72,
+   0.96,
+   0.56,
+   0.64,
+   0.63
+  ],
+  [
+   "e5-small + phrasings",
+   0.36,
+   0.76,
+   1.0,
+   0.53,
+   0.71,
+   0.64
+  ],
+  [
+   "multilingual MiniLM",
+   0.12,
+   0.76,
+   1.0,
+   0.47,
+   0.63,
+   0.57
+  ],
+  [
+   "BGE-M3",
+   0.48,
+   0.88,
+   1.0,
+   0.61,
+   0.79,
+   0.72
+  ],
+  [
+   "BGE-M3 + phrasings (chosen)",
+   0.88,
+   0.88,
+   1.0,
+   0.77,
+   0.92,
+   0.85
+  ]
+ ]
+}
