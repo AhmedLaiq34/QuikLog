@@ -25,3 +25,7 @@ Contributed to the LangGraph pipeline that reads the entry, looks up catalogue m
 ### 5. Gateway G1
 
 Worked on Qwen's JSON-object response mode, where application code validates the reply against the expected shape. The gateway allows one re-ask after a refused or invalid Qwen response on this path. [Gateway implementation](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ai/gateway.py) [JSON-mode tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ai/test_gateway_json_mode.py)
+
+### 6. Gateway G2 and G3
+
+Worked on model selection per role and the common call path that accepts a message history. The gateway can request native tool calls or a structured JSON reply depending on the caller. [Gateway G2 and G3 design](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/docs/implementation/phases/task-g-gateway.md) [Role-selection tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ai/test_gateway_roles.py) [Native tool-call tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ai/test_gateway_tools.py)
