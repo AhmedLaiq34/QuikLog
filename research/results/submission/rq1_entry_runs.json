@@ -1,0 +1,60 @@
+{
+ "qwen-json": [
+  {
+   "run": "entry-qwen-run1.jsonl",
+   "attempted": 30,
+   "not_attempted": 0,
+   "exact": 0.9,
+   "schema_valid": 1.0,
+   "field_acc": 0.9753086419753086,
+   "unwarned_wrong": 0,
+   "tokens_per_case": 1721.3333333333333,
+   "p50_ms": 697.5,
+   "p95_ms": 3026,
+   "refused": 1
+  },
+  {
+   "run": "entry-qwen-run2.jsonl",
+   "attempted": 15,
+   "not_attempted": 15,
+   "exact": 0.9333333333333333,
+   "schema_valid": 1.0,
+   "field_acc": 0.991869918699187,
+   "unwarned_wrong": 0,
+   "tokens_per_case": 1733.2666666666667,
+   "p50_ms": 763,
+   "p95_ms": 1225,
+   "refused": 0
+  }
+ ],
+ "oss120-strict": [
+  {
+   "run": "entry-oss120-run1.jsonl",
+   "attempted": 16,
+   "not_attempted": 14,
+   "exact": 0.875,
+   "schema_valid": 1.0,
+   "field_acc": 0.9847328244274809,
+   "unwarned_wrong": 0,
+   "tokens_per_case": 1847.375,
+   "p50_ms": 1475.0,
+   "p95_ms": 2760,
+   "refused": 0
+  }
+ ],
+ "qwen-strict (ablation)": [
+  {
+   "run": "g1-strict-entry.jsonl",
+   "attempted": 17,
+   "not_attempted": 13,
+   "exact": 0.8823529411764706,
+   "schema_valid": 1.0,
+   "field_acc": 0.9647887323943662,
+   "unwarned_wrong": 0,
+   "tokens_per_case": 1090.0588235294117,
+   "p50_ms": 1041,
+   "p95_ms": 1806,
+   "refused": 9
+  }
+ ]
+}
