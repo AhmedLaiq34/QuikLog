@@ -2,7 +2,8 @@
 
 Step 7 builds the core (`Tools.run`) and `find_records`, `balance` and `stock`; step 8 the sales family
 (`sales`, `sales_by_day`, `sales_by_customer`, `credit_bills`); step 9 the books (`purchases`, `expenses`,
-`profit`, `money_in`); step 10 adds the rest.
+`profit`, `money_in`); step 10 the lists (`ranking`, `party_entries`, `entry_detail`), `difference` and
+`finish`. The SQL tool (step 11) and `search_help` (step 17) follow.
 Every tool validates its arguments with a strict pydantic model, resolves the refs it was given, reads through
 `AskReader` (the Ask role, read-only, one shop) and answers with one line per label (section 2.2). The
 `compute_*` functions are the same reads by id, with no refs and no text, for code such as the dashboard.
@@ -25,9 +26,9 @@ from qwiklog.ask.reader import AskReader
 from qwiklog.ledger.reports import CATEGORIES, NOTE
 from qwiklog.text import normalize
 
-__all__ = ["CATEGORIES", "PROFIT_LINES", "Tools", "ToolError", "compute_balance", "compute_credit_bills",
-           "compute_expenses", "compute_money_in", "compute_profit", "compute_purchases", "compute_sales",
-           "compute_stock", "find"]
+__all__ = ["CATEGORIES", "PROFIT_LINES", "Finish", "Tools", "ToolError", "compute_balance",
+           "compute_credit_bills", "compute_entry_lines", "compute_expenses", "compute_money_in", "compute_party_entries",
+           "compute_profit", "compute_purchases", "compute_ranking", "compute_sales", "compute_stock", "find"]
 
 MAX_TEXT = 3000
 MAX_STOCK_ROWS = 30
@@ -100,6 +101,49 @@ class ProfitArgs(_Args):
 class MoneyInArgs(_Args):
     tender: Literal["cash", "bank", "wallet"]
     period: Period | None = None
+
+
+RankMeasure = Literal["receivable", "payable", "sales_amount", "sales_quantity", "purchases_amount"]
+
+
+class RankingArgs(_Args):
+    measure: RankMeasure
+    period: Period | None = None
+    top: Top = 5
+
+
+EntryKind = Literal["sale", "purchase", "payment", "return", "any"]
+
+
+class PartyEntriesArgs(_Args):
+    party: RefLabel
+    kind: EntryKind = "any"
+    period: Period | None = None
+    last: Top = 5
+
+
+class EntryDetailArgs(_Args):
+    entry: RefLabel
+
+
+class DifferenceArgs(_Args):
+    a: RefLabel
+    b: RefLabel
+
+
+ClarifyText = Annotated[str, StringConstraints(min_length=1, max_length=300)]
+
+
+class Finish(_Args):
+    """The arguments of the tool "finish" (Phase 4 plan, section 2.5). Code turns answered into
+    answered_unverified when a figure came from a search."""
+
+    status: Literal["answered", "clarify", "refuse"]
+    figures: list[RefLabel] = Field(default_factory=list, max_length=20)
+    passages: list[RefLabel] = Field(default_factory=list, max_length=3)
+    clarify_question: ClarifyText | None = None
+    options: list[RefLabel] = Field(default_factory=list, max_length=10)
+    refuse_reason: Literal["change_request", "future", "another_shop", "cannot_know", "unsupported"] | None = None
 
 
 # --- reads by id (no refs, no text) ---------------------------------------------------------------------------
@@ -305,6 +349,72 @@ def compute_money_in(reader: AskReader, tender: str, end: date) -> int:
     return int(row["total"])
 
 
+def compute_ranking(reader: AskReader, measure: str, start: date | None, end: date, top: int) -> list[dict]:
+    """The top customers, suppliers or products by a measure, best first; zero rows are left out.
+
+    receivable and payable are balances through `end`; the others are flows over the days."""
+    span = {"start": start, "end": end, "top": top}
+    if measure in ("receivable", "payable"):
+        account, sign, role = (("receivable", 1, "customer") if measure == "receivable"
+                               else ("payable", -1, "supplier"))
+        return reader.rows(
+            f"""SELECT p.party_id::text AS id, p.name, p.role, NULL::text AS unit,
+                       ({sign} * SUM(j.delta_paisa))::bigint AS value
+                FROM ask.journal j JOIN ask.parties p ON p.party_id = j.party_id
+                WHERE j.account = '{account}' AND p.role = '{role}' AND j.business_date <= %(end)s::date
+                GROUP BY p.party_id, p.name, p.role HAVING SUM(j.delta_paisa) <> 0
+                ORDER BY value DESC, p.name, p.party_id LIMIT %(top)s""", span)
+    within = _RANGE.replace("business_date", "s.business_date")
+    if measure in ("sales_amount", "sales_quantity"):
+        column = "net_paisa" if measure == "sales_amount" else "quantity"
+        return reader.rows(
+            f"""SELECT s.product_id::text AS id, s.product_name AS name, 'product' AS role, s.unit,
+                       SUM(s.{column}) AS value
+                FROM ask.sale_lines s WHERE {within}
+                GROUP BY s.product_id, s.product_name, s.unit HAVING SUM(s.{column}) <> 0
+                ORDER BY value DESC, s.product_name, s.product_id LIMIT %(top)s""", span)
+    return reader.rows(
+        f"""SELECT p.party_id::text AS id, p.name, p.role, NULL::text AS unit,
+                   SUM(s.bill_sign * b.total_paisa)::bigint AS value
+            FROM ask.entries s
+            JOIN ask.entries b ON b.event_id = COALESCE(CASE WHEN s.kind = 'reversal' THEN s.original_event_id END,
+                                                        s.event_id)
+            JOIN ask.parties p ON p.party_id = b.party_id
+            WHERE s.bill_kind = 'purchase' AND {within}
+            GROUP BY p.party_id, p.name, p.role HAVING SUM(s.bill_sign * b.total_paisa) <> 0
+            ORDER BY value DESC, p.name, p.party_id LIMIT %(top)s""", span)
+
+
+_ENTRY_KINDS = {
+    "sale": ["sale"], "purchase": ["purchase"], "payment": ["customer_receipt", "supplier_payment"],
+    "return": ["sales_return", "purchase_return"],
+    "any": ["sale", "purchase", "customer_receipt", "supplier_payment", "sales_return", "purchase_return",
+            "opening"],
+}
+
+
+def compute_party_entries(reader: AskReader, party_id: str, kind: str, start: date | None, end: date,
+                          last: int) -> dict:
+    """A party's entries, newest first, leaving out reversed entries and reversals; and every kind it has."""
+    span = {"party": party_id, "kinds": _ENTRY_KINDS[kind], "start": start, "end": end, "last": last}
+    rows = reader.rows(
+        f"""SELECT event_id::text AS id, kind, business_date, total_paisa, paid_paisa, due_paisa, credit_paisa
+            FROM ask.entries
+            WHERE party_id = %(party)s::uuid AND kind = ANY(%(kinds)s::text[]) AND NOT reversed AND {_RANGE}
+            ORDER BY business_date DESC, posting_seq DESC LIMIT %(last)s""", span)
+    kinds = reader.rows(
+        "SELECT kind FROM ask.entries WHERE party_id = %(party)s::uuid AND kind <> 'reversal' AND NOT reversed "
+        "GROUP BY kind ORDER BY min(posting_seq)", span)
+    return {"rows": rows, "kinds": [row["kind"] for row in kinds]}
+
+
+def compute_entry_lines(reader: AskReader, event_id: str) -> list[dict]:
+    """One entry's item lines, in order."""
+    return reader.rows(
+        """SELECT line_no, product_id::text AS product_id, product_name, unit, quantity, net_paisa, condition
+           FROM ask.entry_lines WHERE event_id = %s::uuid ORDER BY line_no""", (event_id,))
+
+
 _SHOP_SALES = {
     "amount": ("net sales of the whole shop, less returns", "sales"),
     "gross_amount": ("sales of the whole shop before returns", "sales"),
@@ -361,6 +471,11 @@ class Tools:
             "expenses": (ExpensesArgs, self.expenses),
             "profit": (ProfitArgs, self.profit),
             "money_in": (MoneyInArgs, self.money_in),
+            "ranking": (RankingArgs, self.ranking),
+            "party_entries": (PartyEntriesArgs, self.party_entries),
+            "entry_detail": (EntryDetailArgs, self.entry_detail),
+            "difference": (DifferenceArgs, self.difference),
+            "finish": (Finish, self.finish),
         }
 
     @property
@@ -588,6 +703,151 @@ class Tools:
                                      tool="money_in", args=args.model_dump(mode="json"),
                                      entries={"account": args.tender, "end": span.end.isoformat()})
         return self._line(figure, fmt.money(value))
+
+
+    def ranking(self, args: RankingArgs) -> str:
+        balance = args.measure in ("receivable", "payable")
+        if balance:
+            span = resolve(args.period or Period(kind="now"), self.today, self.session.date_values())
+            if span.flow:
+                raise ToolError('a ranking by balance is at a day: use the period "now" or "as_of_date"')
+            start = None
+        else:
+            span = self._days(args.period or Period(kind="all_time"))
+            start = span.start
+        rows = compute_ranking(self.reader, args.measure, start, span.end, args.top)
+        if not rows:
+            return "Nothing to rank on those days."
+        lines = []
+        for row in rows:
+            ref = self.session.ref(row["role"], row["id"], row["name"], unit=row["unit"])
+            words, unit, entries = _RANK_WORDS[args.measure], "paisa", None
+            if args.measure == "receivable":
+                entries = {"account": "receivable", "party_id": ref.id, "end": span.end.isoformat()}
+            elif args.measure == "payable":
+                entries = {"account": "payable", "party_id": ref.id, "end": span.end.isoformat()}
+            elif args.measure == "purchases_amount":
+                entries = {"kind": "purchase", "party_id": ref.id, **self._dates(span)}
+            else:
+                entries = {"product_id": ref.id, **self._dates(span)}
+            if args.measure == "sales_quantity":
+                value, unit = Decimal(row["value"]), row["unit"] or ""
+                text = fmt.quantity(value, unit)
+            else:
+                value = int(row["value"])
+                text = fmt.money(value)
+            figure = self.session.figure(value, unit, words.format(ref="{" + ref.label + "}"), start=start,
+                                         end=span.end, tool="ranking", args=args.model_dump(mode="json"),
+                                         entries=entries)
+            detail = row["role"] + (f", {row['unit']}" if row["unit"] else "")
+            lines.append(f"{ref.label}: {row['name']} ({detail})")
+            lines.append(self._line(figure, text))
+        return "\n".join(lines)
+
+    def party_entries(self, args: PartyEntriesArgs) -> str:
+        party = self._ref(args.party, ("customer", "supplier"), "customer or supplier")
+        span = self._days(args.period or Period(kind="all_time"))
+        found = compute_party_entries(self.reader, party.id, args.kind, span.start, span.end, args.last)
+        lines = []
+        for row in found["rows"]:
+            day = row["business_date"]
+            entry = self.session.ref("entry", row["id"], f"{row['kind']} of {day.isoformat()}")
+            when = self.session.date(day, f"date of {{{entry.label}}}")
+            common = {"start": day, "end": day, "tool": "party_entries", "args": args.model_dump(mode="json"),
+                      "entries": None}
+            total = self.session.figure(int(row["total_paisa"]), "paisa", f"total of {{{entry.label}}}", **common)
+            text = f"{entry.label}: {row['kind']} on {{{when.label}}}; total {total.label} = {fmt.money(total.value)}"
+            if row["kind"] in ("sale", "purchase"):
+                due = self.session.figure(int(row["due_paisa"]), "paisa", f"left unpaid on {{{entry.label}}}",
+                                          **common)
+                text += f"; left unpaid {due.label} = {fmt.money(due.value)}"
+            lines.append(f"{when.label} = {day.isoformat()} | {when.description}")
+            lines.append(text)
+        if not lines:
+            lines.append(f"No {args.kind if args.kind != 'any' else ''} entries for {{{party.label}}} on those days."
+                         .replace("No  entries", "No entries"))
+        lines.append("Kinds for this party: " + (", ".join(found["kinds"]) or "none"))
+        return "\n".join(lines)
+
+    def entry_detail(self, args: EntryDetailArgs) -> str:
+        entry = self._ref(args.entry, ("entry",), "entry")
+        rows = compute_entry_lines(self.reader, entry.id)
+        if not rows:
+            return f"{{{entry.label}}} has no item lines."
+        lines = []
+        for row in rows:
+            product = self.session.ref("product", row["product_id"], row["product_name"], unit=row["unit"])
+            common = {"start": None, "end": None, "tool": "entry_detail", "args": args.model_dump(mode="json"),
+                      "entries": {"product_id": product.id}}
+            quantity = self.session.figure(Decimal(row["quantity"]), row["unit"],
+                                           f"quantity of {{{product.label}}} on {{{entry.label}}}", **common)
+            amount = self.session.figure(int(row["net_paisa"]), "paisa",
+                                         f"amount for {{{product.label}}} on {{{entry.label}}}", **common)
+            text = (f"{product.label}: {row['product_name']} ({row['unit']}); quantity {quantity.label} = "
+                    f"{fmt.quantity(quantity.value, row['unit'])}; amount {amount.label} = {fmt.money(amount.value)}")
+            if row["condition"]:
+                text += f"; {row['condition']}"
+            lines.append(text)
+        return "\n".join(lines)
+
+    def _figure(self, label: str):
+        figure = self.session.figures.get(label)
+        if figure is None:
+            if label in self.session.dates:
+                raise ToolError(f"{label} is a date, not a figure.")
+            raise ToolError(f'unknown figure "{label}". Use an f or u label a tool returned.')
+        return figure
+
+    def difference(self, args: DifferenceArgs) -> str:
+        a, b = self._figure(args.a), self._figure(args.b)
+        if a.unit != b.unit:
+            raise ToolError(f"{a.label} and {b.label} are in different units ({a.unit}, {b.unit}).")
+        (row,) = self.reader.rows("SELECT %s::numeric - %s::numeric AS value", (str(a.value), str(b.value)))
+        value = int(row["value"]) if a.unit in ("paisa", "count") else Decimal(row["value"])
+        unchecked = a.unchecked or b.unchecked
+        figure = self.session.figure(
+            value, a.unit, f"{{{a.label}}} minus {{{b.label}}}", start=None, end=None, tool="difference",
+            args=args.model_dump(mode="json"), from_search=a.from_search or b.from_search, unchecked=unchecked)
+        if a.unit == "paisa":
+            text = fmt.money(value)
+        elif a.unit == "count":
+            text = fmt.count(value)
+        else:
+            text = fmt.quantity(value, a.unit)
+        return f"{figure.label} = {text} | {figure.description} | " + ("unchecked, from a search" if unchecked else "")
+
+    def finish(self, args: Finish) -> str:
+        """Checks the finish against the labels made; the agent loop (step 12) acts on it."""
+        known = set(self.session.labels())
+        for label in [*args.figures, *args.options]:
+            if label not in known:
+                raise ToolError(f'unknown label "{label}". Use labels the tools returned.')
+        for label in args.options:
+            if label[0] not in "rf":
+                raise ToolError(f"options are record or figure labels, not {label}.")
+        for label in args.passages:
+            if not label.startswith("h"):
+                raise ToolError(f"passages are h labels, not {label}.")
+        if args.status == "answered" and not (args.figures or args.passages):
+            raise ToolError("an answer names the figures or passages it uses.")
+        if args.status == "clarify":
+            if not args.clarify_question:
+                raise ToolError("a clarification needs clarify_question.")
+            if any(ch.isdigit() for ch in args.clarify_question):
+                raise ToolError("clarify_question may not hold a digit: point at labels in options instead.")
+        if args.status == "refuse" and args.refuse_reason is None:
+            raise ToolError("a refusal needs refuse_reason.")
+        self.session.finish = args.model_dump(mode="json")
+        return "Finished."
+
+
+_RANK_WORDS = {
+    "receivable": "what {ref} owes the shop",
+    "payable": "what the shop owes {ref}",
+    "sales_amount": "net sales of {ref}, less returns",
+    "sales_quantity": "{ref} sold, less returns",
+    "purchases_amount": "purchases from {ref}, bill totals before returns",
+}
 
 
 _PROFIT_ACCOUNTS = {"gross_sales": "sales", "sales_returns": "sales_returns", "net_sales": None, "cogs": "cogs",
