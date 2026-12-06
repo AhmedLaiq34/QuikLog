@@ -2,13 +2,13 @@
 
 import json
 
-from qwiklog.ask.schemas import DESCRIPTIONS, PERIOD_HELP, size, tool_specs
+from qwiklog.ask.schemas import DESCRIPTIONS, PERIOD_HELP, QUERY, size, tool_specs
 from qwiklog.ask.tools import Tools
 
 # The plan's aim is 6,000 characters. With every period inlined (Groq takes no shared definitions across tools)
-# the list measures about 11,700; the period words are sent once, in the system prompt, instead. Pinned here so
-# that it does not grow unnoticed.
-BUDGET = 12000
+# the list measures about 12,600 with the query tool; the period words are sent once, in the system prompt,
+# instead. Pinned here so that it does not grow unnoticed.
+BUDGET = 13000
 
 
 def walk(schema):
@@ -24,9 +24,12 @@ def walk(schema):
 
 def test_tool_schemas_shape():
     specs = tool_specs()
-    assert [s["function"]["name"] for s in specs] == list(DESCRIPTIONS)
-    assert set(DESCRIPTIONS) == set(Tools(None, None).names)
-    assert "finish" in DESCRIPTIONS and "query" not in DESCRIPTIONS and "search_help" not in DESCRIPTIONS
+    names = [s["function"]["name"] for s in specs]
+    assert names == [*[n for n in DESCRIPTIONS if n != "finish"], "query", "finish"]
+    assert set(names) == set(Tools(None, None, sql=True).names)
+    off = [s["function"]["name"] for s in tool_specs(sql=False)]
+    assert off == list(DESCRIPTIONS) and set(off) == set(Tools(None, None, sql=False).names)
+    assert "search_help" not in names
     for spec in specs:
         params = spec["function"]["parameters"]
         for node in walk(params):
@@ -46,6 +49,6 @@ def test_tool_schemas_shape():
 
 def test_tool_text_budget():
     assert size(tool_specs()) <= BUDGET
-    assert all(len(text) <= 300 for _, text in DESCRIPTIONS.values())
+    assert all(len(text) <= 300 for _, text in DESCRIPTIONS.values()) and len(QUERY[1]) <= 700
     assert len(PERIOD_HELP) <= 600
     json.dumps(tool_specs())     # plain JSON

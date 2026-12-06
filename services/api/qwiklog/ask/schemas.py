@@ -84,11 +84,24 @@ def parameters(model: type[BaseModel]) -> dict:
     return plain
 
 
+QUERY = (t.QueryArgs, "Last resort when no tool fits: one PostgreSQL SELECT over ask.products(product_id, name, "
+         "unit, aliases), ask.parties(party_id, name, role, aliases), ask.entries(event_id, business_date, kind, "
+         "party_id, total_paisa, paid_paisa, due_paisa, reversed, bill_kind, bill_sign), ask.entry_lines(event_id, "
+         "business_date, kind, product_id, quantity, net_paisa, stock_delta, condition), ask.journal(event_id, "
+         "business_date, account, delta_paisa debit-positive, party_id, category), ask.sale_lines(business_date, "
+         "party_id, product_id, quantity, net_paisa). Money is paisa. Its figures are unchecked u labels. "
+         "purpose: what it finds, no digit.")
+
+
 def tool_specs(*, sql: bool = True, help: bool = False) -> list[dict]:
-    """The tools for one question. `query` (step 11) is left out when `sql` is false, `search_help` (step 17)
-    when there is no help index; neither is built yet, so both are absent for now."""
+    """The tools for one question. `query` is left out when `sql` is false (QWIKLOG_ASK_SQL=0); `search_help`
+    (step 17) when there is no help index, and it is not built yet."""
+    tools = dict(DESCRIPTIONS)
+    if sql:
+        tools = {**{name: item for name, item in tools.items() if name != "finish"}, "query": QUERY,
+                 "finish": tools["finish"]}
     return [{"type": "function", "function": {"name": name, "description": text, "parameters": parameters(model)}}
-            for name, (model, text) in DESCRIPTIONS.items()]
+            for name, (model, text) in tools.items()]
 
 
 def size(specs: list[dict]) -> int:
