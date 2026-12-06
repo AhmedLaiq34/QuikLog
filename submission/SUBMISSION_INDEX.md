@@ -15,7 +15,7 @@ QuikLog is a bookkeeping product for small shops in Pakistan. Owners type or spe
 
 1. Pull `main`, then open the `submission/` folder.
 2. Upload `QuikLog_Submission.zip` to the course portal. It contains this whole folder.
-3. Before uploading, fill in the open items listed at the end of this file. Haris's role on the pitch's team slide is the one still blank. After editing, re-zip the folder.
+3. If you edit any submission files before uploading, re-zip the folder.
 4. Put the repository link and, if one exists on demo day, the deployment link in the portal's text field. Both are in `LINKS.md`.
 
 ---
@@ -26,10 +26,10 @@ QuikLog is a bookkeeping product for small shops in Pakistan. Owners type or spe
 | --- | --- | --- | --- |
 | 1 | Research paper, as PDF and source files | `01_Paper/QuikLog_Paper.pdf` (6 pages, IEEE two-column); source `01_Paper/QuikLog_Paper_IEEE.tex` (IEEEtran, compiles on Overleaf); generator `02_Reproducibility/scripts/main.tex` + `build.py` | Done |
 | 2 | Reproducibility package | `02_Reproducibility/`, including `scripts/README.md`. It has the code, data, configuration template (`scripts/env.example`) and experiment logs (`replies/`). One command, `python -m research.study.make_tables`, regenerates every results table. | Done |
-| 3 | Shared documentation: README, architecture document, AI card | `03_Docs/README.md`, `03_Docs/ARCHITECTURE.md`, `03_Docs/AI_CARD.md`. Also included: `03_Docs/ENGINEERING_EVIDENCE.md` (CI, Docker, secrets, observability, deployment) and `03_Docs/PRD.md` | Done |
+| 3 | Shared documentation: README, architecture document, AI card | `03_Docs/README.md`, `03_Docs/ARCHITECTURE.md`, `03_Docs/AI_CARD.md`. Also included: `03_Docs/ENGINEERING_EVIDENCE.md` (CI, Docker, secrets, observability, deployment) and `03_Docs/PRD.md`. Haris Azhar's [contribution record](03_Docs/HARIS_AZHAR_CONTRIBUTIONS.md) covers Phases 2 through 4. | Done |
 | 4 | Links to the GitHub repository and the deployed product | `LINKS.md` | Done. The deployment link is a temporary tunnel from a laptop (see below). |
 | 5 | AI evaluation datasets and results | Datasets: `02_Reproducibility/datasets/`. Results: `02_Reproducibility/results/` (`rq1_entry.md`, `rq2_ask.md`, `retrieval.md`, `results.json`) | Done |
-| 6 | Investor pitch slides with the updated Lean Canvas | `04_Pitch/QuikLog_Investor_Pitch.pptx`: 10 slides, with the updated Lean Canvas as slide 11 (appendix). Also `04_Pitch/Lean_Canvas.md`. | Done (Haris's role on slide 9 is still blank) |
+| 6 | Investor pitch slides with the updated Lean Canvas | `04_Pitch/QuikLog_Investor_Pitch.pptx`: 11 slides, including the updated Lean Canvas on slide 11 (appendix). Also `04_Pitch/Lean_Canvas.md`. | Done |
 | 7 | AI tool declaration | `03_Docs/AI_TOOL_DECLARATION.md`; also the last section of the paper | Done |
 
 ---
@@ -99,7 +99,6 @@ For the live demo, a temporary public link can be made from the laptop running t
 
 ## Open items (fill in before or during submission)
 
-- [ ] Haris Azhar's role and contribution on pitch slide 9. Haris has no commits in the repository, so this is left to the team.
 - [ ] Human ratings, if time allows:
   - Two members rate `02_Reproducibility/results/human_eval_sheet.csv` independently.
   - Then run `python -m research.study.human_eval score` for Cohen's kappa.
