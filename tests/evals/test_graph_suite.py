@@ -121,3 +121,60 @@ def test_a_failure_is_saved_only_when_a_model_replied(disposable_database, monke
     assert len(items) == saved
     if saved:
         assert items[0]["http"] == 502 and items[0]["payload"] is None and "review" in items[0]["error"]
+        # The wrong-shaped review was asked for once more (Qwen, G1): both calls are counted.
+        result = run.graph_case({"id": "smoke-04", "expected": {}}, items[0])
+        assert (result["calls"], result["rejected"], result["refused"]) == (3, 1, 0)
+
+
+# entry-dev-011: "2 doodh cash mein becha 150 rupay each", the read reply saved in G1's check
+DEV_011 = {
+    "kind": {"value": "sale", "source": "becha"},
+    "lines": [{"product": "doodh", "terms": ["doodh", "dudh", "milk"], "quantity": _fact("2", "2"), "unit": None,
+               "unit_price_paisa": _fact(15000, "150 rupay each")}],
+    "party": None, "party_terms": [], "paid_paisa": None, "discount_paisa": None, "issues": [],
+}
+
+
+def test_an_entry_case_runs_in_its_own_catalogue_and_counts_a_refused_reply(disposable_database, monkeypatch,
+                                                                           tmp_path):
+    """G1.5: the 30 entry cases run through the graph in a shop holding their catalogue, and every call,
+    a refused one and its re-ask included, is saved and counted."""
+    import httpx
+
+    from qwiklog.ai import gateway
+
+    monkeypatch.setenv("QWIKLOG_BUDGET", "research")
+    stub_groq(monkeypatch, DEV_011)
+    answer, refused = gateway.httpx.post, []
+
+    def post(url, **kwargs):
+        if not refused:  # Groq refuses the first reply once; the gateway asks again (Qwen, G1)
+            refused.append(kwargs)
+            return httpx.Response(400, json={"error": {"code": "json_validate_failed", "message": "bad"}})
+        return answer(url, **kwargs)
+
+    monkeypatch.setattr(gateway.httpx, "post", post)
+    cases = run.load(run.graph_cases_path("dev"))
+    assert len(cases) == 30 and all(case["catalog"] for case in cases)
+    case = next(case for case in cases if case["id"] == "entry-dev-011")
+    path = tmp_path / "graph-dev.jsonl"
+    run.record_graph([case], None, path)
+    item, = run.load(path)
+    assert item["http"] == 201
+    assert [call["role"] for call in item["calls"]] == ["entry", "entry", "review"]
+    assert [call["http_status"] for call in item["calls"]] == [400, 200, 200]
+    assert item["tokens"] == 2 * 680  # the refused call wrote nothing
+    assert "Milk" in item["records"].values()  # the shop holds the case's catalogue, dev-1
+    summary, (result,) = run.report_graph([case], [item], verbose=True)
+    assert (result["calls"], result["refused"], result["rejected"]) == (3, 1, 0)
+    assert result["kind_right"] and result["records_right"]
+    assert (summary["scored"], summary["not_run"], summary["refused"]) == (1, 0, 1)
+
+
+def test_the_smoke_sentences_are_their_own_split():
+    cases = run.load(run.graph_cases_path("smoke"))
+    assert len(cases) == 15
+    summary, results = run.report_graph(cases, run.load(run.ROOT / "replies" / run.GRAPH_REPLIES["smoke"]),
+                                        verbose=False)
+    assert summary["not_run"] == 15 - summary["scored"]
+    assert summary["exact"] == sum(result["exact"] for result in results)
