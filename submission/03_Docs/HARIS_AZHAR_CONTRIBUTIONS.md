@@ -39,3 +39,7 @@ Worked on the cost package covering offered-label limits, a shorter number-reade
 ### 8. Ask views and read-only access
 
 Contributed to migration 010's Ask views and the read-only `qwiklog_ask_reader` boundary. The views expose the current shop's data, with isolation and privilege tests for cross-shop access. [Migration 010](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/db/migrations/010_ask_views.sql) [Reader isolation tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ask/test_views_isolation.py) [Reader privilege tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ask/test_views_privileges.py)
+
+### 9. Fixed read tools
+
+Worked on the fixed tools the Ask agent can call, including `find_records`, `balance`, `stock`, `sales`, `ranking`, and `difference`. The application runs defined queries and PostgreSQL computes the ledger figures the tool results cite. [Fixed tool implementation](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ask/tools.py) [Tool schema tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ask/test_tool_schemas.py)
