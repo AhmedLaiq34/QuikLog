@@ -156,9 +156,9 @@ def test_each_refusal_code_is_a_502_once_on_gpt_oss(monkeypatch, code):
 def test_each_refusal_code_raises_invalid_reply_with_that_code(monkeypatch, code):
     setup(monkeypatch, GPT, [httpx.Response(400, json=BODIES[code])])
     with gateway.trace(SHOP, ACTOR), pytest.raises(gateway.InvalidReply) as err:
-        gateway._attempt("entry", "Return JSON.", "words",
+        gateway._attempt("entry", [{"role": "system", "content": "Return JSON."}, {"role": "user", "content": "words"}],
                          {"type": "json_schema", "json_schema": {"name": "r", "strict": True, "schema": SCHEMA}},
-                         200, None)
+                         None, 200, None)
     assert err.value.code == code
 
 

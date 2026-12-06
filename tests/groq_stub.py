@@ -23,8 +23,21 @@ def recorded_replies():
     return json.loads(Path(__file__).with_name("replies.json").read_text(encoding="utf-8"))
 
 
+def tool_response(name, arguments, *, tokens=3616, call_id="call_1"):
+    """Groq's reply to a tool step (shape recorded in the Ask lab): finish_reason tool_calls and no content."""
+    return httpx.Response(200, json={
+        "choices": [{"finish_reason": "tool_calls", "message": {"role": "assistant", "content": None, "tool_calls": [
+            {"id": call_id, "type": "function",
+             "function": {"name": name, "arguments": json.dumps(arguments, ensure_ascii=False)}}]}}],
+        "usage": {"total_tokens": tokens, "prompt_tokens": tokens - 57, "completion_tokens": 57},
+    })
+
+
 def role_of(request):
-    """Which call this is, by the name of its reply schema: entry, amounts, review or question."""
+    """Which call this is, by the name of its reply schema: entry, amounts, review or question; a request with
+    tools and no response_format is an Ask step."""
+    if "tools" in request and "response_format" not in request:
+        return "ask_step"
     if request["response_format"]["type"] == "json_schema":
         return request["response_format"]["json_schema"]["name"]
     # Qwen's JSON-object mode: the schema is in the instructions, so tell the role by its fields.
