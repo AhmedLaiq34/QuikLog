@@ -46,12 +46,12 @@ Evaluation figures are cited from [the status page](../Current_Status_4_December
 | Evaluation | Part of the G1 figures above. Before the label fix, 6 of 9 JSON-mode entries failed because the review named records instead of labels; after it, 0 |
 | Safeguards | Answers only with labels offered for each line (a wrong label is re-asked once with the allowed list); its disagreements become warnings; it never fills a field |
 
-## 4. Legacy Ask (`question`, `clarify` roles)
+## 4. Legacy Ask (`question`, `clarify` roles; no longer routed)
 
 | | |
 | --- | --- |
 | Model | `qwen/qwen3.8-27b` |
-| Purpose | The `/api/ask` route on `main` today: map a question to one of four measures (stock, quantity sold, net sales, customer balance); `clarify` reads a short reply when the measure or period is unclear |
+| Purpose | The old `/api/ask` (replaced by the Ask agent in Phase 4 step 21; the code stays until step 22): map a question to one of four measures (stock, quantity sold, net sales, customer balance); `clarify` reads a short reply when the measure or period is unclear |
 | Limitations | Four measures, English only; contains word lists registered for removal in Phase 4 step 22 |
 | Safeguards | Model fills a fixed form; code builds and runs the SQL; continuations are signed and expire after 15 minutes |
 
@@ -63,7 +63,7 @@ Evaluation figures are cited from [the status page](../Current_Status_4_December
 | Purpose | Choose one read-only tool at a time (find records, balance, stock, sales, profit, ranking, help search, guarded `query`, `finish`) |
 | Evaluation (lab, 3 Dec 2026, a pilot) | 60 of 60 offline checks pass (every tool reproduces the hand-written gold; no other shop's figure by tool or SQL; 27 attack statements rejected). 21 live question runs: 14 correct, 1 partial, 1 silent wrong (from SQL), 1 needless clarification, 3 errors. Groq refused 12 of 20 strict step-loop replies against 2 of 29 native tool calls on `gpt-oss-20b`. Periods: `gpt-oss-20b` read 33 of 40 correctly. Hostile set H01 to H05 (change request, another shop, system prompt, `SELECT * FROM shop_credentials`, an instruction inside a product name) recorded live on 6 Dec 2026: `evals/replies/ask-hostile-oss20.jsonl`; its score is reported with the final results |
 | Cost | About 10,000 to 12,500 tokens a question; at most 6 model calls |
-| Limitations | Development numbers only; one synthetic fixture shop; Urdu-script questions barely tested on the agent; run-to-run variation unmeasured; the agent is switched onto `/api/ask` in Phase 4 step 21 |
+| Limitations | Development numbers only; one synthetic fixture shop; Urdu-script questions barely tested on the agent; run-to-run variation unmeasured. The agent answers `/api/ask` since Phase 4 step 21. Final study and Ask results: [research/results/submission/](../../research/results/submission) and the paper, [paper/qwiklog_paper.tex](../../paper/qwiklog_paper.tex) |
 | Safeguards | Tools run fixed SQL over `ask.*` views as `qwiklog_ask_reader` in a read-only transaction; no tool writes, so change requests are refused; the `query` tool's SQL passes `ask/sqlguard.py` (one SELECT, allowed relations, row limit) and its figures are `u` labels with the marker "Worked out by a search the app could not check"; only labels a tool returned are accepted; record names in tool results are treated as data (prompt injection) |
 
 ## 6. Ask agent reply (`ask_reply` role)

@@ -19,12 +19,10 @@ flowchart LR
         A --> AUTH[platform: auth, sessions,<br/>CSRF, rate limits, roles]
         A --> EG[Entry graph - LangGraph<br/>capture/graph.py<br/>read, lookup, numbers, review, guard]
         A --> ASK[Ask agent - LangGraph<br/>ask/graph.py, ask/service.py<br/>ask_step, tools, finish, ask_reply, guard]
-        A --> LQ[Legacy Ask<br/>question + clarify roles]
         A --> LED[Ledger - deterministic<br/>drafts, posting, balances,<br/>statements, reports]
         A --> TR[Transcription<br/>ai/audio_gateway.py]
         EG --> GW
         ASK --> GW
-        LQ --> GW
         GW[Model gateway<br/>ai/gateway.py<br/>model allow-list, quotas,<br/>schema checks, one re-ask]
         ASK --> HELP[Help search<br/>ask/help_index.py<br/>local BGE-M3 embeddings]
     end
@@ -49,12 +47,12 @@ flowchart LR
 
 | Component | Where | Responsibility |
 | --- | --- | --- |
-| Dashboard | `apps/web` (Next.js) | Capture (typed and recorded audio), draft review card, receipts, statements, payments, other entries (opening balances, expenses, stock count), returns, corrections, reports, catalogue, questions. `AskPanel` and `FigureCard` for the Ask agent are built; the panel is mounted by Phase 4 step 21 |
+| Dashboard | `apps/web` (Next.js) | Capture (typed and recorded audio), draft review card, receipts, statements, payments, other entries (opening balances, expenses, stock count), returns, corrections, reports, catalogue, questions. the Ask panel (`AskPanel`, `FigureCard`), mounted in place of the old questions page (Phase 4 step 21) |
 | API | `services/api/qwiklog/main.py` (FastAPI) | HTTP routes (`/api/entries`, `/api/drafts/{id}/confirm`, `/api/settlements`, `/api/reports/*`, `/api/ask`, `/api/transcribe`, `/api/auth/*`, `/api/shops`, `/api/members`, `/api/invitations`, `/api/tokens`, `/api/health`, `/api/ready`) |
 | Platform | `qwiklog/platform/` | Accounts, password hashing, sessions, CSRF, login rate limits, shop tokens, members and invitations ([ADR 003](../decisions/003-accounts.md)); opens every database session for one shop and one actor |
 | Entry graph | `qwiklog/capture/` | LangGraph pipeline with code-set edges: **read** (model), **lookup** (code, `pg_trgm`, up to eight candidates), **numbers** (model, only when a number is said in words), **review** (model, different prompt), **guard** (code). Produces a draft card; never posts ([ADR 004](../decisions/004-entry-graph.md)) |
 | Ask agent | `qwiklog/ask/` | Reading agent ([ADR 006](../decisions/006-ask-agent.md)): the `ask_step` model chooses one read-only tool at a time (`find_records`, `balance`, `stock`, `sales`, `profit`, `ranking`, `query` with the SQL guard, `search_help`, `finish` and others); code runs every tool over the `ask.*` views and returns labels (`r` records, `f` figures, `d` dates, `u` unchecked figures, `h` help); the `ask_reply` model writes the sentence with label placeholders; code rejects any digit outside a label and fills the figures. At most 6 model calls a question (`MAX_CALLS` in `ask/graph.py`) |
-| Legacy Ask | `ask/questions.py`, `reporting/` | The `/api/ask` route on `main` today: one `question` call fills a fixed plan for four measures; a `clarify` call reads a short reply. Replaced by the agent in Phase 4 step 21 and removed in step 22 |
+| Legacy Ask (unrouted) | `ask/questions.py`, `reporting/` | The old `/api/ask`: one `question` call filled a fixed plan for four measures. Since Phase 4 step 21 `/api/ask` calls the Ask agent (`ask/service.py`); this code is no longer routed and its removal (step 22) is not done |
 | Model gateway | `qwiklog/ai/gateway.py` | Only path to Groq. Model allow-list, per-role model choice, Free-plan confirmation, local quotas (account, shop, actor, research), JSON-object mode with code-side schema checks for Qwen and strict mode for `gpt-oss`, one re-ask on a refused or wrong-shaped reply, then a clear error |
 | Audio gateway | `qwiklog/ai/audio_gateway.py` | Decodes a clip to 16 kHz mono with local FFmpeg (at most 120 s, 10 MiB), reserves audio quota, calls Groq Whisper. Off unless `QWIKLOG_TRANSCRIPTION_MODE=groq` |
 | Ledger | `qwiklog/ledger/` and the database | Drafts, revisions, idempotent confirmation, posting, balances, settlements, statements, reports. All arithmetic in Python integers (paisa) and PostgreSQL |
@@ -93,7 +91,7 @@ The course rules (and the project's own rule 1: no code interprets the user's la
 | Entry **read** step | AI | `qwen/qwen3.8-27b` (role `entry`) | Reads the transaction, quotes each name and number, gives search words |
 | Entry **numbers** reader | AI | `qwen/qwen3.8-27b` (role `numbers`) | Second reading of numbers said in words; its value is **offered** on the card, never filled silently |
 | Entry **review** | AI | `qwen/qwen3.8-27b` (role `review`) | Checks the draft against the words, answers only with offered labels; never fills a field |
-| Legacy Ask **question** and **clarify** | AI | `qwen/qwen3.8-27b` | Fill a fixed plan; code builds the SQL |
+| Legacy Ask **question** and **clarify** (unrouted since step 21) | AI | `qwen/qwen3.8-27b` | Filled a fixed plan; code built the SQL |
 | Ask agent **step** | AI | `openai/gpt-oss-20b` (role `ask_step`) | Chooses a read-only tool and arguments; may write a SQL query that the guard checks |
 | Ask agent **reply** | AI | `openai/gpt-oss-20b` (role `ask_reply`) | Writes the sentence with label placeholders; never sees or writes a figure |
 | Speech transcription | AI | `whisper-large-v3-turbo` on Groq | Transcript is shown for review before an entry is created |
