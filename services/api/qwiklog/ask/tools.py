@@ -840,7 +840,36 @@ class Tools:
             lines.append(text)
         return "\n".join(lines)
 
+    def rerun(self, label: str):
+        """Work out a figure carried from an earlier turn again, with today's date, under its old label. The
+        thread carries how a figure was made, never its value (Phase 4 plan, step 13)."""
+        carried = self.session.carried.pop(label)
+        figures, dates = len(self.session.figures), len(self.session.dates)
+        model, method = self._tools[carried.tool]
+        try:
+            parsed = model.model_validate(carried.args)
+        except ValidationError:
+            raise ToolError(f"{label} could not be worked out again.") from None
+        sources = self._search_labels(parsed.model_dump()) if carried.tool != "query" else []
+        method(parsed)
+        if sources:
+            self._from_search(figures, dates, sources)
+        made = list(self.session.figures)[figures:]
+        match = next((self.session.figures[made_label] for made_label in made
+                      if self.session.figures[made_label].description == carried.description
+                      and self.session.figures[made_label].unit == carried.unit), None)
+        for made_label in made:
+            del self.session.figures[made_label]
+        for made_label in list(self.session.dates)[dates:]:
+            del self.session.dates[made_label]
+        if match is None:
+            raise ToolError(f"{label} could not be worked out again.")
+        self.session.figures[label] = replace(match, label=label)
+        return self.session.figures[label]
+
     def _figure(self, label: str):
+        if label in self.session.carried:
+            return self.rerun(label)
         figure = self.session.figures.get(label)
         if figure is None:
             if label in self.session.dates:
@@ -891,6 +920,9 @@ class Tools:
                 raise ToolError("clarify_question may not hold a digit: point at labels in options instead.")
         if args.status == "refuse" and args.refuse_reason is None:
             raise ToolError("a refusal needs refuse_reason.")
+        for label in [*args.figures, *args.options]:
+            if label in self.session.carried:      # an earlier turn's figure: its value is worked out afresh
+                self.rerun(label)
         self.session.finish = args.model_dump(mode="json")
         return "Finished."
 

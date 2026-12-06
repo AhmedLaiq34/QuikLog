@@ -84,6 +84,21 @@ class SettlementEdit(SettlementInput):
     version: int = Field(ge=1)
 
 
+class AskInput(Body):
+    """A question for the new Ask agent (Phase 4 plan, section 2.4). A typed clarification reply is simply the
+    next question; a tapped option is `selection`, a ref label offered in the last answer."""
+    question: str = Field(min_length=1, max_length=2000)
+    selection: str | None = Field(default=None, pattern=r"^r[1-9][0-9]{0,3}$")
+    continuation: str | None = Field(default=None, min_length=1, max_length=32768)
+    transcription_id: UUID | None = None        # validated only; Phase 5 (5.10) uses it
+
+    @model_validator(mode="after")
+    def check_selection(self):
+        if self.selection and not self.continuation:
+            raise ValueError("Send the continuation supplied with the options.")
+        return self
+
+
 class QuestionInput(Body):
     question: str = Field(min_length=1, max_length=2000)
     selection: RecordID | None = None

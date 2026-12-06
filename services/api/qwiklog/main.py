@@ -13,9 +13,10 @@ from fastapi.responses import JSONResponse
 from . import capture, continuation, ledger, readiness
 from .ai import audit, gateway
 from .ask import questions
+from .ask import service as ask_service
 from .api_models import (
     ConfirmInput, CorrectionInput, CorrectionPreview, DraftInput, EditInput, EntryEdit, EntryInput, EntryPreview, PartyInput, PartyStatement,
-    ProductInput, QuestionInput, SettlementEdit, SettlementInput, SettlementPreview, Tender,
+    AskInput, ProductInput, QuestionInput, SettlementEdit, SettlementInput, SettlementPreview, Tender,
 )
 from .errors import Problem
 from .ledger import reports
@@ -271,6 +272,14 @@ def trial_balance_report(cred: Cred, through: date | None = None):
 def get_summary(cred: Cred):
     with session(cred, capability="shop.read") as (conn, shop, _):
         return ledger.summary(conn, shop)
+
+
+def ask_agent(body: AskInput, cred: Credential) -> dict:
+    """The new Ask (Phase 4 step 13). Not routed until step 21; step 14 adds the reply and the cards."""
+    today = datetime.now(SHOP_ZONE).date()
+    answer, _ = ask_service.answer(cred, body.question, today=today, selection=body.selection,
+                                   continuation_token=body.continuation)
+    return answer
 
 
 @app.post("/api/ask")
