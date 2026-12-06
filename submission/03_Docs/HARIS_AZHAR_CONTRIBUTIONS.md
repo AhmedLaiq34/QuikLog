@@ -47,3 +47,7 @@ Worked on the fixed tools the Ask agent can call, including `find_records`, `bal
 ### 10. Guarded SQL search
 
 Worked on the guarded, read-only SQL tool. A result derived from the search is classified as unchecked. Application code attaches the fixed notice to the answer and its flagged cards so users can verify the underlying entries. [SQL guard](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ask/sqlguard.py) [Response marker](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ask/response.py) [Marker tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ask/test_response.py)
+
+### 11. Typed periods
+
+Worked on converting typed requests such as `last_week` into explicit date ranges in code. The conversion uses Asia/Karachi business dates and Monday as the start of the week. [Period calculations](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ask/periods.py) [Period boundary tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ask/test_periods.py)
