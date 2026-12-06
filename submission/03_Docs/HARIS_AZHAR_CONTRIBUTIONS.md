@@ -15,3 +15,9 @@ Worked on the design for an owner to choose "remember this name in my shop" afte
 ### 3. Pack conversions
 
 Worked on the design for versioned catalogue conversions, such as one carton equalling 12 bottles. A posted line would retain its pack version and conversion factor so a later catalogue change would preserve its recorded quantity. This workflow was deferred for submission. [Phase 2 pack conversion design](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/docs/implementation/phases/phase-2-accounts.md#step-20-pack-conversions-tables-api-line-columns-24) [Receipt and posting design](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/docs/implementation/phases/phase-2-accounts.md#step-21-pack-lines-through-preview-posting-reversal-and-receipts-24)
+
+## Phase 3: Language entry and the Gateway
+
+### 4. Main language-entry graph
+
+Contributed to the LangGraph pipeline that reads the entry, looks up catalogue matches, reads numbers, reviews the draft, and runs guards. The resulting draft goes to the review card for owner confirmation before ledger posting. [Entry graph](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/capture/graph.py) [Entry review card](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/apps/web/components/EntryReview.tsx)
