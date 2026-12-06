@@ -16,6 +16,7 @@ from qwiklog.ai import gateway
 from qwiklog.errors import Problem
 
 MAX_NAME = 80
+NOT_OFFERED = "The review model chose a record it was not offered. Your words can be retried."
 PROMPT = """You are checking another reader's draft of a Pakistani shopkeeper's entry (Urdu, Roman Urdu,
 English or mixed). Look for what it got wrong: a dropped or misread number, a total treated as a price,
 the wrong kind (sale vs purchase), the wrong customer or product. Copy nothing from the draft without
@@ -103,6 +104,9 @@ def _untitled(node):
 
 
 _SCHEMA = _untitled(Review.model_json_schema())
+# The schema before an entry adds its labels: what stays the same across entries (the registry, 3B.5,
+# hashes it). The per-entry schema, with the enums, goes to the gateway, so a step's schema_hash differs.
+TEMPLATE_SCHEMA = copy.deepcopy(_SCHEMA)
 
 
 def label(found: dict) -> dict:
@@ -176,6 +180,16 @@ def check(sent: str, text: str, lines: int) -> Review:
                                    gateway.output_cap("review", text, gateway.model_name("review"), lines),
                                    check=only_offered)
     try:
-        return Review.model_validate(result)
+        reviewed = Review.model_validate(result)
     except ValueError:
         raise Problem(502, "The review model returned an invalid reply. Your words can be retried.") from None
+    try:
+        # On every model: the gateway runs the check only in Qwen's JSON-object mode, and a strict schema
+        # cannot tell one line's labels from another's (its enum is the union over the lines).
+        # A line the draft does not have was offered nothing; the guard flags the line itself.
+        if reviewed.party not in party or any(line.product not in per_line.get(line.n, ("ask", "none"))
+                                              for line in reviewed.lines):
+            raise ValueError()
+    except ValueError:
+        raise Problem(502, NOT_OFFERED) from None
+    return reviewed
