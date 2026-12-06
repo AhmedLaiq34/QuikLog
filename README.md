@@ -8,6 +8,25 @@ The ledger covers cash, bank, wallet and credit purchases and sales (a payment c
 
 **Working on the project?** Start with [the current status page](docs/Current_Status_4_December_2026.md), for people and their AI agents.
 
+## Submission documents
+
+FAST-NUCES AI-4009 Generative AI, Assignment 4 (R&D Product track).
+
+| Document | Holds |
+| --- | --- |
+| [Architecture](docs/submission/ARCHITECTURE.md) | Diagram, components, data model, and which parts use AI and which are deterministic code |
+| [AI card](docs/submission/AI_CARD.md) | Each AI component: model, purpose, data sent, evaluation, limitations, safeguards |
+| [AI tool declaration](docs/submission/AI_TOOL_DECLARATION.md) | AI tools used to build the project, and the models the product uses at run time |
+| [Product requirements](docs/submission/PRD.md) | Users, features and acceptance criteria as built |
+
+**Deployment:** <public link — see docs/submission/ENGINEERING_EVIDENCE.md>
+
+**Quick start:** `python3 scripts/configure.py && docker compose up -d --wait`, then open <https://localhost:8443> ([details](#run-the-packaged-stack-docker)). Tests: `make -C ops test` and `npm test --prefix apps/web` ([details](#verification-and-research)).
+
+**Configuration.** Every setting Qwiklog reads is listed, commented, in [.env.example](.env.example). `scripts/configure.py` (or `make -C ops setup`) writes `.env` with the database DSNs, passwords and a demo shop token; you add `GROQ_API_KEY` and `QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1` yourself ([Model setup](#model-setup)). Optional settings choose a model per role, set quotas and allowances, turn on speech (`QWIKLOG_TRANSCRIPTION_MODE=groq`) and help search (`QWIKLOG_ASK_HELP_INDEX`), and configure sign-in. Never commit `.env`.
+
+**Current status (6 December 2026).** Built and merged: the ledger (Phase 1), the entry graph, the model gateway for every role (Task G), the Ask agent's views, tools, SQL guard, agent loop, reply, scorer, help hook, measures and panel (Phase 4 steps 1 to 15 and 17 to 19), account and shop endpoints (Phase 2 steps 1 to 6), the review label check (3A step A1) and the packaged Compose stack (Phase 6, 6.1 to 6.3). Under the [submission plan](NEW_PROPOSED_CUT_DOWN_PLAN.md) the remaining work is the research study, switching `/api/ask` to the Ask agent and mounting its panel (Phase 4 step 21), a reduced live Ask run and the paper. Web sign-in pages, sentences for every transaction kind, the voice review screen, Telegram and backups are cut until after submission.
+
 ## Run the shop
 
 Use Python 3.12, uv, Node.js 22.13+ and npm. Run these commands from the repository root. Setup uses the API lockfile in `services/api/` and installs Python packages in the root `.venv/`. Add your Groq key to `.env` after `setup` (see [Model setup](#model-setup)).
@@ -213,6 +232,7 @@ The pilot scores 12 development families in four language forms across three ret
 | [research](research) | Frozen development questions, synthetic fixtures, reference results and pilot runner |
 | [tests](tests) | Module tests and the public HTTP purchase-to-evidence workflow |
 | [evals](evals) | Entry and question cases, saved model replies and the scorer |
+| [docs/submission](docs/submission) | Submission documents: architecture, AI card, AI tool declaration, product requirements |
 | [docs/proposals](docs/proposals) | Initial and refined proposals, plus supervisor feedback |
 | [docs/course/assignment-3](docs/course/assignment-3) | Official assignment brief and evaluation rubric |
 | [docs/assessment](docs/assessment) | Milestone readiness guide and narrated project overview |
