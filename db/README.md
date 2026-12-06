@@ -60,6 +60,10 @@ Migration 010 lets the Ask agent read the books through six views in the schema 
 - The migration revokes `TEMPORARY` on the database from `PUBLIC`.
 - Roles belong to the whole cluster, so a second database on the same cluster migrates without running `provision` again.
 
+## Upgrade for Ask's steps
+
+Migration 011 lets the audit hold Ask's steps. It adds five step kinds (`ask_step`, `ask_tool`, `ask_finish`, `ask_reply`, `ask_guard`) and two columns to `interpretation_steps`: `tool`, the tool a step chose or ran, and `args_hash`, the SHA-256 of its arguments as canonical JSON. A question may now end `answered_unverified` or `refused`. Existing rows keep their values, and the new columns are empty on them. It needs 010 applied first. `purge-audit` clears an Ask step's `input` (where a search's SQL and the search words are kept) and `raw_output` as it does for every step; `tool`, `args_hash` and `parsed` stay.
+
 ## Demo records
 
 The default shop ID is `10000000-0000-0000-0000-000000000001` and its actor ID is `20000000-0000-0000-0000-000000000001`. The shop opens with 100,000 paisa (PKR 1,000) in cash, posted as an `opening` event, and no stock. Its catalogue contains Full Cream Milk 1 L at 15,000 paisa per bottle, customer Aslam and supplier Noor. Fresh catalogue rows include the Urdu aliases دودھ, اسلم and نور respectively. Seed uses stable identifiers and preserves existing catalogue rows and transactions on repeat runs. It posts the opening event only when it creates the shop, so a repeat run never posts it twice. `create-shop` posts nothing. Credentials are stored as SHA-256 hex digests. Seeding with a new token adds a credential and keeps the previous token active.
