@@ -21,3 +21,7 @@ Worked on the design for versioned catalogue conversions, such as one carton equ
 ### 4. Main language-entry graph
 
 Contributed to the LangGraph pipeline that reads the entry, looks up catalogue matches, reads numbers, reviews the draft, and runs guards. The resulting draft goes to the review card for owner confirmation before ledger posting. [Entry graph](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/capture/graph.py) [Entry review card](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/apps/web/components/EntryReview.tsx)
+
+### 5. Gateway G1
+
+Worked on Qwen's JSON-object response mode, where application code validates the reply against the expected shape. The gateway allows one re-ask after a refused or invalid Qwen response on this path. [Gateway implementation](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/services/api/qwiklog/ai/gateway.py) [JSON-mode tests](https://github.com/AhmedLaiq34/QuikLog/blob/2f35e58ae20752723140b8d6208e734104a3f086/tests/ai/test_gateway_json_mode.py)
