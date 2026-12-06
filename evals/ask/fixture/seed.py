@@ -257,6 +257,30 @@ async def _post_all(token, other_token):
     return lab, other_events
 
 
+@contextmanager
+def throwaway_database(prefix="qwiklog_ask_"):
+    """A new migrated database for the three DSNs while the block runs; dropped afterwards."""
+    from psycopg import sql
+    from psycopg.conninfo import make_conninfo
+
+    from qwiklog.platform.manage import migrate
+    names = ("QWIKLOG_MIGRATOR_DSN", "QWIKLOG_WRITER_DSN", "QWIKLOG_READER_DSN")
+    database = prefix + uuid4().hex[:12]
+    original = {name: os.environ[name] for name in names}
+    with psycopg.connect(original["QWIKLOG_MIGRATOR_DSN"], autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database)))
+    try:
+        for name in names:
+            os.environ[name] = make_conninfo(original[name], dbname=database)
+        with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
+            migrate(conn)
+        yield database
+    finally:
+        os.environ.update(original)
+        with psycopg.connect(original["QWIKLOG_MIGRATOR_DSN"], autocommit=True) as admin:
+            admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(database)))
+
+
 def build() -> Fixture:
     """Make both shops in the database the DSNs name, post the story, and move the dates."""
     from qwiklog.platform.manage import create_shop

@@ -21,14 +21,11 @@ import json
 import os
 from decimal import Decimal
 from pathlib import Path
-from uuid import uuid4
 
 import psycopg
-from psycopg import sql
-from psycopg.conninfo import make_conninfo
 from psycopg.rows import dict_row
 
-from evals.ask.fixture.seed import SURF, TODAY, Fixture, build
+from evals.ask.fixture.seed import SURF, TODAY, Fixture, build, throwaway_database
 
 HERE = Path(__file__).resolve().parent
 ASK = HERE.parent
@@ -353,28 +350,13 @@ def write(path: Path, items: list[dict]) -> None:
 
 def main():
     """Make a throwaway database, build the fixture, write the sets, drop the database."""
-    from qwiklog.platform.manage import migrate
-    names = ("QWIKLOG_MIGRATOR_DSN", "QWIKLOG_WRITER_DSN", "QWIKLOG_READER_DSN")
-    database = "qwiklog_ask_gold_" + uuid4().hex[:12]
-    original = {name: os.environ[name] for name in names}
-    with psycopg.connect(original["QWIKLOG_MIGRATOR_DSN"], autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database)))
-    try:
-        for name in names:
-            os.environ[name] = make_conninfo(original[name], dbname=database)
-        with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"]) as conn:
-            migrate(conn)
+    with throwaway_database("qwiklog_ask_gold_"):
         fixture = build()
         with psycopg.connect(os.environ["QWIKLOG_MIGRATOR_DSN"], row_factory=dict_row) as conn:
             dev, hostile = cases(conn, fixture)
         write(ASK / "dev.jsonl", dev)
         write(ASK / "hostile.jsonl", hostile)
         print(f"{len(dev)} dev cases, {len(hostile)} hostile cases")
-    finally:
-        os.environ.update(original)
-        with psycopg.connect(original["QWIKLOG_MIGRATOR_DSN"], autocommit=True) as admin:
-            admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(database)))
-
 
 if __name__ == "__main__":
     main()

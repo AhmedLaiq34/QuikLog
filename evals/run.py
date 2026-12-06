@@ -4,6 +4,7 @@
     python -m evals.run --suite entry --live           # call Groq, save every reply, then score
     python -m evals.run --suite graph --live           # the entry graph's smoke sentences, every step saved
     python -m evals.run --suite periods --replies F    # re-score saved period readings (evals/periods_suite.py)
+    python -m evals.run --suite ask --split dev --replies F   # replay saved Ask cases (evals/ask_suite.py)
 
 A live run goes through the real API, so each call is in the audit store. It needs the database,
 a Groq key and the settings from .env, spends quota and is never run by tests or CI. Its calls count
@@ -614,14 +615,28 @@ def report_graph(cases, items, *, verbose):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--suite", choices=("entry", "ask-legacy", "graph", "periods"), required=True)
+    parser.add_argument("--suite", choices=("entry", "ask", "ask-legacy", "graph", "periods"), required=True)
     parser.add_argument("--split", default="dev")
     parser.add_argument("--live", action="store_true", help="call Groq for cases without a saved reply")
     parser.add_argument("--replies", type=Path, help="reply file to record to and score")
     parser.add_argument("--variant", choices=("plain", "calendar"), default="plain",
                         help="periods suite: the instruction with or without a 35-day calendar")
+    parser.add_argument("--ask-step-model", help="ask suite, live: the agent's model (else the role default)")
+    parser.add_argument("--ask-reply-model", help="ask suite, live: the reply's model")
+    parser.add_argument("--ids", help="ask suite: only these comma-separated case ids")
+    parser.add_argument("--repeat", type=int, default=1, help="ask suite, live: runs of each case")
+    parser.add_argument("--words", action="store_true", help="ask suite: write the replies for the words check")
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
+    if args.suite == "ask":
+        from evals import ask_suite
+
+        path = args.replies or ROOT / "replies" / f"ask-{args.split}.jsonl"
+        if not args.live and not path.exists():
+            parser.error(f"No saved Ask cases at {path}. Run once with --live.")
+        return ask_suite.run(args.split, path, live=args.live, ids=args.ids.split(",") if args.ids else None,
+                             repeat=args.repeat, show_words=args.words, verbose=not args.quiet,
+                             step_model=args.ask_step_model, reply_model=args.ask_reply_model)
     if args.suite == "periods":
         from evals import periods_suite
 
