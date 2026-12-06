@@ -17,11 +17,12 @@ from .ask import service as ask_service
 from .api_models import (
     ConfirmInput, CorrectionInput, CorrectionPreview, DraftInput, EditInput, EntryEdit, EntryInput, EntryPreview, PartyInput, PartyStatement,
     AskInput, ProductInput, QuestionInput, SettlementEdit, SettlementInput, SettlementPreview, Tender,
-    LoginInput, LogoutInput, PasswordInput, RegisterInput, ResetInput,
+    AcceptInput, ChooseShopInput, LabelInput, LoginInput, LogoutInput, PasswordInput, RegisterInput, ResetInput,
+    ShopInput,
 )
 from .errors import Problem
 from .ledger import reports
-from .platform import accounts, auth, csrf, ratelimit
+from .platform import accounts, auth, csrf, members, ratelimit, tokens
 from .platform import catalog as catalogue
 from .platform.db import Credential, session
 from .reporting import run_prepared
@@ -160,6 +161,74 @@ def change_password(body: PasswordInput, cred: Cred):
     if cred.kind != "session":
         raise Problem(403, "Sign in on the Qwiklog page to change your password.")
     accounts.change_password(cred.secret, body.current, body.new)
+    return Response(status_code=204)
+
+
+@app.post("/api/shops", status_code=201)
+def create_shop(body: ShopInput, cred: Cred):
+    if not body.name.strip():
+        raise Problem(422, "Give the shop a name.")
+    members.create_shop(cred, body.name)
+    return auth.body(cred)
+
+
+@app.post("/api/session/shop")
+def choose_shop(body: ChooseShopInput, cred: Cred):
+    members.choose_shop(cred, body.shop_id)
+    return auth.body(cred)
+
+
+@app.get("/api/members")
+def list_members(cred: Cred):
+    return members.members(cred)
+
+
+@app.delete("/api/members/{actor_id}", status_code=204)
+def remove_member(actor_id: UUID, cred: Cred):
+    members.remove_member(cred, actor_id)
+    return Response(status_code=204)
+
+
+@app.post("/api/invitations", status_code=201)
+def create_invitation(body: LabelInput, cred: Cred):
+    return members.create_invitation(cred, body.label)
+
+
+@app.get("/api/invitations")
+def list_invitations(cred: Cred):
+    return members.invitations(cred)
+
+
+@app.delete("/api/invitations/{invitation_id}", status_code=204)
+def revoke_invitation(invitation_id: UUID, cred: Cred):
+    members.revoke_invitation(cred, invitation_id)
+    return Response(status_code=204)
+
+
+@app.post("/api/invitations/accept")
+def accept_invitation(body: AcceptInput, cred: Cred, request: Request):
+    members.accept_invitation(cred, body.code, ip=ratelimit.client_ip(request))
+    return auth.body(cred)
+
+
+@app.post("/api/tokens", status_code=201)
+def create_token(body: LabelInput, cred: Cred):
+    return tokens.issue(cred, body.label)
+
+
+@app.get("/api/tokens")
+def list_tokens(cred: Cred):
+    return tokens.listed(cred)
+
+
+@app.post("/api/tokens/{token_id}/rotate", status_code=201)
+def rotate_token(token_id: UUID, cred: Cred):
+    return tokens.rotate(cred, token_id)
+
+
+@app.delete("/api/tokens/{token_id}", status_code=204)
+def revoke_token(token_id: UUID, cred: Cred):
+    tokens.revoke(cred, token_id)
     return Response(status_code=204)
 
 

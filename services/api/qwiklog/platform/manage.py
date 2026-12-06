@@ -13,6 +13,8 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
 
+from qwiklog.errors import Problem
+
 
 # Editable checkouts keep SQL at the repository root. Wheels carry a copy.
 MIGRATIONS = Path(__file__).resolve().with_name("migrations")
@@ -212,6 +214,50 @@ def purge_audit(conn: psycopg.Connection, days: int) -> int:
     return cleared
 
 
+def _person(conn: psycopg.Connection, identifier: str):
+    from qwiklog.platform.accounts import normalise_identifier
+
+    _, value = normalise_identifier(identifier)
+    row = conn.execute("SELECT id FROM public.users WHERE identifier = %s", (value,)).fetchone()
+    if row is None:
+        raise ValueError("No person has that identifier")
+    return row[0], value
+
+
+def adopt_shop(conn: psycopg.Connection, shop_id: UUID, identifier: str) -> str:
+    """Make a registered person an owner of a shop made before Phase 2 (ADR 003, D12)."""
+    user_id, value = _person(conn, identifier)
+    if conn.execute("SELECT 1 FROM public.shop_actors WHERE shop_id = %s LIMIT 1", (shop_id,)).fetchone() is None:
+        raise ValueError("No shop has that ID")
+    conn.execute(
+        "INSERT INTO public.shop_actors (shop_id, actor_id, role) VALUES (%s, %s, 'owner') "
+        "ON CONFLICT (shop_id, actor_id) DO UPDATE SET role = 'owner', removed_at = NULL",
+        (shop_id, user_id),
+    )
+    return f"{value} is now an owner of shop {shop_id}."
+
+
+def reset_hours() -> int:
+    try:
+        hours = int(os.getenv("QWIKLOG_RESET_HOURS", "24"))
+    except ValueError:
+        raise ValueError("Set QWIKLOG_RESET_HOURS to a whole number of hours") from None
+    if not 1 <= hours <= 24 * 7:
+        raise ValueError("Set QWIKLOG_RESET_HOURS between 1 and 168")
+    return hours
+
+
+def reset_password(conn: psycopg.Connection, identifier: str) -> tuple[str, int]:
+    """A one-time reset code (192 bits) for the person, redeemed at POST /api/auth/reset (ADR 003, D6)."""
+    _, value = _person(conn, identifier)
+    code, hours = secrets.token_urlsafe(24), reset_hours()
+    conn.execute(
+        "SELECT public.qwiklog_issue_reset(%s, %s, statement_timestamp() + make_interval(hours => %s))",
+        (value, sha256(code.encode("utf-8")).hexdigest(), hours),
+    )
+    return code, hours
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -225,6 +271,11 @@ def main() -> int:
     demo.add_argument("--shop-name", default="Qwiklog Demo")
     purge = commands.add_parser("purge-audit", help="Clear raw model replies and step inputs older than the retention period")
     purge.add_argument("--days", type=int, default=180)
+    adopt = commands.add_parser("adopt-shop", help="Make a registered person an owner of an existing shop")
+    adopt.add_argument("--shop-id", type=UUID, required=True)
+    adopt.add_argument("--identifier", required=True)
+    reset = commands.add_parser("reset-password", help="Print a one-time password reset code for a person")
+    reset.add_argument("--identifier", required=True)
     args = parser.parse_args()
     try:
         with psycopg.connect(required_env("QWIKLOG_MIGRATOR_DSN")) as conn:
@@ -237,13 +288,19 @@ def main() -> int:
                 message = "Applied " + ", ".join(changes) if changes else "Migrations up to date."
             elif args.command == "purge-audit":
                 message = f"Cleared raw replies from {purge_audit(conn, args.days)} records."
+            elif args.command == "adopt-shop":
+                message = adopt_shop(conn, args.shop_id, args.identifier)
+            elif args.command == "reset-password":
+                code, hours = reset_password(conn, args.identifier)
+                message = (f"Reset code for {args.identifier}, shown once, valid {hours} hours. "
+                           f"Hand it over privately:\n{code}")
             elif args.command == "create-shop":
                 shop_id, token = create_shop(conn, args.shop_name)
                 message = f"Created shop {shop_id}. Owner token, shown once, keep it private:\n{token}"
             else:
                 seed(conn, args.shop_id, args.actor_id, args.shop_name)
                 message = f"Seeded demo shop {args.shop_id}."
-    except (ValueError, psycopg.Error, OSError) as exc:
+    except (ValueError, psycopg.Error, OSError, Problem) as exc:
         print(f"Setup failed: {exc}", file=sys.stderr)
         return 1
     print(message)
