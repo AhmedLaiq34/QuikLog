@@ -191,7 +191,7 @@ def test_a_reset_code_works_once_expires_and_ends_every_session(disposable_datab
                      "expires_at = now() - interval '1 hour' WHERE code_hash = %s", (accounts.digest(stale),))
     with pytest.raises(Problem) as expired:
         accounts.redeem_reset(stale, "the new long password")
-    assert expired.value.status == 400
+    assert expired.value.status == 404
     assert accounts.redeem_reset(code, "the new long password") == user_id
     assert accounts.session_for(first.secret) is None and accounts.session_for(second.secret) is None
     with pytest.raises(Problem) as again:
