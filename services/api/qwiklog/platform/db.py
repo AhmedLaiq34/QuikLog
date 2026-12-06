@@ -53,9 +53,6 @@ def session(credential: str | Credential, *, readonly: bool = False,
     cred = as_credential(credential)
     if not isinstance(cred.secret, str) or not cred.secret.strip():
         raise Problem(401, "A valid shop token is required.")
-    if cred.kind != "bearer":
-        # Sessions arrive with Phase 2 step 2 (user_sessions); until then nothing can check one.
-        raise Problem(401, "Sign in again.")
     required = capability if capability is not None else ("shop.read" if readonly else "ledger.post")
     digest = cred.digest
     target = "READER" if readonly else "WRITER"
@@ -77,11 +74,21 @@ def session(credential: str | Credential, *, readonly: bool = False,
         ).fetchone()
         if role["rolname"] != f"qwiklog_{target.lower()}" or role["rolsuper"] or role["rolbypassrls"]:
             raise RuntimeError(f"QWIKLOG_{target}_DSN uses an unexpected or privileged role")
-        identity = conn.execute(
-            "SELECT * FROM public.qwiklog_authenticate(%s)", (digest,)
-        ).fetchone()
-        if identity is None:
-            raise Problem(401, "A valid shop token is required.")
+        if cred.kind == "bearer":
+            identity = conn.execute(
+                "SELECT * FROM public.qwiklog_authenticate(%s)", (digest,)
+            ).fetchone()
+            if identity is None:
+                raise Problem(401, "A valid shop token is required.")
+        else:
+            # A person's session (ADR 003): live, the user enabled, and still a member of the chosen shop.
+            identity = conn.execute(
+                "SELECT * FROM public.qwiklog_authenticate_session(%s)", (digest,)
+            ).fetchone()
+            if identity is None:
+                raise Problem(401, "Sign in again.")
+            if identity["shop_id"] is None:
+                raise Problem(403, "Create a shop or choose one first.")
         if required not in ROLE_PERMISSIONS.get(identity["actor_role"], ()):
             raise Problem(403, "Your shop role does not permit this operation.")
         shop_id, actor_id = str(identity["shop_id"]), str(identity["actor_id"])
