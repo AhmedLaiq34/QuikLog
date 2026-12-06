@@ -10,16 +10,16 @@ from evals import run
 
 
 def scores(suite, name):
-    cases = run.load(run.ROOT / suite / "dev.jsonl")
+    cases = run.load(run.cases_path(suite, "dev"))
     results = run.score(suite, cases, run.load(run.ROOT / "replies" / f"{name}.jsonl"))
     return {result["id"]: result for result in results}
 
 
 @pytest.mark.parametrize(("suite", "name", "exact", "wrong"), [
     ("entry", "entry-dev", 25, 0),  # 26 before amounts said in words stopped being filled in (see 008)
-    ("ask", "ask-dev", 22, 0),
+    ("ask-legacy", "ask-legacy-dev", 22, 0),
     ("entry", "entry-dev-before-fixes", 22, 3),
-    ("ask", "ask-dev-before-fixes", 21, 1),
+    ("ask-legacy", "ask-legacy-dev-before-fixes", 21, 1),
 ])
 def test_saved_replies_do_not_score_worse(suite, name, exact, wrong):
     results = scores(suite, name).values()
@@ -34,7 +34,7 @@ def test_saved_replies_do_not_score_worse(suite, name, exact, wrong):
     ("entry", "entry-dev-003"),  # "Aslam ko 2 doodh becha 150 ka" keeps the 2
     ("entry", "entry-dev-006"),  # "Aslam ne 3 packet chai liye ..." is a sale
     ("entry", "entry-dev-011"),  # "2 doodh cash mein becha 150 rupay each"
-    ("ask", "ask-dev-001"),  # "Aslam se abhi kitne paise lene hain?" answers without asking the period
+    ("ask-legacy", "ask-dev-001"),  # "Aslam se abhi kitne paise lene hain?" answers without asking the period
 ])
 def test_headline_sentences_are_read_exactly(suite, case):
     result = scores(suite, f"{suite}-dev")[case]

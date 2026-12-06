@@ -227,8 +227,9 @@ def test_an_older_store_gains_the_output_column(store, monkeypatch):
 def test_the_output_cap_covers_the_measured_replies_with_room_to_spare():
     """Every saved live reply fits well inside the cap its words would get today."""
     root = Path(__file__).resolve().parents[2] / "evals"
-    for suite, role in (("entry", "entry"), ("ask", "question")):
-        words = {case["id"]: case["text"] for case in map(json.loads, (root / suite / "dev.jsonl").open(encoding="utf-8"))}
+    for suite, role in (("entry", "entry"), ("ask-legacy", "question")):
+        cases = root / "entry" / "dev.jsonl" if suite == "entry" else root / "ask" / "legacy-dev.jsonl"
+        words = {case["id"]: case["text"] for case in map(json.loads, cases.open(encoding="utf-8"))}
         for item in map(json.loads, (root / "replies" / f"{suite}-dev.jsonl").open(encoding="utf-8")):
             cap = gateway.output_cap(role, words[item["id"]], gateway.DEFAULT_MODEL)
             assert item["completion_tokens"] * 1.2 <= cap, item["id"]
