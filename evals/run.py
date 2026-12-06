@@ -2,7 +2,8 @@
 
     python -m evals.run --suite entry                  # re-score the saved replies, no model call
     python -m evals.run --suite entry --live           # call Groq, save every reply, then score
-    python -m evals.run --suite graph --live           # the entry graph's smoke sentences, every step saved
+    python -m evals.run --suite graph --live           # the 30 entry cases through the whole graph, every step saved
+    python -m evals.run --suite graph --split smoke    # the 15 smoke sentences, re-scored
     python -m evals.run --suite periods --replies F    # re-score saved period readings (evals/periods_suite.py)
     python -m evals.run --suite ask --split dev --replies F   # replay saved Ask cases (evals/ask_suite.py)
 
@@ -66,6 +67,16 @@ def cases_path(suite, split):
     if suite == "ask-legacy":
         return ROOT / "ask" / f"legacy-{split}.jsonl"
     return ROOT / suite / f"{split}.jsonl"
+
+
+# The graph suite's default reply file per split: the newest run of the merged code.
+GRAPH_REPLIES = {"smoke": "g1-json-graph.jsonl"}
+
+
+def graph_cases_path(split):
+    """The graph suite runs the entry cases of a split (G1.5) through the whole graph; "smoke" is the
+    15 smoke sentences."""
+    return ROOT / "graph" / "smoke.jsonl" if split == "smoke" else ROOT / "entry" / f"{split}.jsonl"
 
 
 # --- live recording ---------------------------------------------------------------------------
@@ -157,8 +168,36 @@ def record(suite, cases, path):
     print(f"Quota refusals waited out: {refusals}")
 
 
+CALL_FIELDS = ("role", "model", "http_status", "status", "finish_reason", "tokens", "prompt_tokens",
+               "completion_tokens", "cached_tokens", "reasoning_tokens", "latency_ms")
+
+
+def _gateway_store():
+    from qwiklog.ai import gateway
+
+    return gateway._store()  # makes its tables when the store is new
+
+
+def _newest_event(shop):
+    with _gateway_store() as db:
+        row = db.execute("SELECT max(sequence) FROM events WHERE shop_id=?", (str(shop),)).fetchone()
+    return row[0] or 0
+
+
+def calls_since(shop, sequence):
+    """Every model call the gateway made for this shop after event `sequence`, in order, with its
+    metadata (no words). Each attempt is one call, so a refused reply and its re-ask are two."""
+    with _gateway_store() as db:
+        rows = db.execute("SELECT fields FROM events WHERE event='model.result' AND shop_id=? AND sequence>?"
+                          " ORDER BY sequence", (str(shop), sequence)).fetchall()
+    return [{key: fields[key] for key in CALL_FIELDS if key in fields}
+            for fields in (json.loads(row[0]) for row in rows)]
+
+
 def record_graph(cases, snapshot, path):
-    """Run each smoke sentence through the real API and save the draft and every step of the graph."""
+    """Run each case through the real API and save the draft, every step of the graph and every model
+    call. A case that names a catalogue (the entry sets' "catalog") runs in a shop holding that
+    catalogue; the smoke sentences, which name none, run in one shop holding `snapshot`."""
     import psycopg
     from fastapi.testclient import TestClient
     from psycopg.rows import dict_row
@@ -167,14 +206,17 @@ def record_graph(cases, snapshot, path):
 
     os.environ["QWIKLOG_BUDGET"] = "research"
     done = {item["id"] for item in load(path)} if path.exists() else set()
-    shop = token = None
+    shops = {}
     path.parent.mkdir(exist_ok=True)
     with TestClient(app) as client, path.open("a", encoding="utf-8") as out:
         for case in cases:
             if case["id"] in done:
                 continue
-            if shop is None:
-                shop, token = evaluation_shop(snapshot)
+            name = case.get("catalog")
+            if name not in shops:
+                shops[name] = evaluation_shop(catalog(name) if name else snapshot)
+            shop, token = shops[name]
+            before = _newest_event(shop)
             for attempt in range(1, 7):
                 response = client.post("/api/drafts", json={"text": case["text"]},
                                        headers={"Authorization": f"Bearer {token}"})
@@ -197,17 +239,20 @@ def record_graph(cases, snapshot, path):
                 records = conn.execute(
                     "SELECT id::text AS id, name FROM products WHERE shop_id = %(shop)s UNION ALL"
                     " SELECT id::text, name FROM parties WHERE shop_id = %(shop)s", {"shop": shop}).fetchall()
+            calls = calls_since(shop, before)
             ok = response.status_code == 201
-            # A failure is a result when a model replied and its reply failed: it has tokens, or the
-            # guard refused it. Otherwise (a key, an outage) the case is left to be run again.
-            if not ok and not (steps and (steps[-1]["node"] == "guard" or steps[-1]["tokens"])):
+            # A failure is a result when a model replied and its reply failed: it has tokens, Groq refused
+            # the reply, or the guard refused it. Otherwise (a key, an outage) the case is left to be run again.
+            if not ok and not (steps and (steps[-1]["node"] == "guard" or steps[-1]["tokens"])
+                               or any(call.get("http_status") == 400 for call in calls)):
                 print(case["id"], response.status_code, "not saved:", row["error"], flush=True)
                 continue
+            # Every attempt's tokens, a refused reply and its re-ask included (a step keeps only its last).
             item = {"id": case["id"], "text": case["text"], "http": response.status_code, "error": row["error"],
                     "payload": response.json()["payload"] if ok else None,
                     "issues": response.json()["issues"] if ok else None,
                     "records": {record["id"]: record["name"] for record in records},
-                    "steps": steps, "tokens": sum(step["tokens"] or 0 for step in steps)}
+                    "steps": steps, "calls": calls, "tokens": sum(call.get("tokens") or 0 for call in calls)}
             out.write(json.dumps(item, ensure_ascii=False) + "\n")
             out.flush()
             print(case["id"], response.status_code, item["tokens"], "tokens", flush=True)
@@ -503,14 +548,20 @@ def graph_case(case, item):
     """One smoke case against its expected draft. In "expected", values are in PKR, null must be
     left blank, and a record "ask" must be offered, not chosen."""
     expected, payload = case["expected"], item["payload"]
-    model_steps = [step for step in item["steps"] if step["model"]]
-    result = {"id": case["id"], "calls": len(model_steps), "tokens": item["tokens"],
-              "latency_ms": sum(step["latency_ms"] or 0 for step in model_steps),
+    # Items saved before G1.5 have no "calls": their steps stand in (one call a model step).
+    calls = item.get("calls") or [step for step in item["steps"] if step["model"]]
+    result = {"id": case["id"], "calls": len(calls), "tokens": item["tokens"],
+              "latency_ms": sum(call.get("latency_ms") or 0 for call in calls),
+              # Groq refused the reply (a 400 such as json_validate_failed), or it was refused by our check
+              # or was not JSON; on Qwen each is re-asked once (G1).
+              "refused": sum(call.get("http_status") == 400 for call in calls),
+              "rejected": sum(call.get("http_status") == 200 and call.get("status") == "failed"
+                              and call.get("finish_reason") == "stop" for call in calls),
               "wrong_values": [], "unwarned_values": [], "wrong_records": [], "unwarned_records": [],
               "left_blank": [], "offered_right": [], "offered_wrong": [], "read_fixed": [], "read_broke": [],
               "review_right": [], "review_wrong": []}
     if payload is None:
-        return {**result, "failed": item["error"]}
+        return {**result, "failed": item["error"], "exact": False}
     names, issues = item["records"], payload["issues"]
 
     def warned(field):
@@ -584,6 +635,12 @@ def graph_case(case, item):
         if heard is not None and heard != before:
             result["review_right" if heard == want else "review_wrong"].append(
                 f"{field}: reading {before}, review {heard}")
+    # The merge rules (G1, 3A) compare cases whose kind is right, whose records are right (chosen or, for
+    # "ask", offered) and that are exact (nothing wrong and nothing that should be filled left blank).
+    record_notes = [note for note in result["wrong_records"] + result["left_blank"]
+                    if note.startswith(("party", "line count")) or " product" in note.split(":")[0]]
+    result.update(kind_right=final["kind"] == held["kind"], records_right=not record_notes,
+                  exact=not (result["wrong_values"] or result["wrong_records"] or result["left_blank"]))
     return result
 
 
@@ -593,10 +650,12 @@ def report_graph(cases, items, *, verbose):
     lists = [key for key, value in (results[0].items() if results else ()) if isinstance(value, list)]
     latencies = [result["latency_ms"] for result in results if "failed" not in result]
     summary = {
-        "suite": "graph", "cases": len(cases), "scored": len(results),
+        "suite": "graph", "cases": len(cases), "scored": len(results), "not_run": len(cases) - len(results),
         "failed": sum("failed" in result for result in results),
+        **{key: sum(bool(result.get(key)) for result in results) for key in ("exact", "kind_right", "records_right")},
         **{key: sum(len(result[key]) for result in results) for key in lists},
-        **{key: sum(result[key] for result in results) for key in ("calls", "tokens")},
+        **{key: sum(result[key] for result in results) for key in ("calls", "tokens", "refused", "rejected")},
+        "tokens_per_entry": round(sum(result["tokens"] for result in results) / len(results)) if results else None,
         "median_latency_ms": median(latencies) if latencies else None,
     }
     print(json.dumps(summary, indent=2))
@@ -604,7 +663,8 @@ def report_graph(cases, items, *, verbose):
         texts = {case["id"]: case["text"] for case in cases}
         for result in results:
             print(f"\n{result['id']}  {texts[result['id']]}  [{result['calls']} calls, {result['tokens']} tokens, "
-                  f"{result['latency_ms']} ms]")
+                  f"{result['latency_ms']} ms" + (", exact" if result["exact"] else "")
+                  + "".join(f", {result[key]} {key}" for key in ("refused", "rejected") if result[key]) + "]")
             if "failed" in result:
                 print("    FAILED:", result["failed"])
             for key in lists:
@@ -623,7 +683,7 @@ def main(argv=None):
                         help="periods suite: the instruction with or without a 35-day calendar")
     parser.add_argument("--ask-step-model", help="ask suite, live: the agent's model (else the role default)")
     parser.add_argument("--ask-reply-model", help="ask suite, live: the reply's model")
-    parser.add_argument("--ids", help="ask suite: only these comma-separated case ids")
+    parser.add_argument("--ids", help="ask and graph suites: only these comma-separated case ids")
     parser.add_argument("--repeat", type=int, default=1, help="ask suite, live: runs of each case")
     parser.add_argument("--words", action="store_true", help="ask suite: write the replies for the words check")
     parser.add_argument("--quiet", action="store_true")
@@ -649,8 +709,10 @@ def main(argv=None):
         periods_suite.report(cases, load(path), verbose=not args.quiet)
         return
     if args.suite == "graph":
-        cases = load(ROOT / "graph" / "smoke.jsonl")
-        path = args.replies or ROOT / "replies" / "graph-smoke.jsonl"
+        cases = load(graph_cases_path(args.split))
+        if args.ids:
+            cases = [case for case in cases if case["id"] in args.ids.split(",")]
+        path = args.replies or ROOT / "replies" / GRAPH_REPLIES.get(args.split, f"graph-{args.split}.jsonl")
         if args.live:
             record_graph(cases, json.loads((ROOT / "graph" / "catalog.json").read_text(encoding="utf-8")), path)
         if not path.exists():
