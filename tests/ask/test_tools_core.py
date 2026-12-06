@@ -105,7 +105,9 @@ def test_unknown_ref_is_an_error_text(shop):
     assert tools.run("find_records", {"kind": "party", "search_words": ["x" * 61]}).startswith(
         "Error: invalid arguments")
     assert [call["ok"] for call in tools.session.calls] == [False, True, False, False, False, False, False]
-    assert tools.session.calls[0] == {"tool": "balance", "args": {"party": "r9"}, "ok": False,
+    # A kind mix-up is a refusal the model can act on; an unknown ref, tool or argument is an invalid step.
+    assert [call["invalid"] for call in tools.session.calls] == [True, False, False, True, True, True, True]
+    assert tools.session.calls[0] == {"tool": "balance", "args": {"party": "r9"}, "ok": False, "invalid": True,
                                       "result": 'Error: unknown reference "r9". Use a ref a tool returned.'}
 
 
