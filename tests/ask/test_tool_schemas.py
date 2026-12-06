@@ -2,13 +2,13 @@
 
 import json
 
-from qwiklog.ask.schemas import DESCRIPTIONS, PERIOD_HELP, QUERY, size, tool_specs
+from qwiklog.ask.schemas import DESCRIPTIONS, PERIOD, PERIOD_HELP, QUERY, size, tool_specs
 from qwiklog.ask.tools import Tools
 
-# The plan's aim is 6,000 characters. With every period inlined (Groq takes no shared definitions across tools)
-# the list measures about 12,600 with the query tool; the period words are sent once, in the system prompt,
-# instead. Pinned here so that it does not grow unnoticed.
-BUDGET = 13000
+# The plan's aim is 6,000 characters. With every period inlined the list was about 12,600 with the query tool and
+# a live step cost about 3,800 tokens; with a period sent as a plain object (explained once in the system prompt)
+# it is about 6,700. Pinned here so that it does not grow unnoticed.
+BUDGET = 7000
 
 
 def walk(schema):
@@ -33,18 +33,17 @@ def test_tool_schemas_shape():
     for spec in specs:
         params = spec["function"]["parameters"]
         for node in walk(params):
-            if node.get("type") == "object":
+            if node.get("type") == "object" and node != PERIOD:
                 assert node["additionalProperties"] is False, spec["function"]["name"]
-            assert not isinstance(node.get("type"), list), spec["function"]["name"]   # nullable is anyOf
+            assert not isinstance(node.get("type"), list), spec["function"]["name"]
+            assert "anyOf" not in node, spec["function"]["name"]    # an optional field is sent as its own type
             assert "$ref" not in node and "title" not in node
-        for name, field in params["properties"].items():
-            nullable = any(item.get("type") == "null" for item in field.get("anyOf", []))
-            assert not (nullable and name in params["required"]), (spec["function"]["name"], name)
     expenses = next(s for s in specs if s["function"]["name"] == "expenses")["function"]["parameters"]
-    category = expenses["properties"]["category"]["anyOf"][0]
-    assert category == {"type": "string"}                     # a plain string, checked per request, not an enum
+    assert expenses["properties"]["category"] == {"type": "string"}   # checked per request, not an enum
+    assert expenses["required"] == ["period"]
     sales = next(s for s in specs if s["function"]["name"] == "sales")["function"]["parameters"]
-    assert sales["required"] == ["period"] and sales["properties"]["period"]["required"] == ["kind"]
+    assert sales["required"] == ["period"] and sales["properties"]["period"] == PERIOD
+    assert '{"kind": "on_date", "date": "2026-11-06"}' in PERIOD_HELP
 
 
 def test_tool_text_budget():

@@ -1,9 +1,13 @@
 """The tool list sent to Groq as `tools` (Phase 4 plan, section 9.3, step 10).
 
 Each tool's parameters are its pydantic argument model's JSON schema, made plain for Groq: nested models
-inlined, titles dropped, `additionalProperties: false` on every object, a nullable field as `anyOf` with
-`{"type": "null"}` (never `type: [T, "null"]`), and only the fields with no default required. Descriptions stay
-short: the whole list is at most 6,000 characters (a test pins it).
+inlined, titles dropped, `additionalProperties: false` on every object, and only the fields with no default
+required. An optional field is sent as its plain type (the model leaves it out; null is accepted too). A period
+is sent as `{"type": "object"}`: its kinds and fields are explained once, in the system prompt (PERIOD_HELP),
+instead of in each of the eleven tools that take one. Arguments are still checked by the pydantic models.
+
+Measured live on 6 December 2026: with every period inlined the list was 12,600 characters and a step cost about
+3,800 tokens, so the 8,000-token minute fitted about one step. Descriptions stay short; a test pins the size.
 """
 
 from __future__ import annotations
@@ -15,7 +19,8 @@ from pydantic import BaseModel
 from qwiklog.ask import tools as t
 
 # Sent once, in the system prompt (step 12), not with every period argument: the list stays shorter.
-PERIOD_HELP = ("Periods: kind is now (balances), today, yesterday, day_before_yesterday, this_week, last_week, "
+PERIOD_HELP = ('A period is an object such as {"kind": "this_week"} or {"kind": "on_date", "date": "2026-11-06"}. '
+               "Its kind is now (balances), today, yesterday, day_before_yesterday, this_week, last_week, "
                "this_month, last_month, this_year, on_date (date), as_of_date (date: a balance at the end of that "
                "day), between (start, end; end null = today), last_n_days (days, counting today), all_time, future "
                "(about the future: refuse), unclear (ask). A date is YYYY-MM-DD or a d label. Weeks start on Monday.")
@@ -56,10 +61,18 @@ DROPPED = ("title", "description", "$defs", "default", "minLength", "maxLength",
            "maximum")
 
 
+PERIOD = {"type": "object"}      # described once, in PERIOD_HELP
+
+
 def _plain(schema: dict, defs: dict) -> dict:
-    """Inline $ref, drop titles, close every object, keep nullable fields as anyOf."""
+    """Inline $ref (a period becomes PERIOD), drop titles, close every object, send a nullable field as its type."""
     if "$ref" in schema:
-        return _plain(defs[schema["$ref"].split("/")[-1]], defs)
+        name = schema["$ref"].split("/")[-1]
+        return dict(PERIOD) if name == "Period" else _plain(defs[name], defs)
+    options = schema.get("anyOf")
+    if options and len(options) == 2 and {"type": "null"} in options:
+        kept = next(item for item in options if item != {"type": "null"})
+        return _plain({**{k: v for k, v in schema.items() if k != "anyOf"}, **kept}, defs)
     out = {}
     for key, value in schema.items():
         if key in DROPPED:
@@ -72,7 +85,7 @@ def _plain(schema: dict, defs: dict) -> dict:
             out[key] = _plain(value, defs)
         else:
             out[key] = value
-    if out.get("type") == "object":
+    if out.get("type") == "object" and out != PERIOD:
         out["additionalProperties"] = False
     return out
 

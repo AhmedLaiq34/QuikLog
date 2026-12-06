@@ -554,7 +554,7 @@ class Tools:
     def _ref(self, label: str, kinds: tuple[str, ...], what: str) -> Ref:
         ref = self.session.refs.get(label)
         if ref is None:
-            raise InvalidStep(f'unknown reference "{label}". Use a ref a tool returned.')
+            raise InvalidStep(f'unknown reference "{label}". Pass the r label a tool returned (such as r1), never a name.')
         if ref.kind not in kinds:
             raise ToolError(f"{label} is a {ref.kind}, not a {what}.")
         return ref

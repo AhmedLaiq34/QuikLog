@@ -69,6 +69,8 @@ def material(question: str, status: str, session: Session, finish: dict) -> str:
     if labels:
         lines.append("Labels:")
         lines += [f"{{{label}}}: {_meaning(session, label)}" for label in labels]
+    else:
+        lines.append("Labels: none. Write no label.")
     return "\n".join(lines)
 
 
@@ -162,4 +164,7 @@ def write(question: str, status: str, session: Session, finish: dict, steps: lis
         messages = [*messages, *earlier,
                     {"role": "user", "content": "Your reply had these problems: " + "; ".join(problems)
                      + ". Write it again, with every figure, date and name only as its label."}]
+    if finish["status"] == "clarify" and finish["clarify_question"]:
+        # The agent's own question already passed the no-digit check; it is the clarification.
+        return finish["clarify_question"], None
     return None, REPLY_ERROR

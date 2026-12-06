@@ -33,7 +33,10 @@ from qwiklog.errors import Problem
 
 MAX_CALLS = 6
 MAX_RETRY_AFTER = 60     # a 429 asking for a longer wait ends the question
-MAX_WAIT = 120           # seconds a question may wait in all for the minute allowance
+# Seconds a question may wait in all for the minute allowance. The plan said 120; measured live on 6 December
+# 2026, a step of gpt-oss-20b costs about 3,800 tokens, so the 8,000-token minute fits about one step a minute
+# and a four-step question needs three to four minutes. The owner may lower this once the tool list is shorter.
+MAX_WAIT = 300
 SHORTENED = "(shortened to save room: {} more lines not shown)"
 
 # What the model is told when Groq refused its step (register row "Ask invalid step").
@@ -141,8 +144,9 @@ def _step(state: _State):
             except gateway.InvalidReply as refused:
                 run.invalid += 1
                 step.update(status="failed", error=refused.code)
-                run.messages.append({"role": "user", "content": f"Your last step was refused ({REFUSED[refused.code]})."
-                                                                " Reply with one valid tool call."})
+                run.messages.append({"role": "user", "content": (
+                    f"Your last step was refused ({REFUSED[refused.code]}). Reply with one valid tool call. "
+                    "If the tools already gave what the question needs, call finish.")})
                 return {"run": run}
             _read_step(run, message, step)
         except BaseException as exc:
