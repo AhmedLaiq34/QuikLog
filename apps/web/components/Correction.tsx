@@ -25,7 +25,7 @@ import ReturnItems from "./ReturnItems";
 
 // Saved before a reversal alone is approved. A reversal approved with its replacement is saved by the card
 // of the replacement, with the reversal it goes with.
-export const correctionCheckpoint = "qwiklog.pending-correction";
+export const correctionCheckpoint = "enterlogue.pending-correction";
 type Saved = { eventId: string; preview: EntryPreview };
 
 export function readPendingCorrection(): Saved | null {

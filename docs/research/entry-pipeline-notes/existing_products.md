@@ -32,7 +32,7 @@ I found no engineering write-up from any mainstream South Asian khata or billing
 
 ### Inferences
 - The incumbents (Khatabook, OkCredit, Vyapar, Udhaar Book, Easy Khata) appear to have no free-text or voice draft-entry feature, or have not published one. A Roman Urdu / Urdu NL entry for Pakistani kiryana shops appears to be open ground, but this rests on public listings only.
-- The munshiG rush-hour lesson applies directly to Qwiklog: entry must be faster than the paper khata, or it will be skipped during peak hours.
+- The munshiG rush-hour lesson applies directly to Enterlogue: entry must be faster than the paper khata, or it will be skipped during peak hours.
 
 ### Gaps
 - No engineering blog from Khatabook, OkCredit, Vyapar, Udhaar or Bazaar on speech/NLU was found. App-store changelogs were not checked.
@@ -56,7 +56,7 @@ There is plenty of launch activity: ONDC Saarthi and Sahayak on Bhashini, Swiggy
 - **AI4Bharat IndicVoices:** a multilingual Indian speech dataset that deliberately includes voice commands alongside read and extempore speech — [IndicVoices (arXiv 2403.01926)](https://ar5iv.labs.arxiv.org/html/2403.01926).
 
 ### Inferences
-- Indian voice-commerce efforts lean on vendor ASR (Sarvam, Bhashini). None covers Urdu-script or Roman Urdu commerce in Pakistan, and none publishes catalogue-matching accuracy. Qwiklog cannot borrow a benchmark from them and will have to build its own evaluation set.
+- Indian voice-commerce efforts lean on vendor ASR (Sarvam, Bhashini). None covers Urdu-script or Roman Urdu commerce in Pakistan, and none publishes catalogue-matching accuracy. Enterlogue cannot borrow a benchmark from them and will have to build its own evaluation set.
 
 ### Gaps
 - No public measured results (WER on product names, order accuracy, completion rate) for Saarthi, Sahayak, Swiggy/Sarvam or Flipkart/Sarvam.
@@ -127,7 +127,7 @@ The most directly relevant work is **Retail Genie** (IRE Journals, Oct 2026). It
 - **COMI-LINGUA:** a Hinglish code-mixing dataset with LID, NER and MT, in Roman and Devanagari script — [arXiv 2503.21670](https://arxiv.org/html/2503.21670v3).
 
 ### Inferences
-- Three independent sources point to the same pattern: the LLM extracts and classifies, deterministic code does all arithmetic and number validation, and entities resolve to IDs with no write when unmatched. The sources are Retail Genie, Vyapio/ShopFlow, and Choco under Q4. This matches Qwiklog's draft-plus-approval design.
+- Three independent sources point to the same pattern: the LLM extracts and classifies, deterministic code does all arithmetic and number validation, and entities resolve to IDs with no write when unmatched. The sources are Retail Genie, Vyapio/ShopFlow, and Choco under Q4. This matches Enterlogue's draft-plus-approval design.
 - Retail Genie's "quantity/amount must appear in the utterance" check transfers directly to "pachpan" → 55. It needs a Roman Urdu / Urdu number-word parser covering forms such as pachpan, sawa, dhai and derh.
 - The alias-learning loop (save a confirmed wording as an alias) is a cheap way to handle spelling variation such as dudh/doodh/دودھ without fuzzy matching on every call.
 
@@ -168,7 +168,7 @@ The best-documented production system is **Choco** (food distributors in the US/
 
 ### Inferences
 - Choco's split of LLM extraction from catalogue matching (using per-customer history as the prior) suits a khata: "Aslam ko dudh" can be resolved by which Aslam usually buys milk.
-- Salesforce's real-clip library and Choco's domain-expert labelling both suggest Qwiklog should build a test set from real shopkeeper utterances, not synthetic ones, before tuning.
+- Salesforce's real-clip library and Choco's domain-expert labelling both suggest Enterlogue should build a test set from real shopkeeper utterances, not synthetic ones, before tuning.
 
 ### Gaps
 - No engineering material was found for Bazaar, Retailo, Jumbotail, Udaan, Twiga or Wasoko on NL or voice order entry. These searches returned nothing specific, and a dedicated per-company search was not run due to the call budget.
@@ -206,14 +206,14 @@ The sources report the same failures. Spoken numbers and currency are the most e
   - Vendor advice for Indian voice bookkeeping is to support Hindi+English code-switching — [AI Accountant blog](https://www.aiaccountant.com/blog/voice-based-accounting-entry-india) **[VENDOR]**.
 
 ### Inferences
-- For Qwiklog, the evidence supports the following controls:
+- For Enterlogue, the evidence supports the following controls:
   1. A deterministic Roman Urdu / Urdu / English number-word parser, used to cross-check every amount and quantity the LLM returns.
   2. Customer and product resolution by ID against the shop's own records, with confirmed wordings saved as aliases.
   3. An explicit "not a transaction / question" intent class.
   4. Treating customer and product names stored in the database as untrusted text inside prompts.
   5. A mandatory approval card before any write.
-- Because text is typed, Qwiklog skips the ASR errors that dominate Dukawalla and munshiG. Number-word and spelling issues remain.
+- Because text is typed, Enterlogue skips the ASR errors that dominate Dukawalla and munshiG. Number-word and spelling issues remain.
 
 ### Gaps
-- No source reports measured accuracy on Roman Urdu or Urdu-script transaction text. No published benchmark exists to compare Qwiklog against.
+- No source reports measured accuracy on Roman Urdu or Urdu-script transaction text. No published benchmark exists to compare Enterlogue against.
 - No quantitative data was found on how often shopkeepers correct LLM drafts in production (correction rate), apart from Choco's >95% correct-prediction claim.

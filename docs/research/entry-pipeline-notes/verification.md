@@ -1,6 +1,6 @@
 # Verification of LLM structured extraction: detecting omissions and hallucinations before human review
 
-Context: Qwiklog, a Pakistani shop bookkeeping app. Known failure: "ek doodh becha pachpan mein" becomes a draft in which the model drops the spoken price "pachpan" (55), so the catalogue price (e.g. 50) fills the field and looks correct. Constraints: free-tier Groq (qwen/qwen3.8-27b, 1,000 output tokens/min, 200k tokens/day account-wide). Owner rule: only LLMs interpret language; code may compare model outputs, check that quoted evidence appears in the input, and validate IDs.
+Context: Enterlogue, a Pakistani shop bookkeeping app. Known failure: "ek doodh becha pachpan mein" becomes a draft in which the model drops the spoken price "pachpan" (55), so the catalogue price (e.g. 50) fills the field and looks correct. Constraints: free-tier Groq (qwen/qwen3.8-27b, 1,000 output tokens/min, 200k tokens/day account-wide). Owner rule: only LLMs interpret language; code may compare model outputs, check that quoted evidence appears in the input, and validate IDs.
 
 Notes on method: about 16 tool calls. Primary PDFs were read for Gero et al. 2023 (self-verification) and Dhuliawala et al. 2023 (CoVe), and the arXiv HTML for Beck et al. 2025 (Bias in the Loop). The Groq API reference was fetched directly. Several other items (SelfCheckGPT, semantic entropy, Buçinca et al., Kim et al.) come only from abstracts or search snippets and are marked as such. Most of the 2026 items are preprints or conference submissions.
 
@@ -65,7 +65,7 @@ Multi-step verification by the same model gives modest but consistent extraction
 ### Inferences
 - **A different prompt in a fresh context** (factored, without the first answer visible) is the cheapest decorrelation available under a single free model. CoVe shows it beats a verifier that sees the draft.
 - **A different model reduces correlation**, but Kim et al. and "Three Agents" show the reduction is partial. Groq's free tier does host other model families, but they share the same 200k tokens/day account limit (to be confirmed by the reader).
-- **A plain "is this draft correct?" judge suits the Qwiklog failure badly.** The draft value 50 is plausible, and a judge anchored on the draft may approve it, as joint CoVe repeats its own errors. Better: ask the second call a recall question that never shows the draft, such as "what price, if any, did the speaker say?", and let code compare the answers. This matches the owner rule: LLM interprets, code compares.
+- **A plain "is this draft correct?" judge suits the Enterlogue failure badly.** The draft value 50 is plausible, and a judge anchored on the draft may approve it, as joint CoVe repeats its own errors. Better: ask the second call a recall question that never shows the draft, such as "what price, if any, did the speaker say?", and let code compare the answers. This matches the owner rule: LLM interprets, code compares.
 - Verifiers tend to *delete* items (CoVe positives 0.59 to 0.38). For bookkeeping, a verifier that silently drops a real sale is also an omission. Verifier output should flag fields, not auto-delete them.
 
 ### Gaps
@@ -91,7 +91,7 @@ Requiring a source span for each extracted value is now standard: LangExtract ha
 - The Prune step works because it uses the evidence span to drop unsupported elements. This raised precision, for example 0.928 to 0.946 for medication name. — [arXiv 2306.00024](https://arxiv.org/pdf/2306.00024)
 
 ### Inferences
-- **For Qwiklog:** require the model to return, per field, `{value, quote, source: "spoken" | "catalogue" | "not_said"}`. Code checks that `quote` is a substring of the transcript, allowing for normalisation of whitespace and case. A price with `source: "spoken"` and a quote such as "pachpan mein" is grounded. A price taken from the catalogue must say so explicitly, so the UI can mark it as not heard. This turns the silent default into a visible one. It adds only a few output tokens per field, so it is the cheapest technique here.
+- **For Enterlogue:** require the model to return, per field, `{value, quote, source: "spoken" | "catalogue" | "not_said"}`. Code checks that `quote` is a substring of the transcript, allowing for normalisation of whitespace and case. A price with `source: "spoken"` and a quote such as "pachpan mein" is grounded. A price taken from the catalogue must say so explicitly, so the UI can mark it as not heard. This turns the silent default into a visible one. It adds only a few output tokens per field, so it is the cheapest technique here.
 - **Grounding alone does not catch the failure** if the model omits "pachpan" and also labels the price as catalogue. Detecting that needs a coverage check: is there a number word in the transcript not used by any field? See section 4. Whether a token is a number word is a language judgement, so under the owner rule an LLM must make it, not a regex.
 - **Quote checking catches fabricated quotes,** but not a correct quote attached to the wrong field (for example a quantity quote used as a price). The quote should be short and the field-to-quote mapping visible to the reviewer.
 
@@ -114,7 +114,7 @@ The strongest measured evidence is a **separate omission-finding call**, which r
 - **Commentary (2026 preprint):** standard evaluation of LLM clinical tools mostly catches precision errors, so omitted information often goes unnoticed. It distinguishes retrieval misses from the LLM leaving information out of its output. — [arXiv 2607.24793](https://arxiv.org/pdf/2607.24793)
 
 ### Inferences
-- **For Qwiklog, the most targeted check is an "enumerate first" call** that never sees the draft: "List every quantity, price, amount and item word in this utterance, with the exact words." Code then checks that every enumerated number span is used by some field of the draft. An unused number such as "pachpan" means a probable omission: flag the entry, or block auto-filling the price. This is a coverage checklist. The LLM interprets; code compares sets of quoted spans.
+- **For Enterlogue, the most targeted check is an "enumerate first" call** that never sees the draft: "List every quantity, price, amount and item word in this utterance, with the exact words." Code then checks that every enumerated number span is used by some field of the draft. An unused number such as "pachpan" means a probable omission: flag the entry, or block auto-filling the price. This is a coverage checklist. The LLM interprets; code compares sets of quoted spans.
 - It costs one extra call with short output (~30–80 tokens for a one-line utterance). That is cheaper than k-sample self-consistency and aimed at the actual failure mode.
 - The Gero et al. one-prompt result suggests not merging this enumeration into the extraction prompt. A schema field like `numbers_heard` in the same call may still help, but it shares the extraction call's blind spot. I found no measurement of this variant.
 
@@ -143,7 +143,7 @@ The strongest measured evidence is a **separate omission-finding call**, which r
   - a price marked `catalogue` while the coverage call found an unused number;
   - disagreement between the extraction and the independent enumeration call.
 - These signals are binary and cheap, and code can check them, which satisfies the owner rule.
-- Verbalized per-field confidence could be logged as a secondary signal. It should not be the gate unless a local evaluation shows it separates errors on Qwiklog data.
+- Verbalized per-field confidence could be logged as a secondary signal. It should not be the gate unless a local evaluation shows it separates errors on Enterlogue data.
 
 ### Gaps
 - I found no evaluation of verbalized confidence or consistency at the **field level** in structured extraction. All the evidence is from QA or reasoning.
@@ -179,7 +179,7 @@ People reviewing AI pre-filled values miss many errors, and they miss plausible-
 - **Uncertainty highlighting (CHI 2025, Spatharioti et al.):** in LLM-based search, colour-coded highlighting of likely-wrong content helped users detect errors and improved decision accuracy without affecting other outcomes. It adapts earlier work that highlighted LLM-generated code by edit likelihood. — [Effects of LLM-based Search on Decision Making (CHI 2025)](https://dangoldstein.com/papers/spatharioti_rothschild_goldstein_hofman_LLM_Search_CHI25.pdf)
 
 ### Inferences
-- **The Qwiklog failure is the hardest kind for humans.** A catalogue price of 50 is plausible and internally consistent, much like the 21–31% "technically correct-looking" category in Beck et al. If the shopkeeper sees only "Milk x1 — Rs 50", expect most of these errors to be approved.
+- **The Enterlogue failure is the hardest kind for humans.** A catalogue price of 50 is plausible and internally consistent, much like the 21–31% "technically correct-looking" category in Beck et al. If the shopkeeper sees only "Milk x1 — Rs 50", expect most of these errors to be approved.
 - Design implications, supported by the evidence above but not measured for this app:
   1. Show the transcript with the quoted span highlighted next to each field.
   2. Visibly distinguish "price heard: 55" from "price from catalogue: 50 (no price heard)". This uses the `source` field from section 3.

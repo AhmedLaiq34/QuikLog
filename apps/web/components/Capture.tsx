@@ -211,7 +211,7 @@ function errorText(cause: unknown) {
 
 // Saved before an approval is sent, as payments do, so a reply lost in transit is not a lost draft.
 // One approval can be unresolved at a time: the card is locked until it is settled.
-const checkpoint = "qwiklog.pending-entry";
+const checkpoint = "enterlogue.pending-entry";
 type Pending = { draft: Draft; transcript: string; bundle?: Bundle };
 
 function readPending(catalog: Catalog): Pending | null {

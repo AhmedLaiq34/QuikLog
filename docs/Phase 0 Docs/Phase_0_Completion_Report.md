@@ -25,7 +25,7 @@ The agenda for the whole project remains `QWIKLOG_BUILD_PLAN.md` at the reposito
 
 ## 1. Summary
 
-Qwiklog is a digital khata for Pakistani kiryana shops: a Next.js dashboard, a FastAPI service and PostgreSQL. The rule that shapes everything: **the model interprets words, Python validates, PostgreSQL computes every amount, and a human approves every posting.**
+Enterlogue is a digital khata for Pakistani kiryana shops: a Next.js dashboard, a FastAPI service and PostgreSQL. The rule that shapes everything: **the model interprets words, Python validates, PostgreSQL computes every amount, and a human approves every posting.**
 
 Phase 0 made later work safe, traceable and measurable, fixed the defects that lost shop data or failed on the headline sentences, and removed offline mode.
 

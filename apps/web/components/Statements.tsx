@@ -6,7 +6,7 @@ import { api, eventLabel, money, type Party, type Statement } from "../lib/api";
 import PaymentReview from "./PaymentReview";
 import { ReceiptButton } from "./Receipt";
 
-const selectionKey = "qwiklog.statement-party";
+const selectionKey = "enterlogue.statement-party";
 
 function PartyStatement({
   token,

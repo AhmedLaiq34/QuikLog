@@ -1,4 +1,4 @@
-# How to run a Qwiklog proposal refinement
+# How to run a Enterlogue proposal refinement
 
 Use this workflow when the team requests a proposal revision. The lead owns the integrated proposal and decisions. The logger owns the [decision log](REFINEMENT_LOG.md). The original [approval request](../docs/proposals/Qwiklog_Initial_Proposal.pdf) and [supervisor feedback](../docs/proposals/Dr.Akhtar_Analysis.md) identify the starting position. New feedback should enter a later run with its source and date.
 

@@ -6,7 +6,7 @@ Written 5 December 2026 for build plan section 12 (approved). It details that se
 
 ## 1. Summary
 
-The owner of a kiryana shop is behind the counter with a customer in front of her. She presses record and says, in Roman Urdu, "Aslam ko do kilo cheeni 150 kilo ke hisaab se di, aur ek doodh udhaar." Qwiklog turns the sound into words with Groq's Whisper, **shows her those words**, and lets her fix them, record again, or type instead. Only when she taps "Use this text" do the words go through the same entry graph as a typed sentence, to the same draft card, and she still approves every posting. A spoken question ("Noor ko kitne dene hain?") goes the same way into Ask. Nothing in this phase lets a recording reach the books without a person reading the words first. The phase also measures how often the speech step, not the entry graph, is the one that goes wrong, on a speaker who was kept out of all tuning.
+The owner of a kiryana shop is behind the counter with a customer in front of her. She presses record and says, in Roman Urdu, "Aslam ko do kilo cheeni 150 kilo ke hisaab se di, aur ek doodh udhaar." Enterlogue turns the sound into words with Groq's Whisper, **shows her those words**, and lets her fix them, record again, or type instead. Only when she taps "Use this text" do the words go through the same entry graph as a typed sentence, to the same draft card, and she still approves every posting. A spoken question ("Noor ko kitne dene hain?") goes the same way into Ask. Nothing in this phase lets a recording reach the books without a person reading the words first. The phase also measures how often the speech step, not the entry graph, is the one that goes wrong, on a speaker who was kept out of all tuning.
 
 ## 2. Entry conditions and hand-off
 
@@ -318,7 +318,7 @@ POST /api/drafts   {"text": "<the words the owner approved to read>", "transcrip
 - **After the draft is read**, the card's "Original transcript" box (`Source`, `Capture.tsx` line 238) also highlights each `spoken_price.words`, `spoken_quantity.words` and `spoken_paid.words` the model returned and the guard checked, found by exact containment in the transcript (the words that were said as number words). Both highlights use one style and a legend line.
 - **Names are not highlighted.** Finding a name in the transcript would be code reading language (build plan section 3), and the draft keeps no model quotes for names (question 2). The card already shows the matched record beside the transcript.
 - "Type instead" switches to the typed entry form and keeps the transcript text in the box (the transcript is not sent as `transcription_id` once the owner chooses typing: the `transcription_id` is dropped, so the draft is a typed draft).
-- A transcript with Devanagari letters shows a fixed warning above the text ("This text is in Devanagari, which Qwiklog does not read. Edit it, record again or type instead."). It is a character-class check on the transcript (a Unicode block count, as 5.3's script mix), not a reading of words. The warning does not block "Use this text"; the owner decides.
+- A transcript with Devanagari letters shows a fixed warning above the text ("This text is in Devanagari, which Enterlogue does not read. Edit it, record again or type instead."). It is a character-class check on the transcript (a Unicode block count, as 5.3's script mix), not a reading of words. The warning does not block "Use this text"; the owner decides.
 - `pending` recovery after a reload keeps the transcript and its ID.
 
 **Tests**

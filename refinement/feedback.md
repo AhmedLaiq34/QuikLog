@@ -1,4 +1,4 @@
-# Qwiklog proposal refinement · Supervisor feedback trace
+# Enterlogue proposal refinement · Supervisor feedback trace
 
 25 November 2026
 

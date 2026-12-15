@@ -19,7 +19,7 @@ from qwiklog.errors import Problem
 from qwiklog.platform import accounts, ratelimit
 from qwiklog.platform.db import Credential
 
-SESSION_ONLY = "Sign in on the Qwiklog page to manage members and tokens."
+SESSION_ONLY = "Sign in on the Enterlogue page to manage members and tokens."
 NO_SHOP = "Create a shop or choose one first."
 NOT_OWNER = "Your shop role does not permit this operation."
 NOT_MEMBER = "You are not a member of that shop."
@@ -73,7 +73,7 @@ def as_person(cred: Credential, *, owner: bool = True) -> Iterator[tuple[psycopg
 
 def create_shop(cred: Credential, name: str) -> str:
     if cred.kind != "session":
-        raise Problem(403, "Sign in on the Qwiklog page to make a shop.")
+        raise Problem(403, "Sign in on the Enterlogue page to make a shop.")
     with as_person(cred, owner=False) as (conn, _):
         return str(conn.execute("SELECT public.qwiklog_create_shop(%s, %s) AS id",
                                 (cred.digest, name.strip())).fetchone()["id"])

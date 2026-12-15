@@ -1,4 +1,4 @@
-# Qwiklog: current status, 5 December 2026
+# Enterlogue: current status, 5 December 2026
 
 > **6 December 2026: scope cut for submission.** The owner cut the plan to a research study, the Ask agent shown live, and the paper. [The submission plan](../NEW_PROPOSED_CUT_DOWN_PLAN.md) now governs and overrides the phase plans and the phase map below. Sections 0 and 7.3 show the real state of `main` (`0026e76`); other sections are as written on 5 December.
 
@@ -13,7 +13,7 @@
 - [Start here: how to find every other document](#start-here-how-to-find-every-other-document)
 
 0. [Read this first](#0-read-this-first)
-1. [What Qwiklog is](#1-what-qwiklog-is)
+1. [What Enterlogue is](#1-what-qwiklog-is)
 2. [The rules nobody may break](#2-the-rules-nobody-may-break)
 3. [What is built and merged on `main`](#3-what-is-built-and-merged-on-main)
 4. [The Qwen fix (G1)](#4-the-qwen-fix-g1)
@@ -94,7 +94,7 @@ Read the first row once, then only your row.
 
 ### The five facts that matter most
 
-1. **Qwiklog is a digital khata for kiryana shops.** The owner types or says "Aslam ko do doodh udhaar diye". A language model reads it. A card appears. The owner checks it and approves. Only then does it become a record in the books. PostgreSQL does all the arithmetic.
+1. **Enterlogue is a digital khata for kiryana shops.** The owner types or says "Aslam ko do doodh udhaar diye". A language model reads it. A card appears. The owner checks it and approves. Only then does it become a record in the books. PostgreSQL does all the arithmetic.
 2. **Built and merged on `main` (6 December 2026):** Phases 0 and 1, the entry graph, Task G (G1, G1.5, G2, G3, G4a, G4b with migration 011), Phase 4 steps 1 to 15 and 17 to 19 (Ask's views, tools, SQL search, agent loop, service, reply, scorer, help hook, dashboard measures and the panel, not yet mounted) and Phase 2 steps 1 to 6 (accounts, sessions, sign-in endpoints, shops, members, invitations, API tokens; migrations 012 and 013). G1's entry check ran on 27 of 30 cases. **Not built:** Phase 4 steps 16, 20, 21 and 22, 3A, 3B, Phase 2 steps 7 onwards, Phases 5 and 6 and the research study. Under the submission plan only the study, Phase 4 steps 20 (reduced), 21 and 22, and the paper go ahead.
 3. **Nobody except the owner has reviewed any of it.** You are the first other readers. If something looks wrong, say so.
 4. **No code may interpret the user's language, and nothing may spend money.** Section 2 explains both. They shape almost every design choice.
@@ -121,11 +121,11 @@ Read the first row once, then only your row.
 
 ---
 
-## 1. What Qwiklog is
+## 1. What Enterlogue is
 
 ### The product in one page
 
-A kiryana shop in Pakistan keeps a khata: a notebook of who owes what. Qwiklog is that notebook, kept properly.
+A kiryana shop in Pakistan keeps a khata: a notebook of who owes what. Enterlogue is that notebook, kept properly.
 
 | What the shopkeeper does | What happens |
 | --- | --- |
@@ -553,7 +553,7 @@ GROQ_API_KEY=your-key
 QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1
 ```
 
-The second line records that **a person** checked the account is free. The code cannot tell. Without it Qwiklog refuses every Groq call, so a paid key cannot be billed by accident. Remove the line if the account is ever upgraded. `qwen/qwen3.8-27b` is the code default model; the model line is optional.
+The second line records that **a person** checked the account is free. The code cannot tell. Without it Enterlogue refuses every Groq call, so a paid key cannot be billed by accident. Remove the line if the account is ever upgraded. `qwen/qwen3.8-27b` is the code default model; the model line is optional.
 
 **For evaluation runs** the project uses a *second* Groq account, so the product's own quota is kept. The plans' commands assume the owner keeps it as `GROQ_API_KEY_2` in `.env`. A run is started like this (from build plan section 18 and the Phase 4 plan):
 
@@ -1064,7 +1064,7 @@ The full register is [build plan section 3](../QWIKLOG_BUILD_PLAN.md#fallback-re
 | `evals/ask/lab/` | The tracked Ask lab (3 December): questions, fixture seed, prototype views, checks, recorded runs. Evidence and prototype, not product code |
 | `research/` | The research pilot: `manifest.py`, `fixtures.py`, `pilot.py`, `results/`, and number-word experiment scripts. `README.md` |
 | `refinement/` | Specifications: `bookkeeping.md` (posting rules), `language.md` (entry flow and fixtures), `retrieval.md`, `evaluation.md`, `feedback.md`, `process.md`. **Do not read `delivery.md`** |
-| `genai-practice-notes/` | Course lessons applied to Qwiklog (partly stale) |
+| `genai-practice-notes/` | Course lessons applied to Enterlogue (partly stale) |
 | `docs/proposals/` | Initial and refined proposals, the supervisor's analysis. Ignore milestone labels, points and deadlines |
 | `docs/decisions/` | ADRs from 004 on (004 entry graph, 006 Ask). 001 and 002 are in the phase folders; 003 (accounts), 005 (research) and later are to be written |
 | `docs/research/` | Design research: `ask-pipeline-report.md`, `entry-pipeline-report.md` (and notes), `entry-cost-options.md`, `number-words-experiment.md` |

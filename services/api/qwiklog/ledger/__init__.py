@@ -1,4 +1,4 @@
-"""Qwiklog's transaction-scoped draft, posting and reporting services."""
+"""Enterlogue's transaction-scoped draft, posting and reporting services."""
 
 from .drafts import create_draft, edit_draft
 from .entries import create_correction, create_entry, edit_entry

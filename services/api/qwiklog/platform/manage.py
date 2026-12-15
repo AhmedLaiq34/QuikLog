@@ -268,7 +268,7 @@ def main() -> int:
     demo = commands.add_parser("seed-demo", help="Add fictional shop records for QWIKLOG_DEMO_TOKEN")
     demo.add_argument("--shop-id", type=UUID, default=DEMO_SHOP_ID)
     demo.add_argument("--actor-id", type=UUID, default=DEMO_ACTOR_ID)
-    demo.add_argument("--shop-name", default="Qwiklog Demo")
+    demo.add_argument("--shop-name", default="Enterlogue Demo")
     purge = commands.add_parser("purge-audit", help="Clear raw model replies and step inputs older than the retention period")
     purge.add_argument("--days", type=int, default=180)
     adopt = commands.add_parser("adopt-shop", help="Make a registered person an owner of an existing shop")

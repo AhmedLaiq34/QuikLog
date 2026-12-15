@@ -51,26 +51,15 @@ svg {
   flex-shrink: 0;
 }
 .brand {
-  display: inline-flex;
-  gap: 11px;
-  align-items: center;
-  font: 400 40px/1 var(--display);
-  letter-spacing: -0.035em;
-  color: var(--forest);
+  display: block;
+  width: 170px;
+  height: auto;
 }
-.brand-mark,
 .shop-symbol,
 .tile-icon {
   display: inline-grid;
   place-items: center;
   flex: none;
-}
-.brand-mark {
-  width: 39px;
-  height: 39px;
-  background: var(--forest);
-  color: #f8edcb;
-  border-radius: 10px;
 }
 .eyebrow,
 .plate-label,
@@ -226,13 +215,8 @@ svg {
   border-right: 1px solid var(--line);
 }
 .sidebar .brand {
-  padding-left: 10px;
-  font-size: 35px;
-}
-.sidebar .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+  width: 146px;
+  margin-left: 8px;
 }
 .side-shop {
   display: flex;
@@ -767,7 +751,7 @@ tbody tr:last-child > * {
 }
 @media (max-width: 950px) {
   .workspace {
-    grid-template-columns: 184px minmax(0, 1fr);
+    grid-template-columns: 200px minmax(0, 1fr);
   }
   .sidebar {
     padding-left: 10px;
@@ -795,12 +779,8 @@ tbody tr:last-child > * {
     gap: 10px;
   }
   .sidebar .brand {
-    font-size: 28px;
-    padding: 0;
-  }
-  .sidebar .brand-mark {
-    height: 29px;
-    width: 29px;
+    width: 140px;
+    margin-left: 0;
   }
   .sidebar .side-shop,
   .sidebar .nav-label {
@@ -900,6 +880,41 @@ tbody tr:last-child > * {
   .entry-banner img {
     width: 29%;
     opacity: 0.72;
+  }
+}
+
+/* Phones and touch: 44px targets, and 16px fields so iOS does not zoom in on focus. */
+@media (max-width: 740px), (pointer: coarse) {
+  .btn,
+  .text-btn,
+  .nav-link,
+  .sign-out,
+  .skip-link,
+  .field input,
+  .field select,
+  .welcome-header a {
+    min-height: 44px;
+  }
+  .text-btn {
+    min-width: 44px;
+  }
+  .welcome-header a {
+    display: flex;
+    align-items: center;
+  }
+  .token-input button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .field input,
+  .field select,
+  .field textarea,
+  .token-input input {
+    font-size: 16px;
+  }
+  /* An id wraps inside a readable width; the table scrolls sideways instead of crushing it. */
+  .receipt-trigger {
+    min-width: 150px;
   }
 }
 

@@ -1,6 +1,6 @@
 # Local PostgreSQL setup
 
-Start a dedicated PostgreSQL 16+ instance and create a database for Qwiklog. Run the commands below from the repository root in the API's Python environment. The example assumes a database named `qwiklog` on port 5432. Set the host, port, database and passwords to match your instance.
+Start a dedicated PostgreSQL 16+ instance and create a database for Enterlogue. Run the commands below from the repository root in the API's Python environment. The example assumes a database named `qwiklog` on port 5432. Set the host, port, database and passwords to match your instance.
 
 ```bash
 export PYTHONPATH=services/api
