@@ -1,4 +1,4 @@
-# Qwiklog Refinement Log
+# Enterlogue Refinement Log
 
 ## 2026-11-25 — Intake and coordination
 

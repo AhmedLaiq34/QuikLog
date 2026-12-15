@@ -68,7 +68,7 @@ test("entry and question clarification survive a quota refusal and a catalogue v
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/api/**", shop);
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Shop token").fill("fictional");
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open workspace").click();
@@ -98,7 +98,7 @@ test("entry and question clarification survive a quota refusal and a catalogue v
   await picker.selectOption("bulk");
   assert.equal(await page.getByLabel("Quantity (case)").inputValue(), "");
   assert.equal(await page.getByLabel("Unit price (PKR) per case").inputValue(), "");
-  await button("Ask Qwiklog").click();
+  await button("Ask Enterlogue").click();
   const field = page.getByLabel("Your question");
   await field.fill(question);
   await button("Ask").click();

@@ -1,6 +1,6 @@
-# Qwiklog build plan
+# Enterlogue build plan
 
-The working agenda for building Qwiklog into a complete product and writing its research paper, phase by phase. Agreed with the repository owner on 30 November 2026. **Rebuilt from scratch on 4 December 2026** from what Phases 0 and 1 built, the entry graph as merged, and the Ask design (ADR 006 and its lab). The plan before this one is in git history (commit `44be3f9`).
+The working agenda for building Enterlogue into a complete product and writing its research paper, phase by phase. Agreed with the repository owner on 30 November 2026. **Rebuilt from scratch on 4 December 2026** from what Phases 0 and 1 built, the entry graph as merged, and the Ask design (ADR 006 and its lab). The plan before this one is in git history (commit `44be3f9`).
 
 **New here?** Start at [the current status page](docs/Current_Status_4_December_2026.md): it says where the project is, what to read for each task, and how this plan relates to the phase plans.
 
@@ -115,7 +115,7 @@ Also open: a price the model drops completely gets the marked list price; a wron
 | `refinement/language.md` | Entry flow, alias rules and language acceptance fixtures |
 | `refinement/retrieval.md`, `refinement/evaluation.md`, `refinement/feedback.md` | Research method, benchmark protocol and the supervisor's feedback |
 | `docs/proposals/Qwiklog_Refined_Proposal.md`, `docs/proposals/Dr.Akhtar_Analysis.md` | Product scope and supervisor concerns |
-| [GenAI lessons for Qwiklog](genai-practice-notes/genai-lessons-for-qwiklog.md) | Course lessons applied to Qwiklog. **Partly stale**: written before the entry graph and the Ask design; check it against this plan |
+| [GenAI lessons for Enterlogue](genai-practice-notes/genai-lessons-for-qwiklog.md) | Course lessons applied to Enterlogue. **Partly stale**: written before the entry graph and the Ask design; check it against this plan |
 
 Ignore milestone labels, points, percentages and deadlines in those documents. Do not read or update `docs/course/`, `docs/assessment/` or `refinement/delivery.md`.
 

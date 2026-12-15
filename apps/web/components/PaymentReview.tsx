@@ -37,7 +37,7 @@ export default function PaymentReview({
   onLocked,
   replacement,
 }: Props) {
-  const checkpoint = "qwiklog.pending-payment." + statement.party_id;
+  const checkpoint = "enterlogue.pending-payment." + statement.party_id;
   const [pending, setPending] = useState<Pending | null>(() => {
     if (replacement) return null; // a new correction, not a recovered approval
     try {

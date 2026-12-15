@@ -4,7 +4,7 @@
 **Design it serves:** [ADR 006](../../decisions/006-ask-agent.md) and the [Ask pipeline report](../../research/ask-pipeline-report.md).
 **Written:** 3 December 2026, by the Ask design session.
 
-The knowledge base is a set of short help passages that let Ask explain, from the shopkeeper's side, how Qwiklog works and how its figures are worked out. Ask finds the right passages for a question and the model explains from them. It never replaces a figure: amounts always come from the books.
+The knowledge base is a set of short help passages that let Ask explain, from the shopkeeper's side, how Enterlogue works and how its figures are worked out. Ask finds the right passages for a question and the model explains from them. It never replaces a figure: amounts always come from the books.
 
 ## 1. What goes in, and what stays out
 

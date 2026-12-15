@@ -1,13 +1,13 @@
 > **Partly stale, marked 3 December 2026.** Written 30 November 2026. For Ask, its advice to keep a single structured call and to leave out vector search (sections 2 and 6) is overtaken: Ask is now a read-only tool agent with a help knowledge base searched by a local embedding model, chosen on measured evidence. See [ADR 006](../docs/decisions/006-ask-agent.md) and the [Ask pipeline report](../docs/research/ask-pipeline-report.md). The lecture summaries still stand.
 
-# Generative AI lessons for Qwiklog
+# Generative AI lessons for Enterlogue
 
-What eight course lecture decks teach that matters for building Qwiklog and for the text-to-SQL study. Written 30 November 2026 against commit `2b47224`.
+What eight course lecture decks teach that matters for building Enterlogue and for the text-to-SQL study. Written 30 November 2026 against commit `2b47224`.
 
 ## How to read this
 
 - **Lecture** lines report what the slides or speaker notes say. Citations are `[deck s slide]`, for example `[14-2 s9]`, and refer to the files in `course-lectures/`.
-- **Qwiklog** lines are interpretation and recommendation. The lectures do not mention Qwiklog and never endorse these.
+- **Enterlogue** lines are interpretation and recommendation. The lectures do not mention Enterlogue and never endorse these.
 - Verdicts: **NOW** (do it in the coming build work), **LATER** (worth doing once a stated condition holds), **NO** (does not fit, with the reason).
 - Code statements come from reading the source. One thing was also run: an offline probe of the research harness with a stubbed model and no network (section 13.2). Nothing was run against Groq.
 - Statements about outside services (Groq features, hosting, Telegram) that the lectures do not cover are marked **verify**.
@@ -63,37 +63,37 @@ Do not cite the course for any of these. Decisions here need other sources or yo
 
 **Lecture.** A prototype becomes production through an API, persistent storage, concurrent users, automated workflows, continuous evaluation, a real deployment environment and managed configuration. A well-packaged app on one server can be production-grade `[16-2 s4]`. Another person should be able to install, run and evaluate it from the repository alone `[16-2 s2]` `[16-2 s35]`.
 
-**Qwiklog. NOW.** Use this as the definition of done instead of any technology list. Already present: API, persistent storage, `.env` configuration, tests. Missing: deployment, backups, CI, continuous evaluation.
+**Enterlogue. NOW.** Use this as the definition of done instead of any technology list. Already present: API, persistent storage, `.env` configuration, tests. Missing: deployment, backups, CI, continuous evaluation.
 
 ### 3.2 Logical layers, not microservices
 
 **Lecture.** The reference architecture has client, gateway (authentication, rate limits), backend orchestration (prompts, sessions, validation), then retrieval, model gateway and tool execution, with monitoring, security and CI/CD alongside. The boxes are responsibilities, and one FastAPI service may host several `[16-2 s6]`. Keep endpoints thin and delegate model orchestration to service modules `[16-2 s18]`. The application API exposes business functions; the inference API only runs the model `[16-2 s17]`.
 
-**Qwiklog. NOW.** Keep one service. `main.py` is already mostly thin, apart from the Ask route. The one structural change worth making early is the one the code already invites: the product's Ask feature lives in the `research` package and shares code with the experiment. Separate them so product work cannot silently change research results.
+**Enterlogue. NOW.** Keep one service. `main.py` is already mostly thin, apart from the Ask route. The one structural change worth making early is the one the code already invites: the product's Ask feature lives in the `research` package and shares code with the experiment. Separate them so product work cannot silently change research results.
 
 ### 3.3 Deployment level
 
 **Lecture.** Three levels: one server with Docker Compose and an HTTPS reverse proxy; managed cloud services; Kubernetes. Match infrastructure to workload. The single server is a single point of failure, so it needs backups `[16-2 s25]`. Compose suits single-host deployment; `depends_on` controls start order, not readiness `[16-2 s24]`.
 
-**Qwiklog. LATER, level one only.** Single host is also forced by the design: the model quota store is a local SQLite file that all API workers must share (`gateway.py`). Under zero spend the lectures offer no hosting answer. Options to put to the owner: run on a machine the team or shop already has, or a free cloud tier (**verify** limits, sleep behaviour and terms before relying on one). A Telegram bot can use long polling and needs no public endpoint (**verify**). Whatever the host, back up PostgreSQL and `.local/` (quota store, continuation key) and rehearse a restore.
+**Enterlogue. LATER, level one only.** Single host is also forced by the design: the model quota store is a local SQLite file that all API workers must share (`gateway.py`). Under zero spend the lectures offer no hosting answer. Options to put to the owner: run on a machine the team or shop already has, or a free cloud tier (**verify** limits, sleep behaviour and terms before relying on one). A Telegram bot can use long polling and needs no public endpoint (**verify**). Whatever the host, back up PostgreSQL and `.local/` (quota store, continuation key) and rehearse a restore.
 
 ### 3.4 Packaging
 
 **Lecture.** A release covers application, runtime, model (weights or API reference), configuration (prompts, schemas, inference settings), data pipeline (migrations) and validation assets. Secrets and persistent data stay outside the image `[16-2 s21]`. Pin dependencies, run as a non-root user, use `.dockerignore`, scan images, inject secrets at run time `[16-2 s23]`. Ship a health check, `.env.example`, a README and recovery instructions `[16-2 s35]` `[16-2 s36]`.
 
-**Qwiklog. NOW** for what costs nothing: keep `.env.example` current and document recovery. **LATER** for Dockerfiles for API and web (`ops/compose.yaml` today runs only PostgreSQL). Do not copy the slide's Compose file as is: it gives the database container the same `.env` as the backend `[16-2 s24]`, which would hand the model API key to the database. It also publishes the API port on all interfaces. Both contradict least privilege.
+**Enterlogue. NOW** for what costs nothing: keep `.env.example` current and document recovery. **LATER** for Dockerfiles for API and web (`ops/compose.yaml` today runs only PostgreSQL). Do not copy the slide's Compose file as is: it gives the database container the same `.env` as the backend `[16-2 s24]`, which would hand the model API key to the database. It also publishes the API port on all interfaces. Both contradict least privilege.
 
 ### 3.5 CI/CD with an AI evaluation step
 
 **Lecture.** Add an AI quality and safety evaluation between tests and build, because prompts, models and knowledge bases regress without code changes `[16-2 s26]`. Roll back when needed. Canary releases are an optional enterprise extension `[16-2 s36]`.
 
-**Qwiklog. NOW.** There is no `.github/` directory. A free CI run of backend tests (with a PostgreSQL service), web tests, build and the offline pilot is cheap (**verify** the free minutes for a private repository). Live model evaluation should not run on every push because it would spend the daily quota. Run it by hand when the prompt, schema or model changes. Canary and staging: **NO** at this size.
+**Enterlogue. NOW.** There is no `.github/` directory. A free CI run of backend tests (with a PostgreSQL service), web tests, build and the offline pilot is cheap (**verify** the free minutes for a private repository). Live model evaluation should not run on every push because it would spend the daily quota. Run it by hand when the prompt, schema or model changes. Canary and staging: **NO** at this size.
 
 ### 3.6 Reliability
 
 **Lecture.** Timeouts and bounded retries for external failures; backpressure and HTTP 429 under load; idempotency keys so a retried write does not happen twice; health checks `[16-2 s27]`. Distinguish liveness from readiness `[16-2 s18 notes]`. Test what happens when the model API or database is down, and load-test `[16-2 s28]`.
 
-**Qwiklog.** Already present: 30-second timeout, 429 with retry time, idempotent confirm, input kept when the model is unavailable, offline mode.
+**Enterlogue.** Already present: 30-second timeout, 429 with retry time, idempotent confirm, input kept when the model is unavailable, offline mode.
 
 - **NOW.** Add a readiness check that touches the database; `/api/health` is liveness only.
 - **NOW.** Do not add automatic model retries. A retry spends quota that the next real turn needs. Offer the user a retry instead (the lecture's "bounded retries" can be zero here).
@@ -108,19 +108,19 @@ Do not cite the course for any of these. Decisions here need other sources or yo
 
 **Lecture.** State task, context, constraints, output specification and success criteria, including what to do when information is missing. The aim is less ambiguity, not more length; add detail only when evaluation shows it helps `[15-1 s11]`. Prompt and generation settings are different things `[15-1 s2]` `[15-1 s10]`.
 
-**Qwiklog. Already done, keep it.** The entry prompt (`capture/provider.py`) has all five, including null for absent facts and an evidence boundary. Every prompt addition costs tokens against the per-minute limit, so require each one to fix a failure seen in the evaluation set.
+**Enterlogue. Already done, keep it.** The entry prompt (`capture/provider.py`) has all five, including null for absent facts and an evidence boundary. Every prompt addition costs tokens against the per-minute limit, so require each one to fix a failure seen in the evaluation set.
 
 ### 4.2 Context engineering
 
 **Lecture.** What enters the context matters more than wording once evidence is missing: select, filter, order, compress, budget tokens and reserve room for output `[15-1 s12]` `[15-2 s12]`. Writing "SYSTEM:" inside user text gives it no authority `[15-1 s10]`.
 
-**Qwiklog. NOW as a rule.** Never send the whole catalogue. If a model must choose between records, send only a short ranked shortlist for the mention in question. Treat the per-call token budget as a design input for every new feature.
+**Enterlogue. NOW as a rule.** Never send the whole catalogue. If a model must choose between records, send only a short ranked shortlist for the mention in question. Treat the per-call token budget as a design input for every new feature.
 
 ### 4.3 Few-shot examples
 
 **Lecture.** Zero-shot may already be enough; examples are not automatically an improvement `[15-1 s14]`. Good sets are correct, diverse, consistent and include edge cases, and a written rule is often worth more than another example `[15-1 s16]`. Bad sets teach spurious rules, order matters, tokens grow, and test items leaking into examples inflate scores `[15-1 s18]`. Examples can be retrieved per input, compared against a fixed baseline and balanced across classes `[15-1 s17]`.
 
-**Qwiklog.**
+**Enterlogue.**
 - **NOW.** The prompt has two examples: an all-credit sale in Roman Urdu and an Urdu-script purchase with a vague discount. Measure before changing. Likely gaps to probe are the ones the offline parser already fails on: "X se ... liye" purchases, customer-as-subject sentences, several items, part payment, code-mixing.
 - **NOW.** Keep acceptance sentences ("Noor se 10 bottles khareedi 100 rupay each ki") and held-out test sentences out of the prompt. Once a sentence is used to tune, it is development data.
 - **LATER.** Per-input example selection, only if a fixed set plateaus. Pick by script or transaction type with plain rules; an embedding retriever is not justified.
@@ -129,19 +129,19 @@ Do not cite the course for any of these. Decisions here need other sources or yo
 
 **Lecture.** Chain-of-thought helped older large models; reasoning models may not benefit, and a written rationale is not a faithful view of the computation `[15-1 s20]`. For reasoning models, state goal, evidence, constraints, output and check, and verify with tools `[15-1 s22]`. Self-consistency, least-to-most and Tree of Thoughts add calls and cost and need to be shown to help `[15-1 s21]`.
 
-**Qwiklog. NO** for chain-of-thought instructions, self-consistency and Tree of Thoughts: extraction is not multi-step reasoning, and each multiplies calls. Self-consistency voting also fails when errors are correlated, which the lecture itself notes `[15-1 s21 notes]`.
+**Enterlogue. NO** for chain-of-thought instructions, self-consistency and Tree of Thoughts: extraction is not multi-step reasoning, and each multiplies calls. Self-consistency voting also fails when errors are correlated, which the lecture itself notes `[15-1 s21 notes]`.
 
 ### 4.5 Do arithmetic outside the model
 
 **Lecture.** When calculations must be exact, use tools and programmatic checks. The model may translate a request into a query; the database executes it and returns real records `[15-1 s19]` `[15-1 s23]`.
 
-**Qwiklog. Already the core rule.** Extend it to every new feature: returns, profit, comparisons, percentages, pack conversions.
+**Enterlogue. Already the core rule.** Extend it to every new feature: returns, profit, comparisons, percentages, pack conversions.
 
 ### 4.6 Model settings
 
 **Lecture.** Temperature does not add knowledge `[15-1 s3]`. Temperature 0 does not guarantee identical outputs `[15-1 s13]`. A token limit can cut a JSON object in the middle, so check that the response finished; non-English text and numbers can use more tokens per word `[15-1 s5]`. Reasoning effort buys computation at the price of latency and may add nothing to simple extraction `[15-1 s6]`. Record the configuration with the prompt `[15-1 s9 notes]`.
 
-**Qwiklog.** Already set: temperature 0, `reasoning_effort: low`, output cap, and rejection of any response whose finish reason is not `stop`.
+**Enterlogue.** Already set: temperature 0, `reasoning_effort: low`, output cap, and rejection of any response whose finish reason is not `stop`.
 - **NOW.** In the first live evaluation, count truncations on long multi-item entries. On reasoning models, reasoning tokens may count toward the output cap (**verify** for Groq's gpt-oss), which matters most for the 512-token research cap.
 - **NOW.** Do not assume repeat runs give the same output. Note this in any evaluation.
 - **LATER.** Compare `low` against `medium` reasoning effort only if errors remain and quota allows.
@@ -151,7 +151,7 @@ Do not cite the course for any of these. Decisions here need other sources or yo
 
 **Lecture.** Compare prompts on the same dataset, model and settings, storing exact prompt, model ID, settings, inputs, outputs and scores; track correctness, format validity, consistency, latency and token cost `[15-2 s5]`. DSPy can search instructions and examples but costs model calls and overfits small validation sets `[15-2 s9]`.
 
-**Qwiklog. NOW** for the harness (section 11). **NO** for DSPy now: the search would consume days of quota and there is no dataset to search against.
+**Enterlogue. NOW** for the harness (section 11). **NO** for DSPy now: the search would consume days of quota and there is no dataset to search against.
 
 ---
 
@@ -161,7 +161,7 @@ Do not cite the course for any of these. Decisions here need other sources or yo
 
 **Lecture.** Structure gives software a predictable shape; fact checking is a separate step `[15-1 s24]`. Typed models such as Pydantic make failures visible, but a schema checks only what it expresses `[15-1 s25]`. Score schema validity and field correctness separately `[15-2 s7]`.
 
-**Qwiklog. Mostly done, with a known gap.** `provider.py` already requires every name and unit to be an exact substring of the input, checks a number against its source phrase when that phrase holds exactly one literal numeral, and forces human review. The gap: spelled numbers ("do", "teen", "dhai sau"), numbers written in Urdu digits (the pattern matches only 0-9) and phrases with several numbers are not checked.
+**Enterlogue. Mostly done, with a known gap.** `provider.py` already requires every name and unit to be an exact substring of the input, checks a number against its source phrase when that phrase holds exactly one literal numeral, and forces human review. The gap: spelled numbers ("do", "teen", "dhai sau"), numbers written in Urdu digits (the pattern matches only 0-9) and phrases with several numbers are not checked.
 
 A second gap, confirmed with a stubbed model: one failed check rejects the **whole** entry. A reply that is correct except for "noor" in place of "Noor", or "bottles" in place of "bottle", returns an error and keeps nothing. This breaks the product rule that doubt about one field must never erase the others. **NOW:** blank the failed field, add an issue for it and keep the rest.
 
@@ -171,13 +171,13 @@ A second gap, confirmed with a stubbed model: one failed check rejects the **who
 
 **Lecture.** Prompt-only JSON, validate-and-retry, and constrained decoding, in rising reliability. Providers differ: "JSON mode" promises only valid JSON, strict schema mode constrains to a schema. Check which one you actually get. Refusals, truncation and unsupported schema features still need handling `[15-1 s26]`.
 
-**Qwiklog. NOW.**
+**Enterlogue. NOW.**
 - The product uses strict `json_schema`. With a key, confirm that Groq honours strict mode for this model and this schema (nested generics and nullable fields are the risk). Groq has never been run against the code.
 - The research arms use `json_object` (JSON mode only), a weaker guarantee than the product's. Decide whether that is intentional before any run.
 
 ### 5.3 Drafts are the right shape
 
-**Qwiklog (no lecture claim).** Keeping unresolved fields null and blocking posting on `issues` is better than anything the lectures propose for partial results. Keep it when adding returns, expenses and settlements: each new transaction kind gets its own typed schema, one at a time. One schema covering all kinds would grow the request and eat into the token budget.
+**Enterlogue (no lecture claim).** Keeping unresolved fields null and blocking posting on `issues` is better than anything the lectures propose for partial results. Keep it when adding returns, expenses and settlements: each new transaction kind gets its own typed schema, one at a time. One schema covering all kinds would grow the request and eat into the token budget.
 
 ---
 
@@ -235,13 +235,13 @@ An honest trade-off to tell the owner: today the model **never sees the catalogu
 
 ## 7. Retrieval, name resolution and shop vocabulary
 
-Qwiklog has no document corpus. Its "retrieval" is finding the right product or party for a spoken name, and reading ledger rows for a question.
+Enterlogue has no document corpus. Its "retrieval" is finding the right product or party for a spoken name, and reading ledger rows for a question.
 
 ### 7.1 Do you need RAG at all?
 
 **Lecture.** Putting documents in the prompt, fine-tuning and RAG suit different needs; a small, known set may not justify retrieval infrastructure `[13-1 s3]`. Exact search is practical and often preferable for small collections `[13-2 s21]`. Relational databases can serve structured records; a SQL query suits numerical records better than text retrieval `[14-2 s11 notes]`.
 
-**Qwiklog. NO** to document RAG for shop facts. Figures come from SQL. A kiryana catalogue is small enough to search exactly in memory or in PostgreSQL.
+**Enterlogue. NO** to document RAG for shop facts. Figures come from SQL. A kiryana catalogue is small enough to search exactly in memory or in PostgreSQL.
 
 Not applicable: chunking, overlap, contextual retrieval, PDF parsing `[13-2 s5]`-`[13-2 s9]`; vector databases, HNSW, IVF, vector storage sizing `[13-2 s20]`-`[13-2 s24]` `[14-1 s3]`-`[14-1 s6]`; lost-in-the-middle context ordering `[14-1 s16]`.
 
@@ -249,7 +249,7 @@ Not applicable: chunking, overlap, contextual retrieval, PDF parsing `[13-2 s5]`
 
 **Lecture.** Dense embeddings handle paraphrase; lexical search is more reliable for exact identifiers, codes and names `[13-2 s17]` `[14-1 s7]`. Combine them only if tested `[14-1 s12]`. Merge ranked lists by rank, not raw score, with Reciprocal Rank Fusion `[14-1 s8]`-`[14-1 s10]`. Semantic similarity is not answer-bearing relevance; domain vocabulary mismatch is a listed failure `[13-2 s19]`.
 
-**Qwiklog. NOW.**
+**Enterlogue. NOW.**
 - Unify the two matchers. Entry uses exact name or alias (`capture/vocab.py`); questions use fuzzy ranking (`research/intent.py`). One shop-vocabulary resolver should serve both, as `refinement/language.md` already asks.
 - Give entry ranked **suggestions** from fuzzy and transliteration matching. Auto-select only a unique exact match.
 - Include pack size and unit in disambiguation ("95 gram wala ya 190 gram wala?").
@@ -260,13 +260,13 @@ Not applicable: chunking, overlap, contextual retrieval, PDF parsing `[13-2 s5]`
 
 **Lecture.** Keep ID and source metadata with every record, log removals as decisions, version and deactivate old entries, and filter by access before anything reaches the model `[13-2 s4]` `[13-2 s10]` `[16-2 s19]`. A derived index is rebuildable; the source stays the system of record `[13-2 s20]`.
 
-**Qwiklog. NOW with the catalogue work.** Aliases need source, confirmer, timestamp, active or retired state and revision, as `refinement/language.md` specifies. Retire, never delete. Products and parties cannot currently be edited or retired (no `UPDATE` grant), so this needs migrations. If any search index or cache is added, rebuild it from PostgreSQL and treat it as disposable.
+**Enterlogue. NOW with the catalogue work.** Aliases need source, confirmer, timestamp, active or retired state and revision, as `refinement/language.md` specifies. Retire, never delete. Products and parties cannot currently be edited or retired (no `UPDATE` grant), so this needs migrations. If any search index or cache is added, rebuild it from PostgreSQL and treat it as disposable.
 
 ### 7.4 Evidence with every answer, and saying "I do not know"
 
 **Lecture.** Give each piece of evidence a stable ID, cite it, say when evidence is insufficient, and remember a prompt cannot guarantee correct citations `[13-2 s26]` `[14-1 s17]`. Claim a list is complete only if the underlying registry is complete `[14-2 s14]`. Reranking cannot create missing evidence `[14-1 s15]`.
 
-**Qwiklog. Stronger than the lecture pattern already:** answers are rendered by code from executed rows, so the model cannot invent a figure or a citation. What can still go wrong is a correct figure for the **wrong question** (wrong person, measure or period).
+**Enterlogue. Stronger than the lecture pattern already:** answers are rendered by code from executed rows, so the model cannot invent a figure or a citation. What can still go wrong is a correct figure for the **wrong question** (wrong person, measure or period).
 - **NOW.** Show the interpretation next to the figure in the shopkeeper's terms: who, what measure, which dates.
 - **NOW.** Evidence stops at 8 receipts. A total with 30 entries cannot be fully checked. Add paging.
 - Keep refusing unsupported questions instead of answering the nearest one.
@@ -279,19 +279,19 @@ Not applicable: chunking, overlap, contextual retrieval, PDF parsing `[13-2 s5]`
 
 **Lecture.** Graphs make relationships explicit as typed edges; vector retrieval can find both relevant documents and still not compute their intersection `[14-2 s2]` `[14-2 s3]`. Multi-hop questions follow typed edges, which stops traversal through unrelated relations `[14-2 s5]`. A graph is not automatically more accurate `[14-2 s2 notes]`.
 
-**Qwiklog.** The ledger already is a typed relational graph: foreign keys are the edges and SQL joins are the traversal. **NO** graph database. **NO** LLM extraction of a graph `[14-2 s4]`: the relationships are already exact in the schema, and extraction would only add errors.
+**Enterlogue.** The ledger already is a typed relational graph: foreign keys are the edges and SQL joins are the traversal. **NO** graph database. **NO** LLM extraction of a graph `[14-2 s4]`: the relationships are already exact in the schema, and extraction would only add errors.
 
 ### 8.2 Entity resolution and provenance
 
 **Lecture.** A wrong merge creates false edges; a missed merge fragments the graph `[14-2 s3]`. Keep provenance on every edge and validate samples `[14-2 s4]`.
 
-**Qwiklog. NOW. This is the most useful graph lesson.** Two records for one customer split their udhaar. One record for two Aslams combines two debts. Both are bookkeeping errors, not search errors. The catalogue work needs duplicate warnings at creation, a way to retire or merge with history kept, and role separation (customer Malik is not supplier Malik).
+**Enterlogue. NOW. This is the most useful graph lesson.** Two records for one customer split their udhaar. One record for two Aslams combines two debts. Both are bookkeeping errors, not search errors. The catalogue work needs duplicate warnings at creation, a way to retire or merge with history kept, and role separation (customer Malik is not supplier Malik).
 
 ### 8.3 GraphRAG
 
 **Lecture.** Microsoft GraphRAG extracts entities and relations with a model, detects communities, writes community reports and answers local or corpus-wide questions `[14-2 s6]`-`[14-2 s8]`. It costs much more to index and update. Start from a strong hybrid baseline and test graph retrieval on a clearly defined category of relational or synthesis questions `[14-2 s9]`.
 
-**Qwiklog. NO** for GraphRAG itself: no text corpus, no thematic questions, heavy model use. **The advice on slide 9 applies directly to the research** (section 13).
+**Enterlogue. NO** for GraphRAG itself: no text corpus, no thematic questions, heavy model use. **The advice on slide 9 applies directly to the research** (section 13).
 
 ---
 
@@ -299,11 +299,11 @@ Not applicable: chunking, overlap, contextual retrieval, PDF parsing `[13-2 s5]`
 
 **Lecture.** Audio becomes evidence through speech-to-text with timestamps `[14-2 s22]` `[15-2 s2]`. Ask for what is actually observable, mark uncertainty and never invent precise values `[15-1 s28]` `[15-1 s29]` `[15-2 s4]`. Image extraction with multimodal examples needs varied layouts and costs more `[15-2 s3]`. Multimodal retrieval (CLIP, ColPali) `[14-2 s17]`-`[14-2 s21]`.
 
-**Qwiklog.**
+**Enterlogue.**
 - **NOW (voice phase).** Keep the shopkeeper's transcript review step. Keep transcript and edited text separate (already stored as `original_transcript`) so you can tell transcription errors from interpretation errors. FFmpeg is needed for browser recordings.
 - **NOW (voice phase, no lecture source).** Evaluate with real speakers and background noise, and run each clip from both the recognised and a human transcript, as `refinement/language.md` proposes.
 - **LATER.** Photo of a bill: deferred scope. If revived, the `[15-2 s4]` habit of a hand-written target JSON compared field by field is the right test.
-- **NO.** CLIP, ColPali, video and audio retrieval. Qwiklog searches no media.
+- **NO.** CLIP, ColPali, video and audio retrieval. Enterlogue searches no media.
 
 ---
 
@@ -313,13 +313,13 @@ Not applicable: chunking, overlap, contextual retrieval, PDF parsing `[13-2 s5]`
 
 **Lecture.** The lifecycle is scope, select, adapt (prompting, fine-tuning, human feedback, evaluation), integrate `[15-2 s14]`-`[15-2 s22]`. Fine-tuning suits behaviour and format more than changing facts `[13-1 s3]`. It risks catastrophic forgetting; remedies are PEFT, multi-task training and regularisation `[16-1 s3]`-`[16-1 s7]`. PEFT trains few parameters: selective methods, LoRA, adapters, prompt tuning `[16-1 s10]`-`[16-1 s29]`. Adapters need a compatible base model and an inference stack that loads them `[16-2 s12]`.
 
-**Qwiklog. NO for the first release.** The product runs on hosted models; assume the free tier cannot serve your own adapter (**verify**). Training would also need a reviewed Roman Urdu dataset that does not exist. **LATER**, and only if the evaluation set shows errors that prompting and rules cannot fix: the same evaluation set is the prerequisite for judging a tuned model, so building it now keeps the option open. Facts such as prices and balances must never be trained into a model. Alignment with human feedback (reward models, PPO): **NO**.
+**Enterlogue. NO for the first release.** The product runs on hosted models; assume the free tier cannot serve your own adapter (**verify**). Training would also need a reviewed Roman Urdu dataset that does not exist. **LATER**, and only if the evaluation set shows errors that prompting and rules cannot fix: the same evaluation set is the prerequisite for judging a tuned model, so building it now keeps the option open. Facts such as prices and balances must never be trained into a model. Alignment with human feedback (reward models, PPO): **NO**.
 
 ### 10.2 Serving and inference optimisation
 
 **Lecture.** Four ways to serve: external API, managed platform, self-hosted, local. Self-hosting is not automatically cheaper or safer `[16-2 s13]` `[16-2 s14]`. Quantisation, KV and prefix caching, batching, speculative decoding and parallelism are server-side techniques `[16-2 s15]` `[16-1 s36]`. Model artefacts: weights, config, tokenizer, generation settings `[16-2 s7]`-`[16-2 s12]`.
 
-**Qwiklog.** The choice is made: external API. All server-side optimisation is **NO** (Groq runs it). Two exceptions:
+**Enterlogue.** The choice is made: external API. All server-side optimisation is **NO** (Groq runs it). Two exceptions:
 - **LATER, check.** Prefix caching: the system prompt is identical on every call. Some providers discount cached prompt tokens against limits (**verify** for Groq and this model; not from the lectures). Keep static text first and the user's words last, which the code already does.
 - **LATER, maybe.** A local quantised model as an offline fallback `[16-2 s13]`. The only recorded local test (a 0.5B model) failed validation on all three outputs (`research/README.md`), so do not plan around it.
 
@@ -327,13 +327,13 @@ Not applicable: chunking, overlap, contextual retrieval, PDF parsing `[13-2 s5]`
 
 **Lecture.** Report P95 latency, not only averages; count queueing; cost per request, and better, cost per **successful** task `[16-2 s16]` `[16-2 s30]`. Time to first token and inter-token latency matter for streamed output `[16-2 s16]`.
 
-**Qwiklog. NOW.** Cost means tokens and quota, not money. Track per workflow: tokens per call, calls per successful draft or answer, 429 denials, and median and P95 latency. The gateway already records tokens and latency, so this is a query over its SQLite events. Streaming, TTFT: **NO**; the output is one small JSON object.
+**Enterlogue. NOW.** Cost means tokens and quota, not money. Track per workflow: tokens per call, calls per successful draft or answer, 429 denials, and median and P95 latency. The gateway already records tokens and latency, so this is a query over its SQLite events. Streaming, TTFT: **NO**; the output is one small JSON object.
 
 ### 10.4 Capacity is a product limit
 
 **Lecture.** Rate limits and token budgets at application entry; unbounded consumption is an OWASP risk `[16-2 s6]` `[16-2 s29]`.
 
-**Qwiklog. NOW before any second real shop.** The gateway keys quota by **model only**, not by shop. One busy shop, or an experiment run, can use up everyone's 200,000 daily tokens. As illustration only: at 2,000 actual tokens per turn that is about 100 turns a day across all shops. Measure the real figure, add a per-shop allowance, keep research runs from consuming product quota on the same day, and tell the user plainly when the day's quota is gone. Offline mode and manual entry must keep working.
+**Enterlogue. NOW before any second real shop.** The gateway keys quota by **model only**, not by shop. One busy shop, or an experiment run, can use up everyone's 200,000 daily tokens. As illustration only: at 2,000 actual tokens per turn that is about 100 turns a day across all shops. Measure the real figure, add a per-shop allowance, keep research runs from consuming product quota on the same day, and tell the user plainly when the day's quota is gone. Offline mode and manual entry must keep working.
 
 ---
 
@@ -343,7 +343,7 @@ Not applicable: chunking, overlap, contextual retrieval, PDF parsing `[13-2 s5]`
 
 **Lecture.** Inputs, reference answers, scoring rules written before seeing outputs, edge cases and failure categories. Split into development, validation and test; use test once; never tune on it. Small sets swing hard (with 8 items, one change is 12.5 points) `[15-2 s6]`. Evaluate representative cases, not hand-picked demos `[16-2 s28]`.
 
-**Qwiklog. NOW. This is the first thing to build.**
+**Enterlogue. NOW. This is the first thing to build.**
 - Real sentences in all four forms (Roman Urdu most), each with the expected draft **or** the expected clarification.
 - Cover: purchase and sale, several items, part payment and udhaar, discount scope, packs and units, spelled numbers, unknown and similar products, and text that should be refused.
 - A separate set for questions: measure, entity, period, or the expected clarification or refusal.
@@ -354,7 +354,7 @@ Not applicable: chunking, overlap, contextual retrieval, PDF parsing `[13-2 s5]`
 
 **Lecture.** Format validity and field-level correctness are separate; use per-class precision and recall, since accuracy misleads on imbalance `[15-2 s7]`. Deterministic checks first, then reference-based scores, then model judges calibrated against humans `[15-2 s8]`. Score retrieval, generation and end-to-end separately, so failures are localised and not all "fixed" by changing the model `[14-2 s23]`. Define measurable acceptance criteria `[16-2 s28]`.
 
-**Qwiklog. NOW.** Everything that matters here can be scored deterministically; no model judge is needed.
+**Enterlogue. NOW.** Everything that matters here can be scored deterministically; no model judge is needed.
 
 | Stage | Measure |
 | --- | --- |
@@ -367,13 +367,13 @@ Not applicable: chunking, overlap, contextual retrieval, PDF parsing `[13-2 s5]`
 | After review | Fields the user changed; wrong entries that still got posted |
 | Operations | Tokens, calls, latency, denials |
 
-BLEU `[15-2 s23]`-`[15-2 s25]`: **NO**. Qwiklog produces structured records and exact figures, not translations. RAGAS-style groundedness libraries `[16-2 s28]`: **NO**, they cost model calls to estimate what Qwiklog can check exactly.
+BLEU `[15-2 s23]`-`[15-2 s25]`: **NO**. Enterlogue produces structured records and exact figures, not translations. RAGAS-style groundedness libraries `[16-2 s28]`: **NO**, they cost model calls to estimate what Enterlogue can check exactly.
 
 ### 11.3 Free production signal you already have
 
 **Lecture.** Continuously evaluate; feed monitoring back into prompts and models `[16-2 s5]` `[16-2 s30]`.
 
-**Qwiklog. NOW.** `ledger_revisions` keeps every draft version, so the difference between revision 1 and the posted revision shows exactly what the shopkeeper had to correct. Report correction rate per field and interpreter mode. Two cautions: revision 1 is the payload **after** Python resolution (see 12.3), and corrected sentences used for tuning must not later appear in a test set.
+**Enterlogue. NOW.** `ledger_revisions` keeps every draft version, so the difference between revision 1 and the posted revision shows exactly what the shopkeeper had to correct. Report correction rate per field and interpreter mode. Two cautions: revision 1 is the payload **after** Python resolution (see 12.3), and corrected sentences used for tuning must not later appear in a test set.
 
 ---
 
@@ -383,7 +383,7 @@ BLEU `[15-2 s23]`-`[15-2 s25]`: **NO**. Qwiklog produces structured records and 
 
 **Lecture.** Untrusted content includes user input, retrieved documents, tool results and text in media. Delimiters and instructions help but are not a security boundary; permissions and argument validation live in application code `[15-2 s11]`. Authorisation is never delegated to the model `[16-2 s29]`. Retrieved text must never change privileges `[14-2 s15]`.
 
-**Qwiklog. Already sound.** The model has no tools and no write path, its output is schema-checked and quote-checked, a human approves, and the database enforces tenant and role. A dedicated classifier being out of scope is consistent with the lectures, which rely on architecture rather than detection.
+**Enterlogue. Already sound.** The model has no tools and no write path, its output is schema-checked and quote-checked, a human approves, and the database enforces tenant and role. A dedicated classifier being out of scope is consistent with the lectures, which rely on architecture rather than detection.
 - **NOW.** Add adversarial cases to the tests: instructions inside an utterance, inside a transcript, and inside a product or customer name. `[16-2 s28]`
 - **NOW if any model step ever sees catalogue names.** Treat them as data, cap their length, and accept back only IDs that were offered.
 
@@ -391,7 +391,7 @@ BLEU `[15-2 s23]`-`[15-2 s25]`: **NO**. Qwiklog produces structured records and 
 
 From the table on `[16-2 s29]`:
 
-| Risk | State in Qwiklog |
+| Risk | State in Enterlogue |
 | --- | --- |
 | Prompt injection | Contained by no tools and human approval |
 | Sensitive data disclosure | **Gap to decide.** Shopkeeper words, customer names included, go to Groq. Check Groq's data terms and tell the user `[16-2 s14]` (**verify** terms) |
@@ -409,7 +409,7 @@ The slide omits OWASP's misinformation entry (LLM09). For a ledger, a confidentl
 
 **Lecture.** Logs, metrics and traces; monitor health, performance, AI quality and cost; do not store raw prompts and documents indiscriminately `[16-2 s30]`. Log retrieved IDs next to the answer to separate retrieval from generation failures `[13-1 s5 notes]`. Log visible decisions, tool calls, observations and answers, not hidden reasoning `[14-2 s13 notes]`. LinkedIn separates rich development tracing from privacy-conscious production telemetry `[16-2 s33]`.
 
-**Qwiklog.** Present: trace ID per workflow, redacted audit events with model, prompt hash, tokens, latency and entity and evidence IDs. Source words are deliberately kept out of that store. Drafts keep the original words and every revision.
+**Enterlogue.** Present: trace ID per workflow, redacted audit events with model, prompt hash, tokens, latency and entity and evidence IDs. Source words are deliberately kept out of that store. Drafts keep the original words and every revision.
 
 **NOW. Close the reconstruction gap** (from reading the code):
 - The model's raw extraction (mentions and source phrases) is discarded after resolution. A wrong draft cannot be attributed to the model or to Python.
@@ -424,7 +424,7 @@ Prometheus, Grafana, OpenTelemetry, Langfuse, LangSmith `[16-2 s30]` `[16-2 s34]
 
 **Lecture.** A release records code, model, embedding model, prompt, knowledge base, agent workflow, tool schemas, guardrail settings and evaluation dataset. Change, evaluate, compare with the previous release, then deploy `[16-2 s31]`. Pin dated model versions where possible and watch deprecations `[16-2 s31 notes]`.
 
-**Qwiklog. NOW.** A small manifest per release: commit, model ID, prompt and schema hash (already computed), interpreter mode, migration version, evaluation set version and its scores. Groq can retire a model; the gateway's allow-list is hard-coded, so check it against the account.
+**Enterlogue. NOW.** A small manifest per release: commit, model ID, prompt and schema hash (already computed), interpreter mode, migration version, evaluation set version and its scores. Groq can retire a model; the gateway's allow-list is hard-coded, so check it against the account.
 
 ---
 

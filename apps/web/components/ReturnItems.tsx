@@ -25,7 +25,7 @@ import EntryReview, { type ReviewStatus } from "./EntryReview";
 import { TenderRows } from "./OtherEntries";
 
 // Saved before an approval is sent, as the other entries are: a reply lost in transit is not a lost return.
-export const returnCheckpoint = "qwiklog.pending-return";
+export const returnCheckpoint = "enterlogue.pending-return";
 type Saved = { eventId: string; preview: EntryPreview; form: ReturnFields; bundle?: Bundle };
 
 export function readPendingReturn(): Saved | null {

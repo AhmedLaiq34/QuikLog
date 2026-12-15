@@ -129,7 +129,7 @@ def _model_spec(question, plan, catalog, today, selection):
     phrase = " ".join(_canon(_tokens(plan.period or "")))
     original = " ".join(_canon(_tokens(question.strip().rstrip("?.؟۔!"))))
     if plan.operation == "receivable" and re.search(r"(?<!\S)(?:kab|when|کب)(?!\S)", original):
-        return _stop(spec, "unsupported", "Qwiklog does not record when a customer will pay.")
+        return _stop(spec, "unsupported", "Enterlogue does not record when a customer will pay.")
     if plan.operation == "receivable" and re.search(
             r"\b(?:do|did) (?:i|we) (?:still )?owe\b|\b(?:mujhe|hamein|humein) .+ den[aei]\b", original):
         return _stop(spec, "unsupported", "This report covers the money customers owe the shop.")

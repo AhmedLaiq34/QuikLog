@@ -1,6 +1,6 @@
-# Qwiklog
+# Enterlogue
 
-Qwiklog is a kiryana shop ledger with a Next.js dashboard, a FastAPI service and PostgreSQL. An owner can turn an English, Roman Urdu or Urdu entry into a draft, correct its fields, confirm a purchase or sale, and ask a question about the posted records. Each balance answer links to the receipts used to compute it.
+Enterlogue is a kiryana shop ledger with a Next.js dashboard, a FastAPI service and PostgreSQL. An owner can turn an English, Roman Urdu or Urdu entry into a draft, correct its fields, confirm a purchase or sale, and ask a question about the posted records. Each balance answer links to the receipts used to compute it.
 
 The ledger covers cash, bank, wallet and credit purchases and sales (a payment can be split across tenders), multi-line review, invoice discounts and moving-average inventory valuation. Customer receipts and supplier payments settle credit documents. The owner can also open the books with stock, tender balances and old debts, record expenses, return goods to or from a supplier, count stock, and correct any entry by reversing it, with a replacement if wanted. Reports show profit, each tender's book, stock value, a trial balance and every entry, and each figure opens the entries behind it. Party statements show every receipt, payment, return and the remaining amount on each credit document.
 
@@ -23,7 +23,7 @@ FAST-NUCES AI-4009 Generative AI, Assignment 4 (R&D Product track).
 
 **Quick start:** `python3 scripts/configure.py && docker compose up -d --wait`, then open <https://localhost:8443> ([details](#run-the-packaged-stack-docker)). Tests: `make -C ops test` and `npm test --prefix apps/web` ([details](#verification-and-research)).
 
-**Configuration.** Every setting Qwiklog reads is listed, commented, in [.env.example](.env.example). `scripts/configure.py` (or `make -C ops setup`) writes `.env` with the database DSNs, passwords and a demo shop token; you add `GROQ_API_KEY` and `QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1` yourself ([Model setup](#model-setup)). Optional settings choose a model per role, set quotas and allowances, turn on speech (`QWIKLOG_TRANSCRIPTION_MODE=groq`) and help search (`QWIKLOG_ASK_HELP_INDEX`), and configure sign-in. Never commit `.env`.
+**Configuration.** Every setting Enterlogue reads is listed, commented, in [.env.example](.env.example). `scripts/configure.py` (or `make -C ops setup`) writes `.env` with the database DSNs, passwords and a demo shop token; you add `GROQ_API_KEY` and `QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1` yourself ([Model setup](#model-setup)). Optional settings choose a model per role, set quotas and allowances, turn on speech (`QWIKLOG_TRANSCRIPTION_MODE=groq`) and help search (`QWIKLOG_ASK_HELP_INDEX`), and configure sign-in. Never commit `.env`.
 
 **Current status (6 December 2026).** Built and merged: the ledger (Phase 1), the entry graph, the model gateway for every role (Task G), the Ask agent's views, tools, SQL guard, agent loop, reply, scorer, help hook, measures and panel (Phase 4 steps 1 to 15 and 17 to 19), the Ask agent answering `POST /api/ask` with its panel mounted in the dashboard (Phase 4 step 21), account and shop endpoints (Phase 2 steps 1 to 6), the review checks and token reporting (3A steps A1 and A2), the packaged Compose stack (Phase 6, 6.1 to 6.3) and the research study. Study results: [research/results/submission/](research/results/submission); paper: [paper/qwiklog_paper.tex](paper/qwiklog_paper.tex). Engineering evidence (CI, Compose, secrets, observability): [docs/submission/ENGINEERING_EVIDENCE.md](docs/submission/ENGINEERING_EVIDENCE.md). The old Ask code (`ask/questions.py`, `reporting/`) is no longer routed; its removal (Phase 4 step 22) is not done. Web sign-in pages, sentences for every transaction kind, the voice review screen, Telegram and backups are cut until after submission.
 
@@ -40,7 +40,7 @@ make -C ops api
 
 On other platforms, or to use Docker on Linux, run `make -C ops compose-db` in place of `make -C ops local-db`. Both options use port 55432 on loopback. For an existing PostgreSQL 16+ installation, configure a dedicated database and roles using the [database guide](db/README.md).
 
-In a second terminal, run `make -C ops web`. Open [the shop dashboard](http://127.0.0.1:3000) and enter the token printed by `make -s -C ops shop-token` in your local terminal. The [local API reference](http://127.0.0.1:8000/docs) lists the routes. Credentials and database files stay outside Git.
+In a second terminal, run `make -C ops web`. Open [the shop dashboard](http://127.0.0.1:3000/app) and enter the token printed by `make -s -C ops shop-token` in your local terminal. The [local API reference](http://127.0.0.1:8000/docs) lists the routes. Credentials and database files stay outside Git.
 
 `init-db` seeds a fictional demo shop, opened with that token. It starts with PKR 1,000 cash, zero stock, one milk product, customer Aslam and supplier Noor. Re-running setup, migrations or the seed preserves posted entries. The native database stores its files under `.local/pgdata`. Use `make -C ops stop-local-db` and `make -C ops local-db` to stop and restart it. Compose stores data in its named volume and can be stopped with `make -C ops stop-compose-db`.
 
@@ -58,7 +58,7 @@ docker compose run --rm manage seed-demo                                  # opti
 docker compose run --rm manage create-shop --shop-name "Ali General Store" # a real shop; prints its token once
 ```
 
-Open <https://localhost:8443>. The certificate comes from Caddy's own local authority, so the browser warns until you trust it; to trust it, copy the root certificate out with `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt .` and add it to your system or browser store. The demo shop's token is `QWIKLOG_DEMO_TOKEN` in `.env` (`make -s -C ops shop-token`). To read entries and questions, add the Groq settings to `.env` as in [Model setup](#model-setup) and run `docker compose up -d` again.
+Open <https://localhost:8443> for the landing page; the shop app is at `/app`. The certificate comes from Caddy's own local authority, so the browser warns until you trust it; to trust it, copy the root certificate out with `docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt .` and add it to your system or browser store. The demo shop's token is `QWIKLOG_DEMO_TOKEN` in `.env` (`make -s -C ops shop-token`). To read entries and questions, add the Groq settings to `.env` as in [Model setup](#model-setup) and run `docker compose up -d` again.
 
 | Service | What it is | Receives |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ Open <https://localhost:8443>. The certificate comes from Caddy's own local auth
 | Choose **New entry**. Enter `Bought 10 bottles of milk from Noor at PKR 100 each` and create a draft. | The draft shows PKR 1,000 total, asks how much cash was paid and asks you to check the reading against your words. The books still show zero stock. |
 | Enter 1000 in **Cash paid (PKR)**, tick each warning, save the revision and approve it. | The receipt shows ten bottles purchased. Cash is zero and inventory is worth PKR 1,000. |
 | Start a new entry with `Aslam ko do botal doodh udhaar diye.` Check the two bottles, the price of PKR 150 marked as the catalogue price and zero cash. Tick the warning, save, approve, then retry the confirmation. | Both confirmations return the same event. Stock is eight bottles worth PKR 800. Net sales are PKR 300, cost of goods sold is PKR 200 and Aslam owes PKR 300. |
-| In **Ask Qwiklog**, ask `aaj Aslam ka kitna udhaar baqi hai?` or `How many bottles of milk were sold today?` | The answer includes the business date, amount or quantity, and a link to the posted sale. Open that link to inspect the source wording, prices and payment. |
+| In **Ask Enterlogue**, ask `aaj Aslam ka kitna udhaar baqi hai?` or `How many bottles of milk were sold today?` | The answer includes the business date, amount or quantity, and a link to the posted sale. Open that link to inspect the source wording, prices and payment. |
 
 The figures assume the fresh seeded shop. Additional products, aliases and customer or supplier accounts can be created under **Catalogue**. Each receipt retains the confirmed draft version. A stale approval, an oversale or an unresolved credit party prevents posting.
 
@@ -121,7 +121,7 @@ QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1
 
 The model choice, its measured limits and its risks are recorded in [ADR 001](docs/Phase%200%20Docs/001-groq-free-tier-measurements.md). `qwen/qwen3.8-27b` is the code default, so the model line is optional. Each model role can run on its own model: `QWIKLOG_GROQ_MODEL_ENTRY`, `_NUMBERS`, `_REVIEW`, `_QUESTION`, `_RESEARCH` and `_CLARIFY`. Unset means `QWIKLOG_GROQ_MODEL`. Ask's two roles, `QWIKLOG_GROQ_MODEL_ASK_STEP` and `QWIKLOG_GROQ_MODEL_ASK_REPLY`, default to `openai/gpt-oss-20b` instead, so the global setting does not move them. A model outside the allowed list is refused before any call; there is no automatic switch to another model. Do not set `QWIKLOG_GROQ_MODEL_RESEARCH` while the frozen research experiment runs.
 
-**Why the free-plan confirmation is needed.** The project spends no money. Qwiklog refuses every Groq call unless it has both `GROQ_API_KEY` and `QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1`. The code cannot tell from a key whether the account is free or pay-as-you-go, so a person checks and records it. Without this, a key from a paid account would be billed for every typed entry and question.
+**Why the free-plan confirmation is needed.** The project spends no money. Enterlogue refuses every Groq call unless it has both `GROQ_API_KEY` and `QWIKLOG_GROQ_FREE_PLAN_CONFIRMED=1`. The code cannot tell from a key whether the account is free or pay-as-you-go, so a person checks and records it. Without this, a key from a paid account would be billed for every typed entry and question.
 
 Before adding the line, open the [Groq console](https://console.groq.com) and check your plan. A console that offers **Upgrade to Dev Plan** is on the Free plan.
 
@@ -154,7 +154,7 @@ Code also checks what the words say, and the card shows what it filled in:
 - **Digital payments.** Easypaisa, JazzCash, bank, card and cheque money is not cash. When the words name one, only an amount the words call cash is recorded, nothing is filled in, and a warning asks for the cash amount.
 - **Discount.** A mentioned discount with no amount read is left blank, never zero.
 
-Ask Qwiklog interprets a question into a supported measure, then reads the figure and its receipts from PostgreSQL. Choosing an offered customer or product resumes the question without another model call. If the measure or time period is unclear, the shopkeeper can type a short reply, which uses one call. Both use a signed continuation that expires after 15 minutes. The dashboard keeps the typed words when quota or the provider is unavailable.
+Ask Enterlogue interprets a question into a supported measure, then reads the figure and its receipts from PostgreSQL. Choosing an offered customer or product resumes the question without another model call. If the measure or time period is unclear, the shopkeeper can type a short reply, which uses one call. Both use a signed continuation that expires after 15 minutes. The dashboard keeps the typed words when quota or the provider is unavailable.
 
 To enable speech, set `QWIKLOG_TRANSCRIPTION_MODE=groq` and restart the API. Recorded browser audio uses local FFmpeg to convert the clip to mono PCM before Groq transcription. A 16 kHz mono PCM WAV works directly. Keep clips within 10 MiB and two minutes. Audio budgets use `QWIKLOG_GROQ_AUDIO_RPM`, `QWIKLOG_GROQ_AUDIO_RPD`, `QWIKLOG_GROQ_AUDIO_ASH` and `QWIKLOG_GROQ_AUDIO_ASD`. Review the transcript before creating an entry.
 

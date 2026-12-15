@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enterlogue: run your shop in your own language</title>
+<meta name="description" content="Enterlogue is a digital khata for kiryana shops. Say an entry in Urdu, Roman Urdu or English, check it, and it is in your books.">
+<meta name="theme-color" content="#f8f7f2">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Enterlogue">
+<meta property="og:title" content="Enterlogue: run your shop in your own language">
+<meta property="og:description" content="Enterlogue is a digital khata for kiryana shops. Say an entry in Urdu, Roman Urdu or English, check it, and it is in your books.">
+<meta property="og:url" content="https://enterlogue.vercel.app/">
+<meta property="og:image" content="https://enterlogue.vercel.app/brand/enterlogue-link.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Enterlogue">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
+<!-- Urdu face is subset to the one sentence it renders -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu&display=swap&text=%D8%A7%D8%B3%D9%84%D9%85%20%DA%A9%D9%88%20%D8%AF%D9%88%20%D8%A8%D9%88%D8%AA%D9%84%20%D8%AF%D9%88%D8%AF%DA%BE%20%D8%A7%D8%AF%DA%BE%D8%A7%D8%B1%20%D8%AF%DB%8C%DB%92">
+<style>
+:root{
+  --forest:#254d39; --green:#356548; --paper:#f8f7f2; --line:#dcded3; --ink:#233328; --muted:#58685d;
+  --surface:#fdfdfa; --mint:#ebf1e8; --mint-line:#d3dfd0;
+  --font:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --urdu:"Noto Nastaliq Urdu",serif;
+  --ease-out:cubic-bezier(0.23,1,0.32,1);
+  --ease-io:cubic-bezier(0.77,0,0.175,1);
+  --nav:68px;
+  --orb:radial-gradient(circle at 32% 28%,#86ad91 0%,#407556 30%,#254d39 60%,#17311f 100%);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+[data-exit]{transform-origin:50% 0}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.6 var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:clip;font-feature-settings:"ss01"}
+h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0;padding:0}
+ol,ul{list-style:none}
+a{color:inherit}
+a,button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--forest);outline-offset:3px;border-radius:8px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:fixed;left:16px;top:-60px;z-index:60;padding:10px 14px;border-radius:8px;background:var(--forest);color:#fff;text-decoration:none;font-size:14px}
+.skip:focus-visible{top:12px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+h1,h2{text-wrap:balance}
+h2{font:500 clamp(2.1rem,4.4vw,3.3rem)/1.06 var(--font);letter-spacing:-.035em}
+h3{font:500 1rem/1.35 var(--font);letter-spacing:-.01em}
+.muted{color:var(--muted)}
+
+/* ---------- Buttons: parallelograms; a colour sweeps in on hover ---------- */
+.btn{--bg:transparent;--bd:transparent;--fx:var(--forest);position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 24px;border:0;background:none;color:var(--ink);font:500 15px/1 var(--font);text-decoration:none;cursor:pointer;white-space:nowrap;transition:color 200ms ease,transform 120ms var(--ease-out)}
+.btn::before,.btn::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:5px}
+.btn::before{background:var(--bg);border:1px solid var(--bd);transform:skewX(-14deg);transition:border-color 200ms ease,box-shadow 250ms ease}
+.btn::after{background:var(--fx);transform:skewX(-14deg) scaleX(0);transform-origin:left;transition:transform 340ms var(--ease-out)}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible{outline-offset:5px}
+.btn-solid{--bg:var(--green);--fx:var(--forest);color:#fff}
+.btn-outline{--bg:var(--paper);--bd:var(--line);--fx:var(--mint)}
+.btn-paper{--bg:var(--paper);--fx:#fff;color:var(--forest)}
+.btn-lg{height:52px;padding:0 30px;font-size:16px}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover::after{transform:skewX(-14deg) scaleX(1)}
+  .btn-solid:hover::before{box-shadow:0 10px 22px -10px rgba(37,77,57,.7)}
+  .btn-outline:hover::before{border-color:var(--forest)}
+  .btn-outline:hover{color:var(--forest)}
+  .btn-paper:hover::before{box-shadow:0 10px 26px -10px rgba(0,0,0,.45)}
+}
+
+/* ---------- Nav: full bar at the top, floating pill once you scroll ---------- */
+.top{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;justify-content:center;pointer-events:none;transition:transform 450ms var(--ease-out)}
+.top.hide:not(:focus-within){transform:translateY(-120%)}
+/* The shadow reaches below the hidden bar, so it goes too */
+.top.hide:not(:focus-within) .bar{box-shadow:none}
+.bar{pointer-events:auto;position:relative;display:flex;align-items:center;gap:20px;width:100%;max-width:100vw;height:var(--nav);margin-top:0;
+  padding:0 max(24px,calc(50vw - 536px));background:var(--paper);border:1px solid transparent;border-bottom-color:var(--line);border-radius:0;
+  transition:max-width 550ms var(--ease-io),height 550ms var(--ease-io),margin-top 550ms var(--ease-io),padding 550ms var(--ease-io),border-radius 550ms var(--ease-io),border-color 300ms ease,box-shadow 400ms ease}
+.top.pill .bar{max-width:min(660px,calc(100vw - 24px));height:56px;margin-top:12px;padding:0 7px 0 22px;border-radius:28px;border-color:var(--line);box-shadow:0 12px 32px -20px rgba(23,49,31,.4)}
+.mark{flex:none;display:block}
+.mark img{display:block;width:140px;height:auto}
+.top nav{position:relative;display:flex;gap:2px;margin-left:auto}
+.top nav a{position:relative;z-index:1;padding:8px 13px;border-radius:999px;text-decoration:none;font-size:15px;color:var(--muted);transition:color 200ms ease}
+.top nav a:hover,.top nav a.on{color:var(--ink)}
+.ind{position:absolute;top:0;left:0;height:100%;width:0;border-radius:999px;background:rgba(37,77,57,.08);opacity:0;transition:transform 450ms var(--ease-io),width 450ms var(--ease-io),opacity 250ms ease}
+.prog{position:absolute;left:30px;right:30px;bottom:-1px;height:2px;border-radius:1px;background:var(--forest);transform:scaleX(0);transform-origin:left;opacity:0;transition:opacity 300ms ease}
+.top.pill .prog{opacity:.6}
+@media (max-width:719px){
+  .top nav{display:none}
+  .bar .btn{margin-left:auto}
+  .top.pill .bar{padding:0 6px 0 18px}
+}
+
+/* ---------- Hero: text on the left, mic + soundwaves in the background ---------- */
+.hero{--cx:73%;--cy:52%;position:relative;min-height:100svh;display:grid;align-items:center;padding:calc(var(--nav) + 24px) 0 64px;overflow:hidden}
+.hero-bg{position:absolute;inset:0;pointer-events:none;animation:fadein 1400ms ease 150ms backwards}
+.hero-copy{position:relative;z-index:1;width:100%}
+.hero h1{font:500 clamp(3rem,7vw,6rem)/.98 var(--font);letter-spacing:-.05em;max-width:9.5ch}
+.hw{display:inline-block;overflow:clip;vertical-align:top;padding-bottom:.1em;margin-bottom:-.1em}
+.hw>span{display:inline-block;animation:wordup 1000ms var(--ease-out) backwards;animation-delay:calc(150ms + var(--i) * 60ms)}
+.hero .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:40px;animation:fadeup 800ms var(--ease-out) 700ms backwards}
+@keyframes wordup{from{transform:translateY(108%)}}
+@keyframes fadeup{from{opacity:0;transform:translateY(14px)}}
+@keyframes fadein{from{opacity:0}}
+@media (max-width:819px){
+  .hero{--cx:50%;--cy:30%;align-items:end;padding-bottom:56px}
+}
+.paused *,.paused *::before,.paused *::after{animation-play-state:paused!important}
+
+/* shared pieces of every background */
+.anchor{position:absolute;left:var(--cx);top:var(--cy);width:0;height:0}
+.glow{position:absolute;left:-400px;top:-400px;width:800px;height:800px;border-radius:50%;background:radial-gradient(closest-side,rgba(53,101,72,.18),rgba(53,101,72,.13) 25%,rgba(53,101,72,.06) 50%,rgba(53,101,72,.018) 75%,rgba(53,101,72,0))}
+.bars{position:absolute;display:flex;align-items:center;justify-content:space-between}
+.bars i{display:block;width:3px;height:100%;border-radius:2px;background:var(--forest);transform:scaleY(var(--lo));animation:talk var(--t) ease-in-out var(--d) infinite alternate}
+@keyframes talk{to{transform:scaleY(var(--hi))}}
+@keyframes spread{0%{transform:scale(1);opacity:.55}100%{transform:scale(var(--to,7));opacity:0}}
+
+/* Signal: a wide waveform passing through the mic */
+.v-a .bars{left:-20vw;width:47vw;top:-80px;height:160px}
+.v-a .ring{position:absolute;left:-104px;top:-104px;width:208px;height:208px;border-radius:50%;background:var(--orb);box-shadow:0 36px 70px -34px rgba(23,49,31,.65),inset 0 2px 0 rgba(255,255,255,.18)}
+.v-a .ring::before{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px solid rgba(37,77,57,.22)}
+.v-a .ring::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1px solid var(--forest);opacity:0;animation:spread 4.2s cubic-bezier(.22,.61,.36,1) infinite;--to:1.9}
+.v-a .glyph{position:absolute;left:-44px;top:-56px;width:88px;height:112px;color:#d9eadc}
+@media (max-width:819px){
+  .v-a .bars{left:-50vw;width:100vw;height:110px;top:-55px}
+  .v-a .ring,.v-a .glyph{scale:.72}
+}
+
+/* ---------- Journey ---------- */
+.track{height:460vh;position:relative}
+.sticky{position:sticky;top:0;height:100svh;padding-top:var(--nav);display:grid;align-items:center}
+.sticky .wrap{display:grid;gap:40px;align-items:center;width:100%}
+@media (min-width:820px){.sticky .wrap{grid-template-columns:minmax(0,380px) 1fr;gap:64px}}
+.captions h2{margin-bottom:32px}
+.steps-box{position:relative}
+.rail{position:absolute;left:-22px;top:0;bottom:0;width:1px;background:var(--line)}
+.rail i{position:absolute;inset:0;background:var(--forest);transform:scaleY(0);transform-origin:top}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:4px 12px;padding:14px 0;border-top:1px solid var(--line);opacity:.36;transition:opacity 300ms var(--ease-out)}
+.steps li:last-of-type{border-bottom:1px solid var(--line)}
+.steps li.on{opacity:1}
+.steps .n{font:500 1rem/1.5 var(--font);color:var(--forest);font-variant-numeric:tabular-nums}
+.steps p{font-size:15px;color:var(--muted);margin-top:2px}
+.replay{margin-top:20px;background:none;border:0;padding:6px 0;font:500 15px/1 var(--font);color:var(--forest);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+@media (min-width:820px) and (max-height:800px){
+  .captions h2{display:none}
+  .steps li{padding:10px 0}
+  .steps p{font-size:14px}
+}
+@media (max-width:819px){
+  .sticky .wrap{gap:20px;align-content:center}
+  .captions{order:2}
+  .captions h2,.rail{display:none}
+  .steps{display:grid}
+  .steps li{grid-area:1/1;border:0!important;padding:0;opacity:0}
+  .steps li.on{opacity:1}
+  .replay{margin-top:8px}
+}
+.stage-wrap{--s:.9;position:relative;height:calc(600px * var(--s));display:flex;justify-content:center}
+.stage-wrap::before{content:"";position:absolute;left:50%;top:50%;width:680px;height:680px;margin:-340px 0 0 -340px;border-radius:50%;background:radial-gradient(closest-side,rgba(53,101,72,.2),rgba(53,101,72,.14) 25%,rgba(53,101,72,.065) 50%,rgba(53,101,72,.018) 75%,rgba(53,101,72,0));pointer-events:none}
+
+.stage{position:relative;width:340px;height:600px;flex:none;transform:scale(var(--s));transform-origin:top center;border:1px solid rgba(37,77,57,.14);border-radius:40px;background:var(--mint);padding:9px;box-shadow:0 2px 8px -2px rgba(23,49,31,.08),0 18px 48px -16px rgba(23,49,31,.16),0 48px 96px -32px rgba(23,49,31,.2);contain:layout paint}
+.screen{position:relative;height:100%;border-radius:30px;overflow:hidden;background:var(--paper)}
+.layer{position:absolute;left:18px;right:18px;pointer-events:none}
+.appbar{position:absolute;inset:0 0 auto 0;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--line);font:600 14px/1 var(--font)}
+.appbar .muted{font-weight:400}
+
+/* Step 1 */
+.mic-layer{top:76px;display:flex;flex-direction:column;align-items:center;gap:18px;transition:opacity 250ms var(--ease-out),transform 250ms var(--ease-out)}
+.mic{position:relative;width:84px;height:84px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--forest);display:grid;place-items:center;transition:color 250ms ease,border-color 250ms ease}
+.mic::before{content:"";position:absolute;inset:-1px;border-radius:50%;background:var(--orb);opacity:0;transition:opacity 250ms ease}
+.mic::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1px solid rgba(37,77,57,.5);opacity:0;--to:1.8}
+.mic svg{position:relative;width:30px;height:30px}
+.wave{display:flex;gap:5px;height:26px;align-items:center}
+.wave i{display:block;width:4px;height:26px;border-radius:2px;background:var(--line);transform:scaleY(.22);transition:background-color 250ms ease}
+.status{display:grid;font-size:13px;color:var(--muted)}
+.status span{grid-area:1/1;text-align:center;transition:opacity 200ms ease}
+.status .live{opacity:0}
+.at-1 .mic{color:#fff;border-color:var(--forest)}
+.at-1 .mic::before{opacity:1}
+.at-1 .mic::after{animation:spread 1.8s cubic-bezier(.22,.61,.36,1) infinite}
+.at-1 .wave i{background:var(--forest);animation:bar var(--bt) var(--ease-io) var(--bd) infinite alternate}
+.at-1 .status .idle{opacity:0}
+.at-1 .status .live{opacity:1}
+.at-3 .wave i,.at-3 .mic::after{animation:none}
+.at-3 .mic-layer{opacity:0;transform:translateY(-12px) scale(.97)}
+@keyframes bar{from{transform:scaleY(.22)}to{transform:scaleY(1)}}
+
+/* Step 2 */
+.transcript{top:246px;transition:transform 450ms var(--ease-io),opacity 220ms var(--ease-out)}
+.chip{display:inline-grid;height:24px;padding:0 10px;border:1px solid var(--line);border-radius:999px;font:500 12px/22px var(--font);color:var(--muted);background:#fff;opacity:0;transition:opacity 220ms ease}
+.chip span{grid-area:1/1;transition:opacity 200ms ease;opacity:0}
+.lines{display:grid;margin-top:10px}
+.line{grid-area:1/1;font:500 1.3rem/1.3 var(--font);letter-spacing:-.02em;opacity:0;transition:opacity 280ms ease}
+.line.ur{font:400 1.15rem/2.1 var(--urdu);letter-spacing:0;text-align:right}
+.transcript[data-lang="ru"] .line.ru,.transcript[data-lang="ru"] .chip .ru,
+.transcript[data-lang="ur"] .line.ur,.transcript[data-lang="ur"] .chip .ur,
+.transcript[data-lang="en"] .line.en,.transcript[data-lang="en"] .chip .en{opacity:1}
+.w{display:inline-block;position:relative;opacity:0;transform:translateY(4px);transition:opacity 220ms var(--ease-out),transform 220ms var(--ease-out)}
+.w::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:1px;background:var(--forest);transform:scaleX(0);transform-origin:left;transition:transform 300ms var(--ease-out)}
+.at-2 .chip{opacity:1}
+.at-2 .w{opacity:1;transform:none;transition-delay:calc(var(--i) + 150ms)}
+.at-3 .transcript{transform:translateY(-178px)}
+.at-3 .w[style*="--t"]::after{transform:scaleX(1);transition-delay:calc(var(--t) + 380ms)}
+.at-4 .transcript{opacity:0}
+
+/* Step 3 */
+.draft{top:186px;border:1px solid var(--line);border-radius:18px;background:#fff;padding:16px 18px 18px;box-shadow:0 10px 30px -16px rgba(35,51,40,.35);opacity:0;transform:translateY(10px);transition:opacity 300ms var(--ease-out),transform 350ms var(--ease-out)}
+.draft-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px}
+.draft-head strong{font-weight:600}
+.f{display:flex;justify-content:space-between;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px;opacity:0;transform:translateY(4px);transition:opacity 250ms var(--ease-out),transform 250ms var(--ease-out)}
+.f dt{color:var(--muted)}
+.f dd{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+.f small{display:block;font-size:11.5px;font-weight:400;color:var(--muted)}
+.approve{display:flex;align-items:center;justify-content:center;margin-top:12px;height:40px;border-radius:10px;background:var(--green);color:#fff;font:500 14px/1 var(--font)}
+.at-3 .draft{opacity:1;transform:none;transition-delay:200ms}
+.at-3 .f{opacity:1;transform:none;transition-delay:calc(var(--t) + 380ms)}
+.at-4 .draft{opacity:0;transform:translateY(-70px) scale(.94);transition-duration:260ms,380ms;transition-delay:160ms}
+
+/* Step 4 */
+.ledger{top:64px;opacity:0;transition:opacity 300ms var(--ease-out)}
+.recorded{display:inline-flex;align-items:center;gap:6px;height:26px;font:600 13px/1 var(--font);color:var(--green);opacity:0;transform:translateY(4px);transition:opacity 250ms var(--ease-out),transform 250ms var(--ease-out)}
+.recorded svg{width:16px;height:16px}
+/* The side padding leaves room for the highlight around the new row */
+.rows{position:relative;height:190px;margin:6px -12px 0;padding:0 12px;overflow:hidden}
+.row{position:relative;display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;height:38px;border-bottom:1px solid var(--line);font-size:14px;transition:transform 380ms var(--ease-io)}
+.row .d{font-size:12px;color:var(--muted)}
+.row .it{color:var(--muted);font-size:13px;margin-left:6px}
+.row .amt{font-variant-numeric:tabular-nums;font-weight:500}
+.row:not(.new){transform:translateY(-38px)}
+.row.new{opacity:0;transform:translateY(-8px);transition:opacity 280ms var(--ease-out),transform 320ms var(--ease-out)}
+.row.new::before{content:"";position:absolute;left:-10px;top:9px;bottom:9px;width:2px;border-radius:1px;background:var(--green)}
+.row.new::after{content:"";position:absolute;inset:4px -8px 5px;border:1.5px solid var(--forest);border-radius:8px;opacity:0;transition:opacity 250ms ease}
+.owed{display:flex;justify-content:space-between;align-items:baseline;padding-top:14px;font-size:14px;color:var(--muted)}
+.owed strong{font:500 1.4rem/1 var(--font);letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.at-4 .ledger{opacity:1;transition-delay:140ms}
+.at-4 .row:not(.new){transform:none;transition-delay:320ms}
+.at-4 .row.new{opacity:1;transform:none;transition-delay:480ms}
+.at-4 .recorded{opacity:1;transform:none;transition-delay:540ms}
+
+/* Step 5 */
+.ask{bottom:20px;display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.q{max-width:85%;padding:10px 14px;border-radius:16px 16px 4px 16px;background:var(--forest);color:#fff;font-size:14.5px;opacity:0;transform:translateY(8px);transition:opacity 260ms var(--ease-out),transform 300ms var(--ease-out)}
+.a{align-self:stretch;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;opacity:0;transform:translateY(8px);transition:opacity 260ms var(--ease-out),transform 300ms var(--ease-out)}
+.a strong{display:block;font-weight:600;font-size:15px}
+.a span{font-size:12.5px;color:var(--muted)}
+.at-5 .q{opacity:1;transform:none}
+.at-5 .a{opacity:1;transform:none;transition-delay:300ms}
+.at-5 .row.new::after{opacity:1;transition-delay:520ms}
+.at-5 .row.new::before{opacity:0}
+
+/* Reduced-motion frames */
+.frames{display:none}
+.is-static .track{display:none}
+.is-static .frames{display:grid;gap:56px;padding:80px 24px;justify-items:center}
+.frames-head{text-align:center}
+.frame{display:grid;gap:20px;justify-items:center;text-align:center;max-width:340px}
+.frame .stage-wrap{--s:.82}
+.frame .stage{text-align:left}
+.frame figcaption p{color:var(--muted);font-size:15px;margin-top:4px}
+
+/* ---------- Shared section choreography ---------- */
+.section{padding:clamp(96px,13vw,160px) 0}
+.fit{min-height:100svh;display:grid;align-content:center;padding:calc(var(--nav) + 88px) 0 128px}
+.fit>.wrap{width:100%}
+.tint{background:var(--mint);--line:var(--mint-line)}
+.tint .node{background:var(--mint)}
+.has-motion [data-seq] .o{opacity:0;transform:translateY(16px);transition:opacity 500ms var(--ease-out),transform 650ms var(--ease-out);transition-delay:calc(var(--o,0) * 110ms)}
+.has-motion [data-seq].in .o{opacity:1;transform:none}
+.has-motion [data-seq] .rise{clip-path:inset(0 0 100% 0);transform:translateY(28px);transition:clip-path 800ms var(--ease-out),transform 800ms var(--ease-out)}
+.has-motion [data-seq].in .rise{clip-path:inset(-20% -5% -30% -5%);transform:none}
+
+/* How it works: pinned while you scroll; the path lights one step at a time and the panel shows that stage */
+/* The tint fades in and out of the paper sections around it */
+.how{padding:clamp(56px,7vw,104px) 0;background:linear-gradient(var(--paper),var(--mint) 160px,var(--mint) calc(100% - 160px),var(--paper))}
+#pricing{background:linear-gradient(var(--paper),var(--mint) 160px)}
+.journey{padding-bottom:clamp(56px,7vw,104px)}
+.how-track{position:relative;height:270vh}
+.how-sticky{position:sticky;top:0;height:100svh;padding-top:var(--nav);display:grid;align-items:center}
+.how-grid{display:grid;gap:64px;align-items:center;width:100%}
+@media (min-width:900px){.how-grid{grid-template-columns:minmax(0,1fr) minmax(0,460px)}}
+@media (max-width:899px){.how-panel{display:none}}
+.path{position:relative;margin-top:28px;max-width:560px}
+.path .base,.path .fill{position:absolute;left:23px;top:46px;width:1px;background:var(--line)}
+.path .fill{background:var(--forest);transform:scaleY(0);transform-origin:top;transition:transform 500ms var(--ease-io)}
+.path li{position:relative;display:grid;grid-template-columns:48px 1fr;gap:24px;align-items:start;padding:22px 0}
+.path li>div{transition:opacity 450ms var(--ease-out)}
+.node{position:relative;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--paper);font:500 1rem/1 var(--font);color:var(--muted);font-variant-numeric:tabular-nums;transition:background-color 350ms ease,color 350ms ease,border-color 350ms ease}
+.path h3{font-size:clamp(1.35rem,2.2vw,1.75rem);letter-spacing:-.03em;line-height:1.15;margin-top:9px}
+.path p{margin-top:8px;color:var(--muted);max-width:40ch}
+.path.live li>div{opacity:.3}
+.path.live li.done>div{opacity:.55}
+.path.live li.on>div{opacity:1}
+.path.live li.done .node{border-color:var(--forest);color:var(--forest)}
+.path.live li.on .node,.path:not(.live) .node{background:var(--forest);border-color:var(--forest);color:#fff}
+.path li.on .node::after{content:"";position:absolute;inset:-1px;border-radius:50%;border:1px solid var(--forest);animation:spread 2.4s cubic-bezier(.22,.61,.36,1) infinite;--to:1.7}
+
+.how-panel{position:relative;background:#fff;border:1px solid var(--line);border-radius:24px;padding:28px 28px 32px;box-shadow:0 44px 80px -54px rgba(23,49,31,.45)}
+.pipe{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:28px;font-size:13px;color:var(--muted)}
+.pipe span{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;transition:color 300ms ease}
+.pipe span::before{content:"";position:relative;z-index:1;width:12px;height:12px;border-radius:50%;border:1.5px solid var(--line);background:#fff;transition:background-color 300ms ease,border-color 300ms ease}
+.pipe-line{position:absolute;top:5px;left:16.66%;right:16.66%;height:1.5px;background:var(--line)}
+.pipe-line i{position:absolute;inset:0;background:var(--forest);transform:scaleX(0);transform-origin:left;transition:transform 500ms var(--ease-io)}
+[data-on="1"] .pipe-line i{transform:scaleX(.5)}
+[data-on="2"] .pipe-line i{transform:scaleX(1)}
+[data-on="0"] .pipe span:nth-of-type(-n+1),[data-on="1"] .pipe span:nth-of-type(-n+2),[data-on="2"] .pipe span{color:var(--ink)}
+[data-on="0"] .pipe span:nth-of-type(-n+1)::before,[data-on="1"] .pipe span:nth-of-type(-n+2)::before,[data-on="2"] .pipe span::before{background:var(--forest);border-color:var(--forest)}
+.views{display:grid;min-height:262px;border-top:1px solid var(--line);padding-top:24px}
+.view{grid-area:1/1;align-self:start;opacity:0;transform:translateY(12px);transition:opacity 300ms var(--ease-out),transform 420ms var(--ease-out)}
+[data-on="0"] .v0,[data-on="1"] .v1,[data-on="2"] .v2{opacity:1;transform:none;transition-delay:120ms}
+
+.pv-mic{display:flex;align-items:center;gap:18px}
+.pv-disc{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--orb);color:#d9eadc;position:relative}
+.pv-disc::after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid var(--forest);animation:spread 2.2s cubic-bezier(.22,.61,.36,1) infinite;--to:1.6}
+.pv-disc svg{width:24px;height:24px}
+.pv-mic .bars{position:relative;flex:1;height:44px}
+.pv-quote{margin-top:24px;font:500 1.3rem/1.35 var(--font);letter-spacing:-.02em}
+.pv-meta{margin-top:8px;font-size:13px;color:var(--muted)}
+
+.pv-head{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.pv-head span{font-size:12.5px;color:var(--green)}
+.pv-rows{margin-top:8px}
+.pv-rows div{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px;opacity:0;transform:translateY(4px);transition:opacity 250ms var(--ease-out),transform 250ms var(--ease-out)}
+.pv-rows dt{color:var(--muted)}
+.pv-rows dd{font-weight:500;font-variant-numeric:tabular-nums}
+[data-on="1"] .pv-rows div{opacity:1;transform:none;transition-delay:calc(220ms + var(--r) * 70ms)}
+.pv-btn{display:flex;align-items:center;justify-content:center;height:40px;margin-top:16px;color:#fff;font:500 14px/1 var(--font);position:relative;isolation:isolate}
+.pv-btn::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--green);border-radius:5px;transform:skewX(-14deg)}
+
+.pv-ok{display:inline-flex;align-items:center;gap:6px;font:600 13.5px/1 var(--font);color:var(--green)}
+.pv-ok svg{width:16px;height:16px}
+.pv-ledger{margin-top:14px}
+.pv-ledger div{position:relative;display:grid;grid-template-columns:56px 1fr auto;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.pv-ledger span:first-child{font-size:12px;color:var(--muted);align-self:center}
+.pv-ledger b{font-weight:500;font-variant-numeric:tabular-nums}
+.pv-new{opacity:0;transform:translateY(-6px);transition:opacity 280ms var(--ease-out),transform 320ms var(--ease-out)}
+.pv-new::before{content:"";position:absolute;left:-12px;top:10px;bottom:10px;width:2px;border-radius:1px;background:var(--green)}
+[data-on="2"] .pv-new{opacity:1;transform:none;transition-delay:300ms}
+.pv-total{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;font-size:14px;color:var(--muted)}
+.pv-total strong{font:500 1.35rem/1 var(--font);letter-spacing:-.02em;color:var(--ink)}
+
+/* About: words light up as you read */
+.read{margin-top:36px;max-width:26em;font:500 clamp(1.55rem,3vw,2.3rem)/1.3 var(--font);letter-spacing:-.03em}
+.has-motion .read .wd{opacity:.16;transition:opacity 300ms ease}
+.has-motion .read .wd.lit{opacity:1}
+
+/* Pricing */
+.plans{display:grid;grid-auto-rows:1fr;gap:20px;margin-top:56px;align-items:stretch}
+@media (min-width:860px){.plans{grid-template-columns:repeat(3,1fr)}}
+.plan{position:relative;display:flex;flex-direction:column;gap:20px;padding:28px;border:1px solid var(--line);border-radius:18px;background:#fff}
+.plan.main{border:1.5px solid var(--forest)}
+.plan .tag{position:absolute;top:-12px;left:28px;height:24px;padding:0 10px;border-radius:999px;background:var(--forest);color:#fff;font:500 12px/24px var(--font)}
+.plan h3{font-size:1.05rem}
+.price{font:500 2.4rem/1 var(--font);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.price small{font:400 14px/1 var(--font);letter-spacing:0;color:var(--muted);margin-left:4px}
+.plan ul{display:grid;gap:10px;font-size:15px}
+.plan li{display:flex;gap:10px;align-items:flex-start}
+.plan li svg{flex:none;width:16px;height:16px;margin-top:4px;color:var(--forest)}
+.plan .who{margin-top:-8px;font-size:15px;color:var(--muted)}
+.plan .soon{color:var(--muted)}
+.plan .btn{margin-top:auto}
+@media (hover:hover) and (pointer:fine){
+  .has-motion [data-seq] .plan.o,.plan{transition:opacity 500ms var(--ease-out),transform 650ms var(--ease-out),translate 200ms var(--ease-out);transition-delay:calc(var(--o,0) * 110ms),calc(var(--o,0) * 110ms),0ms}
+  .plan:hover{translate:0 -3px}
+}
+
+/* Closing */
+.cta{background:var(--forest);color:var(--paper);padding:clamp(60px,7vw,92px) 0}
+.cta-card{display:grid;justify-items:center;gap:18px;text-align:center}
+.cta h2{font-size:clamp(1.8rem,3.4vw,2.6rem);letter-spacing:-.04em}
+.cta .bars{position:relative;width:min(280px,64vw);height:34px}
+.cta .bars i{background:var(--paper)}
+
+footer{padding:32px 0 40px;font-size:14px;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center}
+footer nav{display:flex;flex-wrap:wrap;gap:20px;margin-left:auto}
+footer a{text-decoration:none}
+footer a:hover{color:var(--ink)}
+
+/* ---------- Phones and touch: 44px targets, full-contrast text ---------- */
+@media (max-width:899px),(pointer:coarse){
+  .btn{min-height:44px}
+  .skip{min-height:44px;line-height:24px}
+  .mark,footer nav a{display:inline-flex;align-items:center;min-height:44px}
+  footer nav{gap:4px 20px}
+  footer nav a{min-width:44px;justify-content:center}
+  .replay{min-width:44px;min-height:44px}
+  .path.live li>div,.path.live li.done>div,.has-motion .read .wd{opacity:1}
+}
+@media (max-width:719px){
+  footer nav{margin-left:0}
+}
+@media (max-width:359px){.price{font-size:1.9rem}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition-property:opacity!important;transition-duration:200ms!important;transition-delay:0s!important}
+  .bars i{transform:scaleY(calc(var(--hi) * .6))}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="bar">
+    <a class="mark" href="#main"><img src="/brand/enterlogue.svg" alt="Enterlogue" width="160" height="36"></a>
+    <nav aria-label="Main">
+      <span class="ind" aria-hidden="true"></span>
+      <a href="#journey" data-sec="journey">How it works</a>
+      <a href="#about" data-sec="about">About</a>
+      <a href="#pricing" data-sec="pricing">Pricing</a>
+    </nav>
+    <a class="btn btn-solid" href="/app">Open app</a>
+    <span class="prog" aria-hidden="true"></span>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <!-- Hero background: a mic with a soundwave passing through it -->
+  <section class="hero snap" aria-labelledby="hero-title">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="hero-copy wrap">
+      <h1 id="hero-title"><span class="hw"><span style="--i:0">Run</span></span> <span class="hw"><span style="--i:1">your</span></span> <span class="hw"><span style="--i:2">shop</span></span> <span class="hw"><span style="--i:3">in</span></span> <span class="hw"><span style="--i:4">your</span></span> <span class="hw"><span style="--i:5">own</span></span> <span class="hw"><span style="--i:6">language.</span></span></h1>
+      <div class="actions">
+        <a class="btn btn-solid btn-lg" href="/app">Open app</a>
+        <a class="btn btn-outline btn-lg" href="#journey">See how it works ↓</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="journey snap" id="journey" aria-labelledby="journey-title">
+    <div class="track">
+      <div class="sticky">
+        <div class="wrap" data-exit>
+          <div class="captions">
+            <h2 id="journey-title">One sentence, into your books.</h2>
+            <div class="steps-box">
+              <span class="rail" aria-hidden="true"><i></i></span>
+              <ol class="steps">
+                <li class="on"><span class="n">1</span><div><h3>Speak</h3><p>Tap the mic and say the entry the way you would say it at the counter.</p></div></li>
+                <li><span class="n">2</span><div><h3>Transcribe</h3><p>Enterlogue writes down your words, in Roman Urdu, Urdu or English.</p></div></li>
+                <li><span class="n">3</span><div><h3>Check</h3><p>Your words become a draft. Each detail is marked where it came from. Nothing is saved yet.</p></div></li>
+                <li><span class="n">4</span><div><h3>Recorded</h3><p>Tap Approve. The entry goes into your khata and the balance updates.</p></div></li>
+                <li><span class="n">5</span><div><h3>Ask</h3><p>Ask about your books in the same language and get a straight answer.</p></div></li>
+              </ol>
+            </div>
+            <button class="replay" type="button" data-replay>Replay</button>
+          </div>
+
+          <div class="stage-wrap">
+            <div class="stage" aria-hidden="true">
+              <div class="screen">
+                <div class="appbar"><span>Khata</span><span class="muted">Today</span></div>
+
+                <div class="layer mic-layer">
+                  <div class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
+                  <div class="wave">
+                    <i style="--bd:0ms;--bt:620ms"></i><i style="--bd:140ms;--bt:820ms"></i><i style="--bd:60ms;--bt:700ms"></i><i style="--bd:220ms;--bt:900ms"></i><i style="--bd:100ms;--bt:660ms"></i><i style="--bd:260ms;--bt:780ms"></i><i style="--bd:30ms;--bt:860ms"></i>
+                  </div>
+                  <p class="status"><span class="idle">Tap to speak</span><span class="live">Listening…</span></p>
+                </div>
+
+                <div class="layer transcript" data-lang="ru">
+                  <span class="chip"><span class="ru">Roman Urdu</span><span class="ur">Urdu</span><span class="en">English</span></span>
+                  <div class="lines">
+                    <p class="line ru" translate="no"><span class="w" style="--i:0ms;--t:0ms">Aslam</span> <span class="w" style="--i:120ms">ko</span> <span class="w" style="--i:180ms;--t:240ms">do</span> <span class="w" style="--i:250ms;--t:130ms">botal</span> <span class="w" style="--i:350ms;--t:130ms">doodh</span> <span class="w" style="--i:460ms;--t:400ms">udhaar</span> <span class="w" style="--i:580ms">diye</span></p>
+                    <p class="line ur" lang="ur" dir="rtl">اسلم کو دو بوتل دودھ ادھار دیے</p>
+                    <p class="line en">Gave Aslam two bottles of milk on credit</p>
+                  </div>
+                </div>
+
+                <div class="layer draft">
+                  <div class="draft-head"><strong>Draft</strong><span class="muted">Not saved yet</span></div>
+                  <dl>
+                    <div class="f" style="--t:0ms"><dt>Customer</dt><dd>Aslam</dd></div>
+                    <div class="f" style="--t:130ms"><dt>Product</dt><dd>Milk</dd></div>
+                    <div class="f" style="--t:240ms"><dt>Quantity</dt><dd>2</dd></div>
+                    <div class="f" style="--t:330ms"><dt>Price</dt><dd>PKR 220<small>from catalogue</small></dd></div>
+                    <div class="f" style="--t:400ms"><dt>Paid</dt><dd>PKR 0</dd></div>
+                  </dl>
+                  <div class="approve">Approve</div>
+                </div>
+
+                <div class="layer ledger">
+                  <p class="recorded"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4L19 7"/></svg>Recorded</p>
+                  <ul class="rows">
+                    <li class="row new"><span class="d">Today</span><span>Aslam<span class="it">Milk × 2</span></span><span class="amt">440</span></li>
+                    <li class="row"><span class="d">14 Dec</span><span>Bilal<span class="it">Sugar 2 kg</span></span><span class="amt">340</span></li>
+                    <li class="row"><span class="d">13 Dec</span><span>Aslam<span class="it">Ghee 1 kg</span></span><span class="amt">620</span></li>
+                    <li class="row"><span class="d">12 Dec</span><span>Sana<span class="it">Eggs 12</span></span><span class="amt">360</span></li>
+                    <li class="row"><span class="d">11 Dec</span><span>Aslam<span class="it">Rice 5 kg</span></span><span class="amt">720</span></li>
+                  </ul>
+                  <p class="owed"><span>Aslam owes</span><strong>PKR <span class="num">1,340</span></strong></p>
+                </div>
+
+                <div class="layer ask">
+                  <p class="q">Aslam ka kitna udhaar hai?</p>
+                  <div class="a"><strong>Aslam owes PKR 1,780</strong><span>last entry today · Milk × 2</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="frames"><h2 class="frames-head">One sentence, into your books.</h2></div>
+    <p class="sr-only" id="live" aria-live="polite"></p>
+  </section>
+
+  <section class="how tint snap" id="how" aria-labelledby="how-title">
+    <div class="how-track">
+      <div class="how-sticky">
+        <div class="wrap how-grid" data-seq data-exit>
+          <div>
+            <h2 id="how-title" class="rise">Three steps.</h2>
+            <div class="path">
+              <span class="base" aria-hidden="true"></span><span class="fill" aria-hidden="true"></span>
+              <ol>
+                <li><span class="node">1</span><div><h3>Speak</h3><p>Say or type the entry in Urdu, Roman Urdu, English, or a mix.</p></div></li>
+                <li><span class="node">2</span><div><h3>Check</h3><p>See what Enterlogue understood, and fix anything before it counts.</p></div></li>
+                <li><span class="node">3</span><div><h3>Done</h3><p>Approve it. The record is in your books and every balance is up to date.</p></div></li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="how-panel o" style="--o:2" data-on="0" aria-hidden="true">
+            <div class="pipe">
+              <div class="pipe-line"><i></i></div>
+              <span>Speak</span><span>Check</span><span>Done</span>
+            </div>
+            <div class="views">
+              <div class="view v0">
+                <div class="pv-mic"><span class="pv-disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span><div class="bars" data-bars="26"></div></div>
+                <p class="pv-quote" translate="no">“Aslam ko do botal doodh udhaar diye”</p>
+                <p class="pv-meta">Roman Urdu · heard just now</p>
+              </div>
+              <div class="view v1">
+                <div class="pv-head"><strong>Draft</strong><span>Waiting for your OK</span></div>
+                <dl class="pv-rows">
+                  <div style="--r:0"><dt>Customer</dt><dd>Aslam</dd></div>
+                  <div style="--r:1"><dt>Product</dt><dd>Milk × 2</dd></div>
+                  <div style="--r:2"><dt>Price</dt><dd>PKR 220 each</dd></div>
+                  <div style="--r:3"><dt>Paid</dt><dd>PKR 0</dd></div>
+                </dl>
+                <span class="pv-btn">Approve</span>
+              </div>
+              <div class="view v2">
+                <p class="pv-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4L19 7"/></svg>Recorded</p>
+                <div class="pv-ledger">
+                  <div class="pv-new"><span>Today</span><span>Aslam · Milk × 2</span><b>440</b></div>
+                  <div><span>14 Dec</span><span>Bilal · Sugar 2 kg</span><b>340</b></div>
+                  <div><span>13 Dec</span><span>Aslam · Ghee 1 kg</span><b>620</b></div>
+                </div>
+                <p class="pv-total"><span>Aslam owes</span><strong>PKR 1,780</strong></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section fit snap" id="about" aria-labelledby="about-title">
+    <div class="wrap" data-seq data-exit>
+      <h2 id="about-title" class="rise">About Enterlogue</h2>
+      <p class="read">Every kiryana shop already keeps a khata, in a notebook or in the owner's head. Enterlogue keeps that same khata properly, in the language you already speak, and saves nothing until you approve it.</p>
+    </div>
+  </section>
+
+  <section class="section tint fit snap" id="pricing" aria-labelledby="pricing-title">
+    <div class="wrap" data-seq>
+      <h2 id="pricing-title" class="rise">Simple pricing</h2>
+      <!-- Prices and allowances: Revenue Plan, 15 December 2026. "Coming soon" marks what the app does not do yet. -->
+      <div class="plans">
+        <article class="plan main o" style="--o:1">
+          <span class="tag">Most shops</span>
+          <h3>Standard</h3>
+          <p class="price">PKR 3,000<small>/month</small></p>
+          <p class="who">Shops and small traders</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg>1 branch, 2 users</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg>About 15 voice entries a day</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg>About 3 questions a day</li>
+          </ul>
+          <a class="btn btn-solid" href="/app">Choose Standard</a>
+        </article>
+        <article class="plan o" style="--o:1.8">
+          <h3>High</h3>
+          <p class="price">PKR 7,000<small>/month</small></p>
+          <p class="who">Distributors and solar, electronics and hardware dealers</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg>1 branch, 5 users</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg>About 40 voice entries a day</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg>About 10 questions a day</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg><span>Customer CRM and reminders <span class="soon">(coming soon)</span></span></li>
+          </ul>
+          <a class="btn btn-outline" href="/app">Choose High</a>
+        </article>
+        <article class="plan o" style="--o:2.4">
+          <h3>Max</h3>
+          <p class="price">PKR 10,000<small>/month</small></p>
+          <p class="who">Larger dealers and wholesalers</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg>2 branches, 10 users</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg>About 100 voice entries a day</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg>About 30 questions a day</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4L19 7"/></svg><span>Accountant exports <span class="soon">(coming soon)</span></span></li>
+          </ul>
+          <a class="btn btn-outline" href="/app">Choose Max</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta snap" aria-labelledby="cta-title">
+    <div class="wrap">
+      <div class="cta-card" data-seq>
+        <div class="bars o" style="--o:0" aria-hidden="true" data-bars="24"></div>
+        <h2 id="cta-title" class="rise">Your khata, in your words.</h2>
+        <a class="btn btn-paper o" style="--o:3" href="/app">Open app</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="#main"><img src="/brand/enterlogue.svg" alt="Enterlogue" width="160" height="36"></a>
+    <span>© 2026 Enterlogue</span>
+    <nav aria-label="Footer">
+      <a href="#journey">How it works</a>
+      <a href="#about">About</a>
+      <a href="#pricing">Pricing</a>
+      <a href="/app">Open app</a>
+    </nav>
+  </div>
+</footer>
+
+<script type="module">
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const fmt = new Intl.NumberFormat("en-PK");
+let M = null;
+
+/* ---------- Hero background templates ---------- */
+const rnd = i => { const s = Math.sin(i * 12.9898) * 43758.5453; return s - Math.floor(s); };
+// n bars; env(x) shapes the peak, x runs -1..1 across the row
+function bars(n, env, minOp = 0.14, spanOp = 0.5) {
+  let h = "";
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1, e = env(x), hi = e * (0.6 + 0.4 * rnd(i));
+    h += `<i style="--hi:${hi.toFixed(3)};--lo:${(hi * 0.2).toFixed(3)};--t:${Math.round(800 + rnd(i + 99) * 900)}ms;--d:-${Math.round(rnd(i + 7) * 1800)}ms;opacity:${(minOp + spanOp * e).toFixed(2)}"></i>`;
+  }
+  return h;
+}
+const narrow = innerWidth < 820;
+const heroBg = $(".hero-bg");
+heroBg.classList.add("v-a");
+heroBg.innerHTML = `<div class="anchor"><div class="glow"></div><div class="bars">${bars(narrow ? 36 : 64, x => 0.18 + 0.82 * Math.exp(-(x * x) / 0.09))}</div><div class="ring"></div><svg class="glyph" viewBox="0 0 24 30" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><rect x="8.5" y="2" width="7" height="14" rx="3.5"/><path d="M4.5 12.5a7.5 7.5 0 0 0 15 0M12 20v6M8 26h8"/></svg></div>`;
+
+// Closing section: a calm row of bars
+$$("[data-bars]").forEach(el => { el.innerHTML = bars(+el.dataset.bars, x => 0.25 + 0.75 * Math.exp(-(x * x) / 0.25), 0.35, 0.5); });
+
+/* ---------- Pause looping decoration when it is off screen ---------- */
+{
+  const io = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle("paused", !e.isIntersecting)));
+  $$(".hero, .cta, #how").forEach(el => io.observe(el));
+}
+
+/* ---------- Scroll: nav pill, hero exit, How it works highlight ---------- */
+const path = $(".path");
+const pathItems = $$(".path li");
+const pathFill = $(".path .fill");
+const howTrack = $(".how-track");
+const howPanel = $(".how-panel");
+const exits = $$("[data-exit]").map(el => [el.closest(".track, .how-track, section"), el]);
+if (!reduce) path.classList.add("live");
+// The line runs from the first circle to the last one
+const sizePath = () => {
+  const nodes = $$(".path .node");
+  const h = nodes[nodes.length - 1].getBoundingClientRect().top - nodes[0].getBoundingClientRect().top;
+  $$(".path .base, .path .fill").forEach(el => { el.style.bottom = "auto"; el.style.height = h + "px"; });
+};
+sizePath();
+addEventListener("resize", sizePath, { passive: true });
+{
+  const top = $(".top"), prog = $(".prog"), ind = $(".ind");
+  const heroBgEl = $(".hero-bg"), heroCopy = $(".hero-copy");
+  let heroH = $(".hero").offsetHeight;
+  addEventListener("resize", () => { heroH = $(".hero").offsetHeight; }, { passive: true });
+  let lastY = scrollY, acc = 0, ticking = false, activeStep = -2;
+
+  const update = () => {
+    ticking = false;
+    const y = scrollY, dy = y - lastY;
+    lastY = y;
+    acc = Math.sign(dy) === Math.sign(acc) ? acc + dy : dy;
+    top.classList.toggle("pill", y > 40);
+    if (y < 40 || acc < -24) top.classList.remove("hide");
+    else if (acc > 90 && y > innerHeight * 0.6) top.classList.add("hide");
+
+    if (!reduce && y < heroH + 40) {
+      const p = Math.min(1, y / heroH), q = Math.min(1, y / (heroH * 0.6));
+      heroBgEl.style.transform = `translateY(${(p * 12).toFixed(2)}vh)`;
+      heroBgEl.style.opacity = (1 - p).toFixed(3);
+      heroCopy.style.transform = `translateY(${(-q * 40).toFixed(1)}px)`;
+      heroCopy.style.opacity = (1 - q).toFixed(3);
+    }
+
+    if (!reduce) {
+      // How it works: progress through the pinned section picks the step
+      const hr = howTrack.getBoundingClientRect();
+      if (hr.bottom > 0 && hr.top < innerHeight) {
+        const span = hr.height - innerHeight;
+        const p = span > 0 ? Math.min(1, Math.max(0, -hr.top / span)) : 0;
+        const on = Math.min(2, Math.floor(p * 3 * 0.999));
+        if (on !== activeStep) {
+          activeStep = on;
+          pathItems.forEach((li, i) => { li.classList.toggle("on", i === on); li.classList.toggle("done", i < on); });
+          howPanel.dataset.on = on;
+          pathFill.style.transform = `scaleY(${on / 2})`;
+        }
+      }
+      // Leaving a section: it eases back and dims as its end passes the top
+      for (const [sec, el] of exits) {
+        const b = sec.getBoundingClientRect().bottom;
+        const k = b < innerHeight && b > 0 ? 1 - b / innerHeight : 0;
+        if (k !== el._k) {
+          el._k = k;
+          el.style.transform = k ? `translateY(${(-k * 40).toFixed(1)}px) scale(${(1 - k * 0.05).toFixed(4)})` : "";
+          el.style.opacity = k ? (1 - k * 0.6).toFixed(3) : "";
+        }
+      }
+    }
+
+    const max = document.documentElement.scrollHeight - innerHeight;
+    prog.style.transform = `scaleX(${max > 0 ? (y / max).toFixed(4) : 0})`;
+  };
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  update();
+
+  const links = $$(".top nav a");
+  const setActive = id => {
+    const a = links.find(l => l.dataset.sec === id);
+    links.forEach(l => l.classList.toggle("on", l === a));
+    if (!a) { ind.style.opacity = "0"; return; }
+    ind.style.width = a.offsetWidth + "px";
+    ind.style.transform = `translateX(${a.offsetLeft}px)`;
+    ind.style.opacity = "1";
+  };
+  const map = { journey: "journey", how: "journey", about: "about", pricing: "pricing" };
+  const secIo = new IntersectionObserver(es => {
+    es.forEach(e => { if (e.isIntersecting) setActive(map[e.target.id] ?? null); });
+  }, { rootMargin: "-45% 0px -50% 0px" });
+  $$("main > section").forEach(s => secIo.observe(s));
+}
+
+/* ---------- Scrolling with a little weight (mouse wheel and touchpad only) ---------- */
+if (!reduce && matchMedia("(pointer: fine)").matches) {
+  let target = scrollY, current = scrollY, running = false;
+  const maxY = () => document.documentElement.scrollHeight - innerHeight;
+  const step = () => {
+    if (!running) return;
+    current += (target - current) * 0.1;
+    if (Math.abs(target - current) < 0.5) { current = target; running = false; }
+    scrollTo({ top: current, behavior: "instant" });
+    if (running) requestAnimationFrame(step);
+  };
+  addEventListener("wheel", e => {
+    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    if (!running) current = target = scrollY;
+    const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+    target = Math.max(0, Math.min(maxY(), target + d * 0.6));
+    if (!running) { running = true; requestAnimationFrame(step); }
+  }, { passive: false });
+  // Keyboard, scrollbar drags and link jumps take over immediately
+  const release = () => { running = false; };
+  addEventListener("keydown", release);
+  addEventListener("pointerdown", release);
+}
+
+/* ---------- About: split the paragraph into words for the reading reveal ---------- */
+const read = $(".read");
+read.innerHTML = read.textContent.trim().split(/\s+/).map(w => `<span class="wd">${w}</span>`).join(" ");
+
+/* ---------- Journey ---------- */
+const journey = $("#journey");
+const track = $(".track", journey);
+const stage = $(".stage", journey);
+const stageWrap = $(".stage-wrap", journey);
+const steps = $$(".steps li", journey);
+const transcript = $(".transcript", stage);
+const numEl = $(".num", stage);
+const rail = $(".rail i", journey);
+const live = $("#live");
+
+if (reduce) {
+  journey.classList.add("is-static");
+  const frames = $(".frames", journey);
+  steps.forEach((li, i) => {
+    const n = i + 1;
+    const st = stage.cloneNode(true);
+    for (let k = 1; k <= 5; k++) st.classList.toggle("at-" + k, k <= n);
+    if (n >= 4) $(".num", st).textContent = "1,780";
+    const fig = document.createElement("figure");
+    fig.className = "frame";
+    const box = document.createElement("div");
+    box.className = "stage-wrap";
+    box.append(st);
+    const cap = document.createElement("figcaption");
+    cap.innerHTML = $("div", li).innerHTML;
+    fig.append(box, cap);
+    frames.append(fig);
+  });
+  $$("[data-replay]").forEach(b => b.addEventListener("click", () => frames.scrollIntoView()));
+}
+const J = reduce ? null : initJourney();
+
+function initJourney() {
+  let step = -1, replaying = false, timers = [], replayTimers = [], countStop = null, lastNum = -1;
+
+  const setNum = v => { const r = Math.round(v); if (r !== lastNum) { lastNum = r; numEl.textContent = fmt.format(r); } };
+  const press = el => el.animate?.(
+    [{ transform: "scale(1)" }, { transform: "scale(0.94)" }, { transform: "scale(1)" }],
+    { duration: 220, easing: "cubic-bezier(0.23,1,0.32,1)" });
+
+  function stopCount() { countStop?.(); countStop = null; }
+  function countUp() {
+    stopCount();
+    const from = 1340, to = 1780;
+    if (M?.animate) {
+      const a = M.animate(from, to, { duration: 0.7, delay: 0.55, ease: [0.23, 1, 0.32, 1], onUpdate: setNum });
+      countStop = () => a.stop();
+    } else {
+      let raf; const t0 = performance.now() + 550;
+      const tick = t => {
+        const k = Math.min(1, Math.max(0, (t - t0) / 700));
+        setNum(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+        if (k < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+      countStop = () => cancelAnimationFrame(raf);
+    }
+  }
+
+  function setStep(n) {
+    if (n === step) return;
+    const prev = step;
+    step = n;
+    for (let k = 1; k <= 5; k++) stage.classList.toggle("at-" + k, k <= n);
+    steps.forEach((li, i) => li.classList.toggle("on", i === Math.max(0, n - 1)));
+    timers.forEach(clearTimeout); timers = [];
+    transcript.dataset.lang = "ru";
+    if (n === 2 && prev < 2) {
+      [[1000, "ur"], [1900, "en"], [2800, "ru"]].forEach(([t, l]) =>
+        timers.push(setTimeout(() => { transcript.dataset.lang = l; }, t)));
+    }
+    if (n >= 1 && prev < 1) press($(".mic", stage));
+    if (n >= 4 && prev < 4) { press($(".approve", stage)); countUp(); }
+    else if (n < 4) { stopCount(); setNum(1340); }
+    if (replaying) live.textContent = ["", "Listening.", "Heard: Aslam ko do botal doodh udhaar diye.",
+      "Draft: customer Aslam, milk, quantity 2, PKR 220 each, nothing paid.",
+      "Recorded. Aslam owes PKR 1,780.", "Asked: how much does Aslam owe? PKR 1,780."][n];
+  }
+
+  const stepFor = p => (p <= 0.02 ? 0 : Math.min(5, 1 + Math.floor(((p - 0.02) / 0.98) * 5)));
+  function onProgress(p) {
+    rail.style.transform = `scaleY(${p.toFixed(4)})`;
+    if (!replaying) setStep(stepFor(p));
+  }
+
+  let ticking = false;
+  const readP = () => {
+    ticking = false;
+    const r = track.getBoundingClientRect(), span = r.height - innerHeight;
+    onProgress(span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0);
+  };
+  const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(readP); } };
+  addEventListener("scroll", onScroll, { passive: true });
+  readP();
+
+  let lastW = 0, lastH = 0;
+  function fit() {
+    const w = innerWidth, h = innerHeight;
+    if (w === lastW && Math.abs(h - lastH) < 120) return;
+    lastW = w; lastH = h;
+    const avail = w < 820 ? h - 68 - 180 : h - 68 - 48;
+    const s = Math.max(0.6, Math.min(1, avail / 600, stageWrap.clientWidth / 342));
+    stageWrap.style.setProperty("--s", s.toFixed(3));
+  }
+  fit();
+  addEventListener("resize", fit, { passive: true });
+
+  function replay(lead = 0) {
+    replayTimers.forEach(clearTimeout); replayTimers = [];
+    replaying = true;
+    setStep(0);
+    [[200, 1], [1200, 2], [4400, 3], [5900, 4], [7300, 5]].forEach(([t, n]) =>
+      replayTimers.push(setTimeout(() => setStep(n), lead + t)));
+    replayTimers.push(setTimeout(() => { replaying = false; live.textContent = ""; }, lead + 8600));
+  }
+  $(".replay", journey).addEventListener("click", () => replay());
+
+  return { onProgress, stopNative() { removeEventListener("scroll", onScroll); } };
+}
+
+/* ---------- Motion: journey scroll progress, section choreography, reading reveal ---------- */
+try { M = await import("https://cdn.jsdelivr.net/npm/motion@latest/+esm"); } catch { M = null; }
+
+if (M) {
+  if (J && M.scroll) {
+    J.stopNative();
+    M.scroll((p, info) => J.onProgress(typeof p === "number" ? p : info?.y?.progress ?? 0),
+      { target: track, offset: ["start start", "end end"] });
+  }
+  if (!reduce) {
+    document.documentElement.classList.add("has-motion");
+    M.inView("[data-seq]", (el, entry) => { (el?.classList ? el : entry?.target ?? el.target).classList.add("in"); },
+      { amount: 0.25 });
+    const words = $$(".wd", read);
+    let lit = -1;
+    M.scroll(p => {
+      const n = Math.round(p * words.length);
+      if (n !== lit) { lit = n; words.forEach((w, i) => w.classList.toggle("lit", i < n)); }
+    }, { target: read, offset: ["start 0.85", "end 0.55"] });
+  }
+}
+</script>
+</body>
+</html>

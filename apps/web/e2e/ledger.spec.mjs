@@ -29,7 +29,7 @@ test("buy on credit, sell on credit, take a payment and ask the balance", async 
   await expect(page.getByRole("region", { name: "Payment receipt" })).toBeVisible();
   await expect(statement.getByRole("definition")).toHaveText("PKR 200.00");
 
-  await open(page, "Ask Qwiklog");
+  await open(page, "Ask Enterlogue");
   await page.getByLabel("Your question").fill("Aslam se abhi kitne paise lene hain?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   const answer = page.getByRole("region", { name: "Answer" });
@@ -69,7 +69,7 @@ test("a viewer reads the books but cannot draft an entry or ask", async ({ page,
   await expect(page.getByRole("heading", { name: "Shop overview" })).toBeVisible();
   await createDraft(page, PURCHASE);
   await expect(page.getByRole("alert").filter({ hasText: "does not permit" })).toBeVisible();
-  await open(page, "Ask Qwiklog");
+  await open(page, "Ask Enterlogue");
   await page.getByLabel("Your question").fill("Aslam se abhi kitne paise lene hain?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "does not permit" }).filter({ visible: true })).toBeVisible();

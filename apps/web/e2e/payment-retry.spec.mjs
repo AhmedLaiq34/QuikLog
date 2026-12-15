@@ -67,7 +67,7 @@ test("a payment confirmation lost in transit is replayed after a reload", async 
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/api/**", serveShop);
-  await page.goto("/", { waitUntil: "networkidle" });
+  await page.goto("/app", { waitUntil: "networkidle" });
   await page.getByLabel("Shop token").fill("replay-fixture");
   await page.getByRole("button", { name: "Open workspace" }).click();
   const statements = page.getByRole("button", { name: "Statements", exact: true });

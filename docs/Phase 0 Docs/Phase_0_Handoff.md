@@ -16,7 +16,7 @@ Start here. This page says where things stand, what needs a decision and what co
 - **Checks at `835cdb4`:** 387 backend, 3 web and 18 browser tests, lint, types, build and the research pilot. CI is green on `main`.
 - **No person has reviewed any of it.** Pull requests were merged after CI passed.
 
-Qwiklog is a digital khata for Pakistani kiryana shops: a Next.js dashboard, a FastAPI service and PostgreSQL. A shopkeeper types a sentence, a model reads it, the owner approves a card, and PostgreSQL computes every amount.
+Enterlogue is a digital khata for Pakistani kiryana shops: a Next.js dashboard, a FastAPI service and PostgreSQL. A shopkeeper types a sentence, a model reads it, the owner approves a card, and PostgreSQL computes every amount.
 
 ## 2. What to read
 

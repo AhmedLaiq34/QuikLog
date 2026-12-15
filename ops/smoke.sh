@@ -16,7 +16,7 @@ base="https://localhost:${QWIKLOG_HTTPS_PORT:-8443}"
 pass() { printf 'ok    %s\n' "$1"; }
 fail() { printf 'FAIL  %s\n' "$1" >&2; exit 1; }
 
-for path in /api/health /api/ready /; do
+for path in /api/health /api/ready / /app; do
   curl -fsSk --max-time 30 -o /dev/null "$base$path" || fail "GET $path through the proxy"
   pass "GET $path through the proxy"
 done

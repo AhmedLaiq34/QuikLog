@@ -64,7 +64,7 @@ async function openDraft(page, draftPayload) {
         return reply({ detail: "Unexpected fixture request" }, 404);
     }
   });
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Shop token").fill("fictional");
   await page.getByRole("button", { name: "Open workspace" }).click();
   await page.getByRole("navigation").getByRole("button", { name: "New entry" }).click();

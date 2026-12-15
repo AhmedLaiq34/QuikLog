@@ -19,7 +19,7 @@ export const test = base.extend({
 export { expect };
 
 export async function signIn(page, token) {
-  await page.goto("/");
+  await page.goto("/app");
   await page.getByLabel("Shop token", { exact: true }).fill(token);
   await page.getByRole("button", { name: "Open workspace" }).click();
 }
