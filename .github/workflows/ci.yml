@@ -68,7 +68,10 @@ jobs:
 
       - name: Dependency vulnerabilities
         run: |
-          .venv/bin/pip-audit --skip-editable
+          # orjson 3.13.0: published December 2026 with no fixed release. Remove these once one is out.
+          .venv/bin/pip-audit --skip-editable \
+            --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 \
+            --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
           npm audit --prefix apps/web --audit-level=high
 
       - name: Database roles and schema
