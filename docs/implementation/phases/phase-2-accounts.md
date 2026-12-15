@@ -185,7 +185,7 @@ Session body (also returned for a bearer credential, with `user` and `csrf_token
  "csrf_token": "…", "expires_at": "2026-12-12T09:00:00+05:00"}
 ```
 
-- `credential()` in `main.py`: an `Authorization: Bearer` header wins; otherwise the `qwiklog_session` cookie; otherwise 401 "Sign in to continue." For a session credential on a method other than GET, HEAD, OPTIONS it checks Origin and `X-CSRF-Token` (D7) and answers 403 "The request did not come from the Qwiklog page. Reload and try again." Compare with `secrets.compare_digest`.
+- `credential()` in `main.py`: an `Authorization: Bearer` header wins; otherwise the `qwiklog_session` cookie; otherwise 401 "Sign in to continue." For a session credential on a method other than GET, HEAD, OPTIONS it checks Origin and `X-CSRF-Token` (D7) and answers 403 "The request did not come from the Enterlogue page. Reload and try again." Compare with `secrets.compare_digest`.
 - `ROLE_PERMISSIONS` gains `members.manage` for owner. `capabilities` is derived from it. Viewer stays `{"shop.read"}`.
 - Settings (all in `.env` documentation, none secret): `QWIKLOG_SESSION_HOURS=168`, `QWIKLOG_COOKIE_SECURE=1`, `QWIKLOG_ALLOWED_ORIGINS`, `QWIKLOG_TRUST_FORWARDED=0`, `QWIKLOG_LOGIN_MAX_FAILURES=5`, `QWIKLOG_LOGIN_WINDOW_MINUTES=15`, `QWIKLOG_RESET_HOURS=24`.
 - Rate limits and the `auth_events` rows as in D8 and D13.
@@ -291,7 +291,7 @@ Session body (also returned for a bearer credential, with `user` and `csrf_token
 
 **Files.** Create `apps/web/components/ShopSetup.tsx`, `Members.tsx`, `AccessTokens.tsx`. Change `app/page.tsx` (new page "Shop and people", sign-out button, shop switcher when `shops.length > 1`), `Overview.tsx`, `Capture.tsx`, `OtherEntries.tsx`, `Receipt.tsx`, `Correction.tsx`, `ReturnItems.tsx`, `Catalogue.tsx`, `Questions.tsx`, `lib/api.ts` (types: `SessionBody`, `Capability`).
 
-**Contract.** Components receive `can: (capability: string) => boolean` from the session body. Rules: no `entry.draft` hides New entry, Other entries, Returns and corrections, and the "Return items" and "Correct this entry" buttons on a receipt; no `catalogue.write` hides the add forms; no `model.use` hides Ask Qwiklog; no `members.manage` hides Members and tokens. A viewer sees Overview, Balances, Statements, Reports, a read-only Catalogue and receipts. A token or invitation code is shown once, with a copy button and a warning.
+**Contract.** Components receive `can: (capability: string) => boolean` from the session body. Rules: no `entry.draft` hides New entry, Other entries, Returns and corrections, and the "Return items" and "Correct this entry" buttons on a receipt; no `catalogue.write` hides the add forms; no `model.use` hides Ask Enterlogue; no `members.manage` hides Members and tokens. A viewer sees Overview, Balances, Statements, Reports, a read-only Catalogue and receipts. A token or invitation code is shown once, with a copy button and a warning.
 
 **Tests.** New `e2e/members.spec.mjs`: Aslam registers, creates a shop, posts an opening and a sale, creates an invitation, Bilal (a second browser context) registers and accepts, sees the books and none of the write forms and no Ask page, and is refused by a hand-made POST; Aslam removes Bilal and Bilal's next request is 401. `apps/web/tests/session.test.mjs` gets one test for `can()`.
 

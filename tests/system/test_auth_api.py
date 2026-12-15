@@ -149,7 +149,7 @@ def test_a_cookie_post_needs_the_csrf_token_and_the_page_origin():
     foreign = browser.post("/api/products", json=product,
                            headers={"X-CSRF-Token": body["csrf_token"], "Origin": "https://evil.example"})
     assert foreign.status_code == 403
-    assert foreign.json()["detail"] == "The request did not come from the Qwiklog page. Reload and try again."
+    assert foreign.json()["detail"] == "The request did not come from the Enterlogue page. Reload and try again."
     made = browser.post("/api/products", json=product, headers={"X-CSRF-Token": body["csrf_token"]})
     assert made.status_code == 201, made.text
     assert browser.get("/api/catalog").status_code == 200          # a GET needs no token

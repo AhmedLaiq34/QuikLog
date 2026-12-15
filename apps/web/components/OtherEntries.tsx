@@ -42,7 +42,7 @@ const kinds: { id: Kind; name: string }[] = [
 ];
 
 // Saved before an approval is sent, as the sale and purchase card does: a reply lost in transit is not a lost entry.
-const checkpoint = "qwiklog.pending-other-entry";
+const checkpoint = "enterlogue.pending-other-entry";
 type Saved = { preview: EntryPreview; entry: EntryFields; bundle?: Bundle };
 
 function readSaved(catalog: Catalog): Saved | null {

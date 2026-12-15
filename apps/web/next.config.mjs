@@ -9,6 +9,8 @@ export default {
   experimental: { proxyTimeout: 330_000 },
   async rewrites() {
     return [
+      // The landing page is one static file; the shop app lives at /app.
+      { source: "/", destination: "/landing.html" },
       {
         source: "/api/:path*",
         destination: apiUrl.replace(/\/$/, "") + "/api/:path*",

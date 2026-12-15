@@ -80,7 +80,7 @@ def test_making_a_shop_needs_a_session_a_name_and_the_csrf_token():
                      (sha256(token.encode()).hexdigest(), made["shop"]["id"], uuid4()))
     api = client()
     reply = api.post("/api/shops", json={"name": "From a token"}, headers={"Authorization": f"Bearer {token}"})
-    assert reply.status_code == 403 and reply.json()["detail"] == "Sign in on the Qwiklog page to make a shop."
+    assert reply.status_code == 403 and reply.json()["detail"] == "Sign in on the Enterlogue page to make a shop."
     assert api.get("/api/catalog", headers={"Authorization": f"Bearer {token}"}).status_code == 200
 
 

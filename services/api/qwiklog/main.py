@@ -27,7 +27,7 @@ from .platform import catalog as catalogue
 from .platform.db import Credential, session
 from .vocabulary import lookup
 
-app = FastAPI(title="Qwiklog", version="0.1.0")
+app = FastAPI(title="Enterlogue", version="0.1.0")
 MAX_AUDIO = 10 * 1024 * 1024
 SHOP_ZONE = ZoneInfo("Asia/Karachi")
 
@@ -158,7 +158,7 @@ def get_session(cred: Cred):
 @app.post("/api/account/password", status_code=204)
 def change_password(body: PasswordInput, cred: Cred):
     if cred.kind != "session":
-        raise Problem(403, "Sign in on the Qwiklog page to change your password.")
+        raise Problem(403, "Sign in on the Enterlogue page to change your password.")
     accounts.change_password(cred.secret, body.current, body.new)
     return Response(status_code=204)
 

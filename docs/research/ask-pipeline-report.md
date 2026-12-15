@@ -194,4 +194,4 @@ See the handoff, section 8: the hostile set H01 to H04 (not reached), the reply 
 - J. Chen et al., "BGE M3-Embedding", 2024, [arXiv:2402.03216](https://arxiv.org/abs/2402.03216).
 - L. Wang et al., "Multilingual E5 Text Embeddings: A Technical Report", 2024, [arXiv:2402.05672](https://arxiv.org/abs/2402.05672).
 - G. Cormack, C. Clarke, S. Büttcher, "Reciprocal Rank Fusion outperforms Condorcet and individual rank learning methods", SIGIR 2009.
-- Qwiklog's own: [entry pipeline report](entry-pipeline-report.md), [ADR 004](../decisions/004-entry-graph.md), [entry cost options](entry-cost-options.md), migrations 002 and 009.
+- Enterlogue's own: [entry pipeline report](entry-pipeline-report.md), [ADR 004](../decisions/004-entry-graph.md), [entry cost options](entry-cost-options.md), migrations 002 and 009.

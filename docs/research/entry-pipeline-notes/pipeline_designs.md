@@ -1,4 +1,4 @@
-# LLM pipeline and agent designs for short-command form filling (Qwiklog sale drafts)
+# LLM pipeline and agent designs for short-command form filling (Enterlogue sale drafts)
 
 Scope: turning one Roman Urdu shopkeeper sentence into a draft sale (customer ID, product ID, quantity, unit price, cash paid) on Groq free tier, `qwen/qwen3.8-27b` (30 RPM, 1,000 RPD, 7,000 input TPM, 1,000 output TPM, 200,000 tokens/day). Today: one structured-output call (~830 tokens/entry) plus code matching. Research date: 2026-12-01. Measured results and opinion are labelled separately. The account limits above come from the brief; I did not re-check them on Groq's rate-limit page.
 
@@ -82,7 +82,7 @@ The evidence is mixed but explainable. Format restrictions hurt multi-step reaso
 - Match the prompt to the schema, show one example in the exact target structure, and state the format explicitly. — [dottxt](https://blog.dottxt.ai/say-what-you-mean.html)
 
 ### Inferences
-- For Qwiklog, the fields to get right are mostly copy/normalize tasks: customer mention, product mention, quantity, price, paid. That is the regime where JSON constraints helped or were neutral in Tam et al.
+- For Enterlogue, the fields to get right are mostly copy/normalize tasks: customer mention, product mention, quantity, price, paid. That is the regime where JSON constraints helped or were neutral in Tam et al.
 - A short verbatim `evidence`/`quote` field per slot, placed before the normalized value, is a cheap form of "reason first". It also lets code check that the quoted span exists in the input, which catches hallucinated slots. This is an inference; I found no paper measuring quote fields for slot filling.
 - Thinking at `reasoning_effort: default` or higher spends output tokens against the 1,000 output TPM. A few-token evidence field is cheaper than hidden reasoning. Use `none` plus evidence fields, and measure against `low` on a test set.
 - Because Groq does not allow structured outputs together with tool use, a design that wants strict schemas cannot also be a function-calling agent in the same call. This pushes toward a code-orchestrated pipeline.
@@ -94,7 +94,7 @@ The evidence is mixed but explainable. Format restrictions hurt multi-step reaso
 ## 3. Text-to-SQL vs fixed parameterized tools for retrieval
 
 ### Takeaway
-For the lookups Qwiklog needs (find customer by name, find product by name, read price), fixed parameterized queries beat text-to-SQL on all three counts: safety, accuracy and tokens. Text-to-SQL accuracy for 7–32B open models on BIRD is about 42–56% zero-shot. Security guidance (OWASP, Willison, CaMeL) recommends narrow tools, least privilege, and keeping the LLM away from control flow.
+For the lookups Enterlogue needs (find customer by name, find product by name, read price), fixed parameterized queries beat text-to-SQL on all three counts: safety, accuracy and tokens. Text-to-SQL accuracy for 7–32B open models on BIRD is about 42–56% zero-shot. Security guidance (OWASP, Willison, CaMeL) recommends narrow tools, least privilege, and keeping the LLM away from control flow.
 
 ### Cited Findings
 **Measured**
@@ -120,7 +120,7 @@ For the lookups Qwiklog needs (find customer by name, find product by name, read
   — [Simon Willison, 2023](https://simonwillison.net/2023/Apr/25/dual-llm-pattern/)
 
 ### Inferences
-- BIRD is far harder than "find the product named dudh" (multi-table joins, evidence knowledge). So the 42–56% figures are a pessimistic upper bound on error for Qwiklog. But the core retrieval problem here is *fuzzy matching of Roman Urdu spellings* (dudh/doodh/dood). Generated SQL with `=` or `ILIKE` does not solve that; trigram or embedding similarity in fixed queries does.
+- BIRD is far harder than "find the product named dudh" (multi-table joins, evidence knowledge). So the 42–56% figures are a pessimistic upper bound on error for Enterlogue. But the core retrieval problem here is *fuzzy matching of Roman Urdu spellings* (dudh/doodh/dood). Generated SQL with `=` or `ILIKE` does not solve that; trigram or embedding similarity in fixed queries does.
 - Text-to-SQL also costs more tokens: the schema DDL goes in the prompt, plus a second call to bind results. It also opens an injection surface even under a read-only role, through cross-tenant reads unless Postgres row-level security is on, and through expensive queries.
 - The owner's "translate then text-to-SQL" vision can be met safely with constrained tool arguments instead. The LLM outputs `{customer_mention, product_mention}`, and code runs fixed `search_customers(shop_id, text)` / `search_products(shop_id, text)` with `shop_id` bound by the server, never by the model. This is the poka-yoke and least-privilege pattern.
 - A separate translation step (Roman Urdu→English) adds a call and can lose names ("Aslam") or local product words. Qwen3-class models can be asked to extract directly from the code-mixed sentence. This is an inference; no measured comparison was found.
@@ -160,7 +160,7 @@ Qwen3 mid-size models score around 65–72 on BFCL v3 but only ~28–60 on τ-be
 
 ### Inferences
 - I found no BFCL/τ-bench numbers for the specific `qwen3.8-27b` checkpoint. Qwen3-32B is the nearest published proxy.
-- The BFCL vs τ-bench gap matches Qwiklog's choice. Asking the model for *one* well-specified call (structured extraction) uses the strong capability. A multi-turn loop leans on the weaker one.
+- The BFCL vs τ-bench gap matches Enterlogue's choice. Asking the model for *one* well-specified call (structured extraction) uses the strong capability. A multi-turn loop leans on the weaker one.
 
 ### Gaps
 - No gpt-oss BFCL v4 row was found in the sources retrieved.
@@ -191,10 +191,10 @@ Groq prompt caching exists (50% discount, and cached tokens do not count toward 
   - The cost of sending N products and M customers grows with the shop's size. Code-side trigram retrieval of the top ~5 candidates per mention keeps the bind call near-constant.
   - This needs the extract→retrieve→bind split, but each call is small.
   - A design where the first call extracts mentions only, with no catalogue, would likely cost well under today's ~830 tokens. The bind call is only needed when retrieval returns more than one plausible candidate.
-  - These are estimates; measure them on Qwiklog's test set.
+  - These are estimates; measure them on Enterlogue's test set.
 - Kind-specific schemas: a sale-only schema avoids sending fields for purchases, expenses and so on. Send the schema per entry kind once the kind is known, or classify the kind with a tiny enum field in the same call.
 - Short IDs in shortlists, such as `c1..c5` mapped by code to real UUIDs, cut tokens and stop the model copying long IDs. The server maps them back and validates. This is the poka-yoke pattern; it is not a measured result.
-- Switching to `openai/gpt-oss-20b` would gain caching, so the static prefix stops counting against the 7,000 TPM / 200,000 TPD limits. It would also keep strict structured outputs. But it changes the model, and Qwiklog would need to re-run its own accuracy evaluation; gpt-oss also lacks parallel tool calls on Groq.
+- Switching to `openai/gpt-oss-20b` would gain caching, so the static prefix stops counting against the 7,000 TPM / 200,000 TPD limits. It would also keep strict structured outputs. But it changes the model, and Enterlogue would need to re-run its own accuracy evaluation; gpt-oss also lacks parallel tool calls on Groq.
 - Few-shot vs zero-shot: on Qwen, with no caching, every example is paid on every call. One compact example in exact schema form is the evidence-backed minimum. Beyond that, add examples only where errors show up on a test set.
 
 ### Gaps

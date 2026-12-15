@@ -14,7 +14,7 @@ import secrets
 from qwiklog.errors import Problem
 
 SAFE = {"GET", "HEAD", "OPTIONS"}
-FOREIGN = "The request did not come from the Qwiklog page. Reload and try again."
+FOREIGN = "The request did not come from the Enterlogue page. Reload and try again."
 DEFAULT_ORIGINS = "http://127.0.0.1:3000,http://localhost:3000"
 
 

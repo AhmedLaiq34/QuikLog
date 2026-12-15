@@ -99,7 +99,7 @@ def session(credential: str | Credential, *, readonly: bool = False,
                 raise Problem(403, "Create a shop or choose one first.")
         if required == "members.manage" and cred.kind == "bearer":
             # A leaked API token must not mint more access (D1).
-            raise Problem(403, "Sign in on the Qwiklog page to manage members and tokens.")
+            raise Problem(403, "Sign in on the Enterlogue page to manage members and tokens.")
         if required not in ROLE_PERMISSIONS.get(identity["actor_role"], ()):
             raise Problem(403, "Your shop role does not permit this operation.")
         shop_id, actor_id = str(identity["shop_id"]), str(identity["actor_id"])

@@ -77,7 +77,7 @@ def test_a_bearer_token_cannot_make_list_or_revoke_tokens():
                          ("POST", f"/api/tokens/{made['id']}/rotate")):
         reply = api.request(method, path, json={} if method == "POST" else None)
         assert reply.status_code == 403, (method, path)
-        assert reply.json()["detail"] == "Sign in on the Qwiklog page to manage members and tokens."
+        assert reply.json()["detail"] == "Sign in on the Enterlogue page to manage members and tokens."
     assert api.get("/api/session").json()["capabilities"].count("members.manage") == 0
 
 

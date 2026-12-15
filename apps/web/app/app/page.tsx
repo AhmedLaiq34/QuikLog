@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import {
   ArrowRight,
-  BookOpen,
   ChevronRight,
   ClipboardList,
   Eye,
@@ -21,17 +20,17 @@ import {
   Wallet,
   BookOpenText,
 } from "lucide-react";
-import Adjust, { pendingTask } from "../components/Adjust";
-import Capture from "../components/Capture";
-import OtherEntries from "../components/OtherEntries";
-import Overview from "../components/Overview";
-import Reports from "../components/Reports";
-import Statements from "../components/Statements";
-import { ReceiptActions, type Task } from "../components/Receipt";
-import { Balances } from "../components/Balances";
-import { Catalogue } from "../components/Catalogue";
-import { AskPanel } from "../components/AskPanel";
-import { api, type Catalog, type Summary } from "../lib/api";
+import Adjust, { pendingTask } from "../../components/Adjust";
+import Capture from "../../components/Capture";
+import OtherEntries from "../../components/OtherEntries";
+import Overview from "../../components/Overview";
+import Reports from "../../components/Reports";
+import Statements from "../../components/Statements";
+import { ReceiptActions, type Task } from "../../components/Receipt";
+import { Balances } from "../../components/Balances";
+import { Catalogue } from "../../components/Catalogue";
+import { AskPanel } from "../../components/AskPanel";
+import { api, type Catalog, type Summary } from "../../lib/api";
 
 const pages = [
   {
@@ -79,23 +78,26 @@ const pages = [
   },
   {
     id: "questions",
-    name: "Ask Qwiklog",
-    heading: "Ask Qwiklog",
+    name: "Ask Enterlogue",
+    heading: "Ask Enterlogue",
     icon: MessageCircle,
   },
 ] as const;
 type View = (typeof pages)[number]["id"];
 type Shop = { token: string; catalog: Catalog; summary: Summary };
-const sessionKey = "qwiklog.shop-token";
+const sessionKey = "enterlogue.shop-token";
 
 function Brand() {
   return (
-    <div className="brand">
-      <span className="brand-mark">
-        <BookOpen aria-hidden="true" size={23} strokeWidth={1.8} />
-      </span>
-      <span>Qwiklog</span>
-    </div>
+    <Image
+      className="brand"
+      src="/brand/enterlogue.svg"
+      alt="Enterlogue"
+      width={2150}
+      height={478}
+      priority
+      unoptimized
+    />
   );
 }
 async function readShop(token: string): Promise<Shop> {
@@ -177,7 +179,10 @@ export default function Home() {
   return (
     <div className="welcome">
       <header className="welcome-header">
-        <Brand />
+        {/* The landing page is a static file outside the app router, so this is a plain link. */}
+        <a href="/" aria-label="Enterlogue home">
+          <Brand />
+        </a>
         <span className="local-tag">Local workspace</span>
       </header>
       <main className="welcome-layout">

@@ -1,4 +1,4 @@
-# The packaged Qwiklog stack on one host: database, setup, API, dashboard and an HTTPS proxy.
+# The packaged Enterlogue stack on one host: database, setup, API, dashboard and an HTTPS proxy.
 #   python3 scripts/configure.py      # once: writes .env (mode 0600) with fresh passwords
 #   docker compose up -d --wait       # then open https://localhost:8443
 # Secrets come from .env at run time only; none is in this file or in an image. Every service lists the

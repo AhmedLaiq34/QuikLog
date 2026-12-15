@@ -26,3 +26,4 @@ playwright-report/
 evals/ask/lab/shop.json
 evals/ask/lab/runs/scratch/
 evals/ask/fixture/shop.json
+.neon
